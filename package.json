@@ -1,0 +1,60 @@
+{
+  "name": "torq-ai",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.scripts.json",
+    "testar-conexao": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/testar-conexao.mts",
+    "testar-diagnosticos": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/testar-diagnosticos.mts",
+    "validar-sistema": "tsx --tsconfig tsconfig.json scripts/validar-sistema.mts",
+    "validar-imagens": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/validar-imagens.mts"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@react-pdf/renderer": "^4.9.2",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.2",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.82.0",
+    "next": "^15.5.29",
+    "openai": "^7.65.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@eslint/eslintrc": "^3.3.7",
+    "@fontsource/archivo": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.7.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
+    "pg": "^8.23.1",
+    "postcss": "^8.5.34",
+    "sharp": "^0.35.5",
+    "tailwindcss": "^3.4.19",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  },
+  "private": true,
+  "overrides": {
+    "next": {
+      "postcss": "$postcss"
+    }
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

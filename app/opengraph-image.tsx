@@ -1,0 +1,39 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { ImageResponse } from "next/og";
+import { getDictionary } from "@/lib/i18n/server";
+
+export const runtime = "nodejs";
+export const alt = "TORQ AI";
+export const size = { width: 1200, height: 630 };
+export const contentType = "image/png";
+
+export default async function OgImage() {
+  const { t } = await getDictionary();
+  const dir = path.join(process.cwd(), "lib", "pdf", "fonts");
+  const [archivo, inter, logo] = await Promise.all([
+    readFile(path.join(dir, "archivo-latin-700-normal.woff")),
+    readFile(path.join(dir, "inter-latin-400-normal.woff")),
+    readFile(path.join(process.cwd(), "lib", "pdf", "brand", "torq-ai-logo-og.png")),
+  ]);
+  const logoSrc = `data:image/png;base64,${logo.toString("base64")}`;
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 48, background: "linear-gradient(135deg, #24093F 0%, #17191D 70%)", padding: "0 72px", color: "#fff", fontFamily: "Inter" }}>
+        <img src={logoSrc} width={460} height={374} alt="" />
+        <div style={{ display: "flex", flexDirection: "column", gap: 22, flex: 1 }}>
+          <div style={{ fontFamily: "Archivo", fontSize: 50, lineHeight: 1.1 }}>{t.hero.title}</div>
+          <div style={{ fontSize: 26, color: "rgba(255,255,255,0.65)" }}>{t.footer.tagline}</div>
+          <div style={{ display: "flex", height: 6, width: 140, background: "#FFC21A", borderRadius: 3 }} />
+        </div>
+      </div>
+    ),
+    {
+      ...size,
+      fonts: [
+        { name: "Archivo", data: archivo, weight: 700, style: "normal" },
+        { name: "Inter", data: inter, weight: 400, style: "normal" },
+      ],
+    },
+  );
+}

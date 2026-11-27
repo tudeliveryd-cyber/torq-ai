@@ -1,0 +1,85 @@
+"use client";
+
+import { useActionState } from "react";
+import { createVehicle, updateVehicle, type VehicleState } from "@/app/actions/vehicles";
+import { Alert, Field, Input, Select } from "@/components/ui/field";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ButtonLink } from "@/components/ui/button";
+import { commonMakes } from "@/lib/validations/vehicle";
+import { fuelTypes, type Vehicle } from "@/lib/supabase/types";
+import { fmt } from "@/lib/i18n/format";
+import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
+
+export function VehicleForm({
+  t,
+  common,
+  vehicle,
+  prefill,
+  conversationId,
+}: {
+  t: Dictionary["app"]["garage"];
+  common: Dictionary["app"]["common"];
+  vehicle?: Vehicle;
+  prefill?: { make?: string; model?: string; year?: string; engine?: string };
+  conversationId?: string;
+}) {
+  const action = vehicle ? updateVehicle.bind(null, vehicle.id) : createVehicle;
+  const [state, formAction] = useActionState<VehicleState, FormData>(action, {});
+  const fe = state.fieldErrors ?? {};
+  const f = t.fields;
+  const maxYear = new Date().getFullYear() + 1;
+
+  return (
+    <form action={formAction} className="space-y-6" noValidate>
+      {conversationId && <input type="hidden" name="conversationId" value={conversationId} />}
+      {state.error === "limit" && <Alert>{fmt(t.limitReached, { max: state.limit ?? 1 })}</Alert>}
+      {state.error === "generic" && <Alert>{t.errors.generic}</Alert>}
+      {state.error === "notFound" && <Alert>{t.errors.notFound}</Alert>}
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label={f.make} hint={fe.make ? t.errors.make : undefined}>
+          <Input name="make" list="makes" placeholder={f.makePh} defaultValue={vehicle?.make ?? prefill?.make} maxLength={40} required aria-invalid={fe.make} autoComplete="off" />
+          <datalist id="makes">
+            {commonMakes.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label={f.model} hint={fe.model ? t.errors.model : undefined}>
+          <Input name="model" placeholder={f.modelPh} defaultValue={vehicle?.model ?? prefill?.model} maxLength={60} required aria-invalid={fe.model} />
+        </Field>
+        <Field label={f.year} hint={fe.year ? t.errors.year : undefined}>
+          <Input name="year" type="number" inputMode="numeric" min={1950} max={maxYear} defaultValue={vehicle?.year ?? prefill?.year} required aria-invalid={fe.year} />
+        </Field>
+        <Field label={f.engine} optional={f.optional}>
+          <Input name="engine" placeholder={f.enginePh} defaultValue={vehicle?.engine ?? prefill?.engine ?? ""} maxLength={40} />
+        </Field>
+        <Field label={f.fuel} hint={fe.fuel ? t.errors.fuel : undefined}>
+          <Select name="fuel" defaultValue={vehicle?.fuel ?? ""} required aria-invalid={fe.fuel}>
+            <option value="" disabled>
+              —
+            </option>
+            {fuelTypes.map((fuel) => (
+              <option key={fuel} value={fuel}>
+                {t.fuels[fuel]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={`${f.mileage} (${t.km})`} hint={fe.mileage ? t.errors.mileage : undefined}>
+          <Input name="mileage" inputMode="numeric" defaultValue={vehicle?.mileage ?? ""} required aria-invalid={fe.mileage} />
+        </Field>
+        <Field label={f.plate} optional={f.optional} hint={fe.plate ? t.errors.plate : undefined}>
+          <Input name="plate" defaultValue={vehicle?.plate ?? ""} maxLength={12} className="uppercase" aria-invalid={fe.plate} autoComplete="off" />
+        </Field>
+      </div>
+
+      <div className="flex flex-col-reverse gap-3 border-t border-mist-200 pt-6 sm:flex-row sm:justify-end">
+        <ButtonLink href={vehicle ? `/garagem/${vehicle.id}` : conversationId ? `/assistente/${conversationId}` : "/garagem"} variant="ghost">
+          {common.cancel}
+        </ButtonLink>
+        <SubmitButton pendingLabel={common.saving}>{common.save}</SubmitButton>
+      </div>
+    </form>
+  );
+}

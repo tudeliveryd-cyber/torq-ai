@@ -1,0 +1,78 @@
+import type { Diagnosis } from "@/lib/ai/diagnosis-types";
+
+// Tipos do banco (espelham supabase/migrations). Atualize junto com as migrações.
+
+export type AccountType = "driver" | "mechanic";
+export type FuelType = "gasoline" | "ethanol" | "flex" | "diesel" | "cng" | "hybrid" | "electric";
+export type MessageRole = "user" | "assistant";
+
+export const fuelTypes: FuelType[] = ["flex", "gasoline", "ethanol", "diesel", "cng", "hybrid", "electric"];
+
+export interface Plan {
+  id: string;
+  name: string;
+  price_monthly_usd: number;
+  price_yearly_usd: number;
+  allow_workshop: boolean;
+  max_team_members: number;
+  description: string;
+  monthly_queries: number | null;
+  max_vehicles: number | null;
+  allow_media: boolean;
+  allow_reports: boolean;
+  active: boolean;
+  sort_order: number;
+}
+
+export interface Profile {
+  id: string;
+  suspended: boolean;
+  suspended_reason: string | null;
+  full_name: string;
+  account_type: AccountType;
+  locale: "pt" | "es";
+  plan_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Vehicle {
+  id: string;
+  user_id: string;
+  make: string;
+  model: string;
+  year: number;
+  engine: string | null;
+  fuel: FuelType;
+  mileage: number;
+  plate: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  user_id: string;
+  vehicle_id: string | null;
+  title: string;
+  diagnosis: Diagnosis | null;
+  diagnosis_model: string | null;
+  diagnosis_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  user_id: string;
+  role: MessageRole;
+  content: string;
+  model: string | null;
+  obd_codes: string[];
+  created_at: string;
+}
+
+export function vehicleLabel(v: Pick<Vehicle, "make" | "model" | "year" | "engine">) {
+  return [v.make, v.model, v.engine, v.year].filter(Boolean).join(" ");
+}

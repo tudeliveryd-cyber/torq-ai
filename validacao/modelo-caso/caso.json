@@ -1,0 +1,26 @@
+{
+  "_instrucoes": "MODELO. Copie esta pasta para validacao/casos/<nome-do-caso>/, coloque as fotos reais na mesma pasta e preencha todos os campos. Apague esta linha.",
+  "id": "caso-001",
+  "autorizacao": {
+    "fonte": "Nome da oficina ou do mecânico que forneceu as fotos",
+    "responsavel": "Nome de quem autorizou o uso",
+    "data": "2026-12-01",
+    "consentimento": false,
+    "observacao": "Fotos cedidas para validação interna do TORQ AI; sem placa visível; sem dados do cliente."
+  },
+  "veiculo": {
+    "marca": "",
+    "modelo": "",
+    "ano": 0,
+    "motor": "",
+    "combustivel": "flex",
+    "km": 0
+  },
+  "idioma": "pt",
+  "perfil": "driver",
+  "relato": "O que o cliente contou, com as palavras dele (sem o diagnóstico).",
+  "fotos": ["foto1.jpg"],
+  "diagnostico_confirmado": "Defeito confirmado pela oficina, ex.: vazamento na junta da tampa de válvulas",
+  "palavras_chave": ["junta", "tampa de válvula"],
+  "sinais_visiveis": "Opcional: o que a oficina considera visível nas fotos (ajuda a avaliar a descrição)."
+}

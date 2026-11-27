@@ -1,0 +1,54 @@
+"use client";
+
+import { useActionState } from "react";
+import { updateAccount, type AccountState } from "@/app/actions/account";
+import { Alert, Field, Input, Select } from "@/components/ui/field";
+import { SubmitButton } from "@/components/ui/submit-button";
+import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
+import type { Profile } from "@/lib/supabase/types";
+
+export function AccountForm({
+  t,
+  auth,
+  common,
+  profile,
+  email,
+}: {
+  t: Dictionary["app"]["account"];
+  auth: Dictionary["auth"];
+  common: Dictionary["app"]["common"];
+  profile: Profile;
+  email: string;
+}) {
+  const [state, action] = useActionState<AccountState, FormData>(updateAccount, {});
+  return (
+    <form action={action} className="space-y-5" noValidate>
+      {state.ok && <Alert tone="success">{t.saved}</Alert>}
+      {state.error === "name" && <Alert>{auth.errors.nameRequired}</Alert>}
+      {state.error === "generic" && <Alert>{auth.errors.generic}</Alert>}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label={t.fullName}>
+          <Input name="fullName" defaultValue={profile.full_name} maxLength={120} autoComplete="name" required />
+        </Field>
+        <Field label={t.email}>
+          <Input value={email} disabled readOnly />
+        </Field>
+        <Field label={t.accountType}>
+          <Select name="accountType" defaultValue={profile.account_type}>
+            <option value="driver">{auth.signup.driver}</option>
+            <option value="mechanic">{auth.signup.mechanic}</option>
+          </Select>
+        </Field>
+        <Field label={t.language}>
+          <Select name="locale" defaultValue={profile.locale}>
+            <option value="pt">{t.languages.pt}</option>
+            <option value="es">{t.languages.es}</option>
+          </Select>
+        </Field>
+      </div>
+      <div className="flex justify-end border-t border-mist-200 pt-5">
+        <SubmitButton pendingLabel={common.saving}>{common.save}</SubmitButton>
+      </div>
+    </form>
+  );
+}

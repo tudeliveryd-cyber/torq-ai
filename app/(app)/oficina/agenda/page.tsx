@@ -1,0 +1,95 @@
+import Link from "next/link";
+import clsx from "clsx";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { buttonClass } from "@/components/ui/button";
+import { AppointmentForm, AppointmentStatus } from "@/components/workshop/agenda";
+import { getDictionary } from "@/lib/i18n/server";
+import { createClient } from "@/lib/supabase/server";
+import { addDays, getMyWorkshop, localDay, shopTime, shopVehicleLabel, shopWeekday, weekStart, workshopTz, zonedToUtc, type ShopVehicle } from "@/lib/workshop";
+
+export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
+  const [{ t, locale }, mine, sp] = await Promise.all([getDictionary(), getMyWorkshop(), searchParams]);
+  if (!mine?.workshop) return null; // o layout mostra o cadastro da oficina
+  const ws = mine.workshop;
+  const w = t.app.workshop;
+  const tz = workshopTz(ws.country);
+  const today = localDay(new Date(), tz);
+  const start = weekStart(sp.semana && /^\d{4}-\d{2}-\d{2}$/.test(sp.semana) ? sp.semana : today);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const supabase = await createClient();
+  const [{ data: appts }, { data: clients }, { data: vehicles }] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select("id, title, starts_at, ends_at, status, notes, clients(name), shop_vehicles(make, model, year, plate)")
+      .eq("workshop_id", ws.id)
+      .gte("starts_at", zonedToUtc(start, "00:00", tz).toISOString())
+      .lt("starts_at", zonedToUtc(addDays(start, 7), "00:00", tz).toISOString())
+      .order("starts_at"),
+    supabase.from("clients").select("id, name").eq("workshop_id", ws.id).order("name").limit(1000),
+    supabase.from("shop_vehicles").select("id, client_id, make, model, year, plate").eq("workshop_id", ws.id).limit(3000),
+  ]);
+  const byDay = new Map<string, NonNullable<typeof appts>>();
+  for (const a of appts ?? []) {
+    const d = localDay(a.starts_at, tz);
+    byDay.set(d, [...(byDay.get(d) ?? []), a]);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="h-display text-2xl">{w.agenda.title}</h1>
+        <div className="flex items-center gap-1">
+          <Link href={`/oficina/agenda?semana=${addDays(start, -7)}`} className={buttonClass("ghost", "sm", "border border-mist-200 bg-white px-2")} aria-label={w.agenda.prev} title={w.agenda.prev}>
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+          <Link href="/oficina/agenda" className={buttonClass("ghost", "sm", "border border-mist-200 bg-white")}>{w.agenda.today}</Link>
+          <Link href={`/oficina/agenda?semana=${addDays(start, 7)}`} className={buttonClass("ghost", "sm", "border border-mist-200 bg-white px-2")} aria-label={w.agenda.next} title={w.agenda.next}>
+            <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-7">
+        {days.map((d) => {
+          const list = byDay.get(d) ?? [];
+          return (
+            <section key={d} className={clsx("rounded-xl border bg-white", d === today ? "border-brand" : "border-mist-200")}>
+              <h2 className={clsx("border-b border-mist-200 px-3 py-2 text-xs font-medium capitalize", d === today ? "text-brand" : "text-graphite-600")}>{shopWeekday(d, locale)}</h2>
+              {list.length === 0 ? (
+                <p className="px-3 py-3 text-xs text-graphite-500 lg:py-6">{w.agenda.empty}</p>
+              ) : (
+                <ul className="divide-y divide-mist-200">
+                  {list.map((a) => {
+                    const v = a.shop_vehicles as unknown as Pick<ShopVehicle, "make" | "model" | "year" | "plate"> | null;
+                    const c = a.clients as unknown as { name: string } | null;
+                    return (
+                      <li key={a.id} className={clsx("space-y-1.5 px-3 py-2.5", ["canceled", "no_show"].includes(a.status) && "opacity-60")}>
+                        <p className="font-mono text-xs text-graphite-500">{shopTime(a.starts_at, locale, tz)}–{shopTime(a.ends_at, locale, tz)}</p>
+                        <p className={clsx("text-sm font-medium leading-snug", a.status === "canceled" && "line-through")}>{a.title}</p>
+                        {(c || v) && <p className="text-xs leading-snug text-graphite-600">{[c?.name, v && shopVehicleLabel(v)].filter(Boolean).join(" · ")}</p>}
+                        {a.notes && <p className="text-xs text-graphite-500">{a.notes}</p>}
+                        <AppointmentStatus id={a.id} status={a.status} labels={w.agenda.status} disabled={!mine!.canWrite} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      {mine!.canWrite && (
+        <section className="rounded-xl border border-mist-200 bg-white p-5 sm:p-6">
+          <h2 className="mb-4 font-semibold">{w.agenda.new}</h2>
+          <AppointmentForm
+            t={w}
+            clients={clients ?? []}
+            vehicles={(vehicles ?? []).map((v) => ({ id: v.id, client_id: v.client_id, label: shopVehicleLabel(v) }))}
+            defaultDate={start <= today && today < addDays(start, 7) ? today : start}
+          />
+        </section>
+      )}
+    </div>
+  );
+}

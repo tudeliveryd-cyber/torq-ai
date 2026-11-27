@@ -1,0 +1,192 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useState } from "react";
+import { Car, MailCheck, Wrench } from "lucide-react";
+import clsx from "clsx";
+import { requestPasswordReset, signIn, signUp, updatePassword, type AuthState } from "@/app/actions/auth";
+import { Alert, Field, Input } from "@/components/ui/field";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ButtonLink } from "@/components/ui/button";
+import { createClient } from "@/lib/supabase/client";
+import { fmt } from "@/lib/i18n/format";
+import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
+
+type T = Dictionary["auth"];
+
+function GoogleButton({ t, next }: { t: T; next: string }) {
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+    });
+    if (error) setBusy(false);
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={go}
+        disabled={busy}
+        className="flex h-11 w-full items-center justify-center gap-3 rounded-lg border border-mist-200 text-[15px] font-medium transition-colors hover:bg-mist disabled:opacity-60"
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7Z" />
+          <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24Z" />
+          <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1Z" />
+          <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9Z" />
+        </svg>
+        {t.google}
+      </button>
+      <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-graphite-500">
+        <span className="h-px flex-1 bg-mist-200" />
+        {t.or}
+        <span className="h-px flex-1 bg-mist-200" />
+      </div>
+    </>
+  );
+}
+
+export function LoginForm({ t, next, google, linkError }: { t: T; next: string; google: boolean; linkError?: boolean }) {
+  const [state, action] = useActionState<AuthState, FormData>(signIn, {});
+  return (
+    <>
+      {google && <GoogleButton t={t} next={next} />}
+      <form action={action} className="space-y-5" noValidate>
+        <input type="hidden" name="next" value={next} />
+        {state.error && <Alert>{t.errors[state.error]}</Alert>}
+        {!state.error && linkError && <Alert>{t.errors.linkInvalid}</Alert>}
+        <Field label={t.email}>
+          <Input name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state.email} />
+        </Field>
+        <Field label={t.password}>
+          <Input name="password" type="password" autoComplete="current-password" required />
+        </Field>
+        <div className="flex justify-end">
+          <Link href="/recuperar-senha" className="text-sm text-brand hover:text-brand-dark">
+            {t.login.forgot}
+          </Link>
+        </div>
+        <SubmitButton size="lg" className="w-full">
+          {t.login.submit}
+        </SubmitButton>
+      </form>
+    </>
+  );
+}
+
+export function SignupForm({ t, google, defaultType, next = "/painel" }: { t: T; google: boolean; defaultType: "driver" | "mechanic"; next?: string }) {
+  const [state, action] = useActionState<AuthState, FormData>(signUp, {});
+  const [type, setType] = useState(defaultType);
+
+  if (state.ok) {
+    return (
+      <div className="text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand">
+          <MailCheck className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+        </span>
+        <h2 className="mt-4 text-lg font-semibold">{t.checkEmail.title}</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-graphite-600">{fmt(t.checkEmail.text, { email: state.email ?? "" })}</p>
+      </div>
+    );
+  }
+
+  const options = [
+    { value: "driver" as const, label: t.signup.driver, hint: t.signup.driverHint, Icon: Car },
+    { value: "mechanic" as const, label: t.signup.mechanic, hint: t.signup.mechanicHint, Icon: Wrench },
+  ];
+
+  return (
+    <>
+      {google && <GoogleButton t={t} next={next} />}
+      <form action={action} className="space-y-5" noValidate>
+        <input type="hidden" name="next" value={next} />
+        {state.error && <Alert>{t.errors[state.error]}</Alert>}
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">{t.signup.accountType}</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {options.map(({ value, label, hint, Icon }) => (
+              <label
+                key={value}
+                className={clsx(
+                  "cursor-pointer rounded-lg border p-3.5 transition-colors",
+                  type === value ? "border-brand bg-brand-soft/60" : "border-mist-200 hover:border-graphite-500",
+                )}
+              >
+                <input type="radio" name="accountType" value={value} checked={type === value} onChange={() => setType(value)} className="sr-only" />
+                <Icon className={clsx("h-5 w-5", type === value ? "text-brand" : "text-graphite-600")} strokeWidth={1.75} aria-hidden="true" />
+                <span className="mt-2 block text-sm font-semibold">{label}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-graphite-500">{hint}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Field label={t.signup.fullName}>
+          <Input name="fullName" autoComplete="name" required maxLength={120} />
+        </Field>
+        <Field label={t.email}>
+          <Input name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state.email} />
+        </Field>
+        <Field label={t.password} hint={t.signup.passwordHint}>
+          <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
+        </Field>
+        <SubmitButton size="lg" className="w-full">
+          {t.signup.submit}
+        </SubmitButton>
+        <p className="text-center text-xs leading-relaxed text-graphite-500">
+          {t.signup.legal}{" "}
+          <Link href="/termos" className="underline hover:text-graphite">{t.signup.terms}</Link> {t.signup.and}{" "}
+          <Link href="/privacidade" className="underline hover:text-graphite">{t.signup.privacy}</Link>.
+        </p>
+      </form>
+    </>
+  );
+}
+
+export function ForgotForm({ t }: { t: T }) {
+  const [state, action] = useActionState<AuthState, FormData>(requestPasswordReset, {});
+  if (state.ok) {
+    return (
+      <div className="space-y-6">
+        <Alert tone="success">{t.forgot.sent}</Alert>
+        <ButtonLink href="/entrar" variant="secondary" className="w-full">{t.forgot.back}</ButtonLink>
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="space-y-5" noValidate>
+      {state.error && <Alert>{t.errors[state.error]}</Alert>}
+      <Field label={t.email}>
+        <Input name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state.email} />
+      </Field>
+      <SubmitButton size="lg" className="w-full">{t.forgot.submit}</SubmitButton>
+    </form>
+  );
+}
+
+export function ResetForm({ t, continueLabel }: { t: T; continueLabel: string }) {
+  const [state, action] = useActionState<AuthState, FormData>(updatePassword, {});
+  if (state.ok) {
+    return (
+      <div className="space-y-6">
+        <Alert tone="success">{t.reset.saved}</Alert>
+        <ButtonLink href="/painel" className="w-full">{continueLabel}</ButtonLink>
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="space-y-5" noValidate>
+      {state.error && <Alert>{t.errors[state.error]}</Alert>}
+      <Field label={t.reset.password} hint={t.signup.passwordHint}>
+        <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
+      </Field>
+      <Field label={t.reset.confirm}>
+        <Input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
+      </Field>
+      <SubmitButton size="lg" className="w-full">{t.reset.submit}</SubmitButton>
+    </form>
+  );
+}

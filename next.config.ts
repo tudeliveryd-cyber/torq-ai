@@ -1,0 +1,53 @@
+import type { NextConfig } from "next";
+
+const isDev = process.env.NODE_ENV !== "production";
+const supabase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+const supabaseWs = supabase.replace(/^http/, "ws");
+
+// Política de conteúdo: o navegador só carrega código do próprio site e só conversa com o
+// próprio site e com o Supabase (a OpenAI é chamada apenas pelo servidor).
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: ${supabase}`.trim(),
+  `media-src 'self' blob: ${supabase}`.trim(),
+  "font-src 'self' data:",
+  `connect-src 'self' ${supabase} ${supabaseWs}`.trim(),
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  ...(isDev || !supabase.startsWith("https:") ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
+];
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  // Fontes e logotipo dos PDFs e da imagem de compartilhamento lidos do disco pelo servidor
+  outputFileTracingIncludes: {
+    "/api/reports/[conversationId]": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**"],
+    "/api/oficina/os/[id]/pdf": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**"],
+    "/opengraph-image": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**"],
+  },
+  serverExternalPackages: ["@react-pdf/renderer"],
+  images: { formats: ["image/avif", "image/webp"] },
+  async headers() {
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Content-Type", value: "application/javascript; charset=utf-8" }] },
+    ];
+  },
+};
+
+export default nextConfig;

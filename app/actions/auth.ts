@@ -1,0 +1,113 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured, siteUrl, appUrl } from "@/lib/env";
+import { getLocale } from "@/lib/i18n/server";
+import { emailSchema, mapAuthError, passwordSchema, safeNext, type AuthErrorKey } from "@/lib/validations/auth";
+
+export interface AuthState {
+  error?: AuthErrorKey;
+  ok?: boolean;
+  email?: string;
+}
+
+async function origin() {
+  // Endereço configurado tem prioridade (evita depender do cabeçalho Host)
+  if (process.env.NEXT_PUBLIC_APP_URL) return appUrl();
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  return host ? `${proto}://${host}` : siteUrl();
+}
+
+export async function signIn(_: AuthState, formData: FormData): Promise<AuthState> {
+  if (!isSupabaseConfigured) return { error: "generic" };
+  const email = emailSchema.safeParse(formData.get("email"));
+  const password = z.string().min(1).safeParse(formData.get("password"));
+  if (!email.success) return { error: "invalidEmail" };
+  if (!password.success) return { error: "invalidCredentials" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email: email.data, password: password.data });
+  if (error) return { error: mapAuthError(error), email: email.data };
+
+  redirect(safeNext(formData.get("next")));
+}
+
+const signUpSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  email: emailSchema,
+  password: passwordSchema,
+  accountType: z.enum(["driver", "mechanic"]),
+});
+
+export async function signUp(_: AuthState, formData: FormData): Promise<AuthState> {
+  if (!isSupabaseConfigured) return { error: "generic" };
+  const parsed = signUpSchema.safeParse({
+    fullName: formData.get("fullName"),
+    email: formData.get("email"),
+    password: formData.get("password"),
+    accountType: formData.get("accountType"),
+  });
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    if (field === "fullName") return { error: "nameRequired" };
+    if (field === "email") return { error: "invalidEmail" };
+    if (field === "password") return { error: "weakPassword" };
+    return { error: "generic" };
+  }
+
+  const { fullName, email, password, accountType } = parsed.data;
+  const locale = await getLocale();
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(safeNext(formData.get("next")))}`,
+      data: { full_name: fullName, account_type: accountType, locale },
+    },
+  });
+
+  if (error) return { error: mapAuthError(error), email };
+  // Quando o e-mail já existe e a confirmação está ativa, o Supabase retorna um usuário sem identidades.
+  if (data.user && data.user.identities?.length === 0) return { error: "userExists", email };
+  if (data.session) redirect(safeNext(formData.get("next")));
+  return { ok: true, email };
+}
+
+export async function requestPasswordReset(_: AuthState, formData: FormData): Promise<AuthState> {
+  if (!isSupabaseConfigured) return { error: "generic" };
+  const email = emailSchema.safeParse(formData.get("email"));
+  if (!email.success) return { error: "invalidEmail" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email.data, {
+    redirectTo: `${await origin()}/auth/callback?next=/redefinir-senha`,
+  });
+  // Não revela se o e-mail existe; só informa limite de envios.
+  if (error && mapAuthError(error) === "rateLimit") return { error: "rateLimit" };
+  return { ok: true, email: email.data };
+}
+
+export async function updatePassword(_: AuthState, formData: FormData): Promise<AuthState> {
+  const password = passwordSchema.safeParse(formData.get("password"));
+  if (!password.success) return { error: "weakPassword" };
+  if (formData.get("password") !== formData.get("confirm")) return { error: "passwordMismatch" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: password.data });
+  if (error) return { error: mapAuthError(error) };
+  return { ok: true };
+}
+
+export async function signOut() {
+  if (isSupabaseConfigured) {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  }
+  redirect("/");
+}

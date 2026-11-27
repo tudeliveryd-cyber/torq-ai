@@ -1,0 +1,174 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/admin";
+
+export interface AdminState {
+  ok?: boolean;
+  error?: string;
+  message?: string;
+}
+
+const fail = (message: string): AdminState => ({ error: message });
+const done = (paths: string[]): AdminState => {
+  paths.forEach((p) => revalidatePath(p));
+  return { ok: true };
+};
+
+const uuid = z.string().uuid();
+
+export async function recordPayment(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const parsed = z
+    .object({
+      payment: uuid,
+      method: z.enum(["transfer", "qr", "cash", "card", "pix"]),
+      reference: z.string().trim().max(120).optional(),
+      paidAt: z.string().optional(),
+      amount: z.coerce.number().min(0).optional(),
+      currency: z.enum(["USD", "PYG", "BRL"]).optional(),
+    })
+    .safeParse({
+      payment: fd.get("payment"),
+      method: fd.get("method"),
+      reference: fd.get("reference") || undefined,
+      paidAt: fd.get("paidAt") || undefined,
+      amount: fd.get("amount") || undefined,
+      currency: fd.get("currency") || undefined,
+    });
+  if (!parsed.success) return fail("Dados do pagamento inválidos.");
+  const d = parsed.data;
+  const { error } = await supabase.rpc("admin_record_payment", {
+    p_payment: d.payment,
+    p_method: d.method,
+    p_reference: d.reference ?? null,
+    p_paid_at: d.paidAt ? new Date(d.paidAt).toISOString() : new Date().toISOString(),
+    p_amount: d.amount ?? null,
+    p_currency: d.currency ?? null,
+  });
+  if (error) return fail(error.message.includes("payment_not_pending") ? "Esta cobrança não está mais pendente." : "Não foi possível registrar o pagamento.");
+  return done(["/admin", "/admin/cobrancas", "/admin/assinaturas", "/admin/usuarios"]);
+}
+
+export async function cancelPayment(id: string) {
+  const { supabase } = await requireAdmin();
+  if (!uuid.safeParse(id).success) return;
+  await supabase.rpc("admin_cancel_payment", { p_payment: id });
+  revalidatePath("/admin/cobrancas");
+  revalidatePath("/admin/usuarios", "layout");
+}
+
+export async function grantPlan(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const parsed = z
+    .object({
+      user: uuid,
+      plan: z.enum(["free", "plus", "pro", "business"]),
+      interval: z.enum(["month", "year"]),
+      periods: z.coerce.number().int().min(1).max(36),
+      note: z.string().trim().max(300).optional(),
+    })
+    .safeParse({ user: fd.get("user"), plan: fd.get("plan"), interval: fd.get("interval"), periods: fd.get("periods"), note: fd.get("note") || undefined });
+  if (!parsed.success) return fail("Dados inválidos.");
+  const d = parsed.data;
+  const { error } = await supabase.rpc("admin_grant_plan", { p_user: d.user, p_plan: d.plan, p_interval: d.interval, p_periods: d.periods, p_note: d.note ?? null });
+  if (error) return fail("Não foi possível alterar o plano.");
+  return done(["/admin", "/admin/usuarios", `/admin/usuarios/${d.user}`, "/admin/assinaturas"]);
+}
+
+export async function cancelSubscriptionAdmin(id: string, immediate: boolean) {
+  const { supabase } = await requireAdmin();
+  if (!uuid.safeParse(id).success) return;
+  await supabase.rpc("admin_cancel_subscription", { p_sub: id, p_immediate: immediate });
+  revalidatePath("/admin/assinaturas");
+  revalidatePath("/admin/usuarios", "layout");
+}
+
+export async function setSuspended(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const user = String(fd.get("user") ?? "");
+  const suspended = fd.get("suspended") === "true";
+  const reason = String(fd.get("reason") ?? "").slice(0, 300) || null;
+  if (!uuid.safeParse(user).success) return fail("Usuário inválido.");
+  const { error } = await supabase.rpc("admin_set_suspended", { p_user: user, p_suspended: suspended, p_reason: reason });
+  if (error) return fail(error.message.includes("cannot_suspend_self") ? "Você não pode suspender a própria conta." : "Não foi possível alterar a conta.");
+  return done([`/admin/usuarios/${user}`, "/admin/usuarios"]);
+}
+
+const planSchema = z.object({
+  id: z.enum(["free", "plus", "pro", "business"]),
+  name: z.string().trim().min(2).max(40),
+  price_monthly_usd: z.coerce.number().min(0).max(100000),
+  price_yearly_usd: z.coerce.number().min(0).max(1000000),
+  monthly_queries: z.string().trim(),
+  max_vehicles: z.string().trim(),
+  max_team_members: z.coerce.number().int().min(1).max(100),
+});
+
+export async function updatePlan(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const parsed = planSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return fail("Verifique os valores do plano.");
+  const d = parsed.data;
+  const limit = (v: string) => (v === "" ? null : Math.max(0, Math.round(Number(v))));
+  if ([d.monthly_queries, d.max_vehicles].some((v) => v !== "" && Number.isNaN(Number(v)))) return fail("Limites devem ser números ou ficar vazios (ilimitado).");
+  const { error } = await supabase
+    .from("plans")
+    .update({
+      name: d.name,
+      price_monthly_usd: d.price_monthly_usd,
+      price_yearly_usd: d.price_yearly_usd,
+      monthly_queries: limit(d.monthly_queries),
+      max_vehicles: limit(d.max_vehicles),
+      max_team_members: d.max_team_members,
+      allow_media: fd.get("allow_media") === "on",
+      allow_reports: fd.get("allow_reports") === "on",
+      allow_workshop: fd.get("allow_workshop") === "on",
+      active: d.id === "free" ? true : fd.get("active") === "on",
+    })
+    .eq("id", d.id);
+  if (error) return fail("Não foi possível salvar o plano.");
+  return done(["/admin/planos", "/"]);
+}
+
+export async function updateBillingSettings(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const parsed = z
+    .object({
+      payment_instructions: z.string().max(3000),
+      grace_days: z.coerce.number().int().min(0).max(60),
+      renewal_notice_days: z.coerce.number().int().min(1).max(30),
+    })
+    .safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return fail("Valores inválidos.");
+  const { error } = await supabase.from("billing_settings").update({ ...parsed.data, updated_at: new Date().toISOString() }).eq("id", 1);
+  if (error) return fail("Não foi possível salvar.");
+  return done(["/admin/configuracoes"]);
+}
+
+export async function runBilling(): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const { data, error } = await supabase.rpc("admin_run_billing");
+  if (error) return fail("A rotina falhou.");
+  const r = data as Record<string, number>;
+  revalidatePath("/admin", "layout");
+  return {
+    ok: true,
+    message: `Renovações geradas: ${r.renewal_charges} · em atraso: ${r.past_due} · bloqueadas: ${r.expired} · encerradas: ${r.ended} · pedidos expirados: ${r.stale_requests}`,
+  };
+}
+
+export async function updateTicket(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const parsed = z
+    .object({ id: uuid, status: z.enum(["open", "answered", "closed"]), admin_note: z.string().max(2000).optional() })
+    .safeParse({ id: fd.get("id"), status: fd.get("status"), admin_note: fd.get("admin_note") ?? undefined });
+  if (!parsed.success) return fail("Dados inválidos.");
+  const { error } = await supabase
+    .from("support_tickets")
+    .update({ status: parsed.data.status, admin_note: parsed.data.admin_note || null })
+    .eq("id", parsed.data.id);
+  if (error) return fail("Não foi possível salvar.");
+  return done(["/admin/suporte", "/admin"]);
+}

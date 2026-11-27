@@ -1,0 +1,136 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight, Car, MessageSquareText, Plus } from "lucide-react";
+import { LogoBadge } from "@/components/brand/logo";
+import { ButtonLink } from "@/components/ui/button";
+import { getDictionary } from "@/lib/i18n/server";
+import { fmt } from "@/lib/i18n/format";
+import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
+import { getUsage } from "@/lib/usage";
+import { vehicleLabel, type Conversation, type Vehicle } from "@/lib/supabase/types";
+import { formatDate, formatRelative } from "@/lib/format";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.app.nav.dashboard };
+}
+
+export default async function DashboardPage() {
+  const user = await requireUser("/painel");
+  const supabase = await createClient();
+  const [{ t, locale }, profile, usage, { data: vehicles }, { data: conversations }] = await Promise.all([
+    getDictionary(),
+    getProfile(),
+    getUsage(supabase, user.id),
+    supabase.from("vehicles").select("*").order("created_at", { ascending: false }).limit(4),
+    supabase.from("conversations").select("*").order("updated_at", { ascending: false }).limit(5),
+  ]);
+  const d = t.app.dashboard;
+  const firstName = profile?.full_name?.split(" ")[0];
+  const pct = usage?.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
+  const vehicleMap = new Map(((vehicles ?? []) as Vehicle[]).map((v) => [v.id, v]));
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-8 sm:py-10">
+      <section className="relative overflow-hidden rounded-xl bg-brand-deep px-5 py-6 text-white sm:px-8 sm:py-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand/30 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
+          <LogoBadge tone="dark" priority className="w-full max-w-[88px] shrink-0 sm:max-w-[128px]" sizes="(min-width: 640px) 128px, 96px" />
+          <div className="min-w-0 flex-1">
+            <h1 className="h-display text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
+            <p className="mt-1.5 text-[15px] text-white/70">{d.subtitle}</p>
+          </div>
+          <ButtonLink href="/assistente" className="self-start sm:self-center">
+            <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            {d.newConsult}
+          </ButtonLink>
+        </div>
+      </section>
+
+      {usage && (
+        <section className="rounded-xl border border-mist-200 bg-white p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="eyebrow text-graphite-500">{d.usageTitle}</p>
+            <p className="text-sm text-graphite-600">{fmt(d.plan, { plan: usage.plan.name })}</p>
+          </div>
+          <p className="mt-3 h-display text-3xl">
+            {usage.limit === null
+              ? fmt(d.usageUnlimited, { used: usage.used })
+              : fmt(d.usageOf, { used: usage.used, limit: usage.limit })}
+          </p>
+          {usage.limit !== null && (
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-mist" role="progressbar" aria-valuenow={usage.used} aria-valuemin={0} aria-valuemax={usage.limit}>
+              <div className={pct >= 90 ? "h-full bg-red-500" : "h-full bg-brand"} style={{ width: `${pct}%` }} />
+            </div>
+          )}
+          <p className="mt-3 text-xs text-graphite-500">{fmt(d.usageReset, { date: formatDate(usage.resetsAt, locale, "UTC") })}</p>
+        </section>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-xl border border-mist-200 bg-white">
+          <div className="flex items-center justify-between border-b border-mist-200 px-6 py-4">
+            <h2 className="font-semibold">{d.vehiclesTitle}</h2>
+            <Link href="/garagem" className="text-sm text-brand hover:text-brand-dark">{t.app.common.seeAll}</Link>
+          </div>
+          {vehicles?.length ? (
+            <ul className="divide-y divide-mist-200">
+              {(vehicles as Vehicle[]).map((v) => (
+                <li key={v.id}>
+                  <Link href={`/garagem/${v.id}`} className="flex items-center gap-4 px-6 py-4 hover:bg-mist/50">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mist-200">
+                      <Car className="h-5 w-5 text-graphite-600" strokeWidth={1.5} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{vehicleLabel(v)}</span>
+                      <span className="block text-xs text-graphite-500">
+                        {v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {t.app.garage.km}
+                        {v.plate ? ` · ${v.plate}` : ""}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="p-6">
+              <p className="text-sm leading-relaxed text-graphite-600">{d.noVehicles}</p>
+              <ButtonLink href="/garagem/novo" variant="secondary" size="sm" className="mt-4">
+                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                {d.addVehicle}
+              </ButtonLink>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-mist-200 bg-white">
+          <div className="flex items-center justify-between border-b border-mist-200 px-6 py-4">
+            <h2 className="font-semibold">{d.recentTitle}</h2>
+            <Link href="/assistente" className="text-sm text-brand hover:text-brand-dark">{t.app.common.seeAll}</Link>
+          </div>
+          {conversations?.length ? (
+            <ul className="divide-y divide-mist-200">
+              {(conversations as Conversation[]).map((c) => {
+                const v = c.vehicle_id ? vehicleMap.get(c.vehicle_id) : undefined;
+                return (
+                  <li key={c.id}>
+                    <Link href={`/assistente/${c.id}`} className="block px-6 py-4 hover:bg-mist/50">
+                      <span className="block truncate text-sm font-medium">{c.title || t.app.assistant.untitled}</span>
+                      <span className="mt-0.5 block truncate text-xs text-graphite-500">
+                        {formatRelative(c.updated_at, locale)}
+                        {v ? ` · ${v.make} ${v.model}` : ""}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="p-6 text-sm text-graphite-600">{d.noConversations}</p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
