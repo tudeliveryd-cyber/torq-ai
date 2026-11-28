@@ -115,6 +115,7 @@ export const appEs: typeof appPt = {
     usageTitle: "Consultas del mes",
     usageOf: "{used} de {limit}",
     usageUnlimited: "{used} consultas",
+    usageUnlimitedOne: "1 consulta",
     usageReset: "Se renueva el {date}",
     noPlanTitle: "Cuenta esperando activación",
     noPlanText: "Elija su plan y envíe el pago. En cuanto se confirme, el asistente se habilita.",
@@ -229,6 +230,7 @@ export const appEs: typeof appPt = {
     untitled: "Consulta sin título",
     pendingLoaded: "Recuperamos la descripción que escribió en la página de inicio.",
     remaining: "{n} consultas restantes este mes",
+    remainingOne: "1 consulta restante este mes",
     errors: {
       not_configured: "El asistente todavía no está configurado en el servidor. Defina OPENAI_API_KEY según el README.",
       limit_reached: "Alcanzó el límite de consultas de su plan este mes.",

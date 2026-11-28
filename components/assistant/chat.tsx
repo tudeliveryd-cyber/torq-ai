@@ -894,7 +894,7 @@ export function Chat({
           </form>
           <div className="flex flex-col gap-1 text-[11px] text-graphite-500 sm:flex-row sm:justify-between">
             <span>{t.disclaimer}</span>
-            {left !== null && <span className="shrink-0">{fmt(t.remaining, { n: left })}</span>}
+            {left !== null && <span className="shrink-0">{left === 1 ? t.remainingOne : fmt(t.remaining, { n: left })}</span>}
           </div>
         </div>
       </div>

@@ -113,6 +113,7 @@ export const appPt = {
     usageTitle: "Consultas do mês",
     usageOf: "{used} de {limit}",
     usageUnlimited: "{used} consultas",
+    usageUnlimitedOne: "1 consulta",
     usageReset: "Renova em {date}",
     noPlanTitle: "Conta aguardando ativação",
     noPlanText: "Escolha o seu plano e envie o pagamento. Assim que for confirmado, o assistente é liberado.",
@@ -227,6 +228,7 @@ export const appPt = {
     untitled: "Consulta sem título",
     pendingLoaded: "Recuperamos a descrição que você digitou na página inicial.",
     remaining: "{n} consultas restantes neste mês",
+    remainingOne: "1 consulta restante neste mês",
     errors: {
       not_configured: "O assistente ainda não está configurado no servidor. Defina OPENAI_API_KEY conforme o README.",
       limit_reached: "Você atingiu o limite de consultas do seu plano neste mês.",

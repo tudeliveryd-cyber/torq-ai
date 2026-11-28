@@ -113,7 +113,7 @@ export default async function DashboardPage() {
           </div>
           <p className="mt-3 h-display text-3xl">
             {usage.limit === null
-              ? fmt(d.usageUnlimited, { used: usage.used })
+              ? usage.used === 1 ? d.usageUnlimitedOne : fmt(d.usageUnlimited, { used: usage.used })
               : fmt(d.usageOf, { used: usage.used, limit: usage.limit })}
           </p>
           {usage.limit !== null && (
