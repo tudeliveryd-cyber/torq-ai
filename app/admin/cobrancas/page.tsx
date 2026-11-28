@@ -15,7 +15,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <AdminPage title="Cobranças" subtitle="Para confirmar um pagamento, abra o cliente e registre forma, valor e comprovante.">
       <nav className="flex flex-wrap gap-2 text-sm">
         {FILTERS.map((f) => (
-          <Link key={f || "all"} href={`?status=${f}`} className={`rounded-full border px-3 py-1 ${valid === f ? "border-graphite bg-graphite text-white" : "border-mist-200 bg-white"}`}>
+          <Link key={f || "all"} href={`?status=${f}`} className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 ${valid === f ? "border-graphite bg-graphite text-white" : "border-mist-200 bg-white"}`}>
             {f ? paymentStatusLabel[f] : "Todas"}
           </Link>
         ))}

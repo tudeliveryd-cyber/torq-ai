@@ -43,7 +43,7 @@ export function Photo({
           className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[linear-gradient(135deg,#25282E,#17191D)] text-graphite-500"
         >
           <Camera className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
-          <span className="eyebrow text-[10px]">{src.split("/").pop()}</span>
+          <span className="eyebrow text-[11px]">{src.split("/").pop()}</span>
         </div>
       )}
     </div>

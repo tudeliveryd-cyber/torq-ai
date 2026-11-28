@@ -35,7 +35,7 @@ export function LocaleSwitch({ locale, label, tone = "dark" }: { locale: Locale;
           onClick={() => change(l)}
           aria-pressed={l === locale}
           className={clsx(
-            "rounded px-2 py-1 uppercase tracking-wider transition-colors",
+            "min-h-[36px] min-w-[40px] rounded px-2.5 py-1.5 uppercase tracking-wider transition-colors",
             l === locale
               ? tone === "light"
                 ? "bg-white text-graphite"

@@ -65,7 +65,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         )}
         {mine!.canWrite && (
           <details className="rounded-xl border border-mist-200 bg-white p-5 [&_summary]:cursor-pointer">
-            <summary className="text-sm font-medium text-brand">{w.clients.addVehicle}</summary>
+            <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-brand">{w.clients.addVehicle}</summary>
             <div className="mt-4">
               <ShopVehicleForm t={w} g={t.app.garage} clientId={c.id} submit={w.clients.addVehicle} />
             </div>

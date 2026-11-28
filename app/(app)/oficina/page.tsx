@@ -64,7 +64,7 @@ export default async function WorkshopHome() {
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl border border-mist-200 bg-white p-5">
-            <dt className="eyebrow text-[10px] text-graphite-500">{s.label}</dt>
+            <dt className="eyebrow text-[11px] text-graphite-500">{s.label}</dt>
             <dd className="mt-2 font-mono text-2xl">{s.value}</dd>
           </div>
         ))}
@@ -98,7 +98,7 @@ export default async function WorkshopHome() {
         <section className="rounded-xl border border-mist-200 bg-white">
           <h2 className="flex items-center justify-between border-b border-mist-200 px-5 py-4 font-semibold">
             {w.orders.title}
-            <Link href="/oficina/os" className="text-sm font-medium text-brand">{w.orders.filterAll}</Link>
+            <Link href="/oficina/os" className="tap text-sm font-medium text-brand">{w.orders.filterAll}</Link>
           </h2>
           {(recent ?? []).length === 0 ? (
             <p className="px-5 py-8 text-sm text-graphite-600">{w.orders.empty}</p>

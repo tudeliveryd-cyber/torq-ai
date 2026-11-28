@@ -30,6 +30,10 @@
   .eyebrow {
     @apply font-mono text-[11px] font-medium uppercase tracking-[0.18em];
   }
+  /* Área de toque de 40px para links de texto, sem mudar o espaçamento visual */
+  .tap {
+    @apply -my-2.5 inline-flex min-h-[40px] items-center py-2.5;
+  }
   .h-display {
     @apply font-display font-semibold tracking-[-0.02em];
   }

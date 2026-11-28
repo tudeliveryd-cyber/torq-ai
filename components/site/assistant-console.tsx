@@ -93,7 +93,7 @@ export function AssistantConsole({ t, locale }: { t: Dictionary["console"]; loca
                 setSymptom(ex);
                 setError(false);
               }}
-              className="rounded-md border border-mist-200 px-2.5 py-1 text-xs text-graphite-600 transition-colors hover:border-graphite-500 hover:text-graphite"
+              className="min-h-[36px] rounded-md border border-mist-200 px-3 py-1.5 text-xs text-graphite-600 transition-colors hover:border-graphite-500 hover:text-graphite"
             >
               {ex}
             </button>

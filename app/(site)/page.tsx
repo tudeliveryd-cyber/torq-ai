@@ -268,7 +268,7 @@ export default async function HomePage() {
           <div className="divide-y divide-mist-200 border-y border-mist-200">
             {t.faq.items.map((item) => (
               <details key={item.q} className="group py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-[16px] font-medium [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-6 py-2 text-[16px] font-medium [&::-webkit-details-marker]:hidden">
                   {item.q}
                   <ChevronDown className="h-5 w-5 shrink-0 text-graphite-500 transition-transform group-open:rotate-180" strokeWidth={1.75} aria-hidden="true" />
                 </summary>

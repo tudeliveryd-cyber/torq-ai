@@ -61,7 +61,7 @@ export function AdminShell({ email, children }: { email: string; children: React
         <div className="relative flex h-[76px] items-center gap-2.5 px-5">
           <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
           <Logo tone="light" size="sidebarAdmin" />
-          <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[9px] text-white shrink-0">Admin</span>
+          <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[10px] text-white shrink-0">Admin</span>
         </div>
         <div className="flex-1 overflow-y-auto">{nav}</div>
         <div className="border-t border-white/[0.06] p-3 text-sm">
@@ -77,7 +77,7 @@ export function AdminShell({ email, children }: { email: string; children: React
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
         <span className="flex items-center gap-2">
           <Logo tone="light" compact />
-          <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[9px]">Admin</span>
+          <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[10px]">Admin</span>
         </span>
         <button type="button" onClick={() => setOpen((v) => !v)} className="rounded-md p-2" aria-label="Menu" aria-expanded={open}>
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

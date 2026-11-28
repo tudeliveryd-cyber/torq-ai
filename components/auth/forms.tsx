@@ -67,7 +67,7 @@ export function LoginForm({ t, next, google, linkError }: { t: T; next: string; 
           <Input name="password" type="password" autoComplete="current-password" required />
         </Field>
         <div className="flex justify-end">
-          <Link href="/recuperar-senha" className="text-sm text-brand hover:text-brand-dark">
+          <Link href="/recuperar-senha" className="tap text-sm text-brand hover:text-brand-dark">
             {t.login.forgot}
           </Link>
         </div>

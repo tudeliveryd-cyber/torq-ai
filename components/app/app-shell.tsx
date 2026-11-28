@@ -82,7 +82,7 @@ export function AppShell({
               {userName && <p className="truncate text-xs text-white/60">{userEmail}</p>}
             </div>
             <form action={signOut}>
-              <button type="submit" className="rounded-md p-1.5 text-white/50 hover:bg-white/[0.06] hover:text-white" aria-label={t.logout} title={t.logout}>
+              <button type="submit" className="rounded-md p-2.5 text-white/50 hover:bg-white/[0.06] hover:text-white" aria-label={t.logout} title={t.logout}>
                 <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </form>

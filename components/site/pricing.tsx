@@ -144,8 +144,8 @@ export function Pricing({
                 featured ? "border-brand shadow-card ring-1 ring-brand" : "border-mist-200",
               )}
             >
-              {showBadge && <span className="eyebrow absolute -top-3 left-7 rounded bg-brand px-2 py-1 text-[10px] text-white">{t.popular}</span>}
-              <p className="eyebrow text-[10px] text-brand">{t.audience[audienceOf(p)]}</p>
+              {showBadge && <span className="eyebrow absolute -top-3 left-7 rounded bg-brand px-2 py-1 text-[11px] text-white">{t.popular}</span>}
+              <p className="eyebrow text-[11px] text-brand">{t.audience[audienceOf(p)]}</p>
               <h3 className="mt-1 font-display text-lg font-bold tracking-wide">{p.name}</h3>
               <p className="mt-1 min-h-[40px] text-sm text-graphite-600">{t.descriptions[p.id] ?? p.description}</p>
               {pyg ? (

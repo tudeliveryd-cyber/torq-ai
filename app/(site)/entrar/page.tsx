@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       footer={
         <>
           {t.auth.login.noAccount}{" "}
-          <Link href="/cadastro" className="font-medium text-brand hover:text-brand-dark">{t.auth.login.create}</Link>
+          <Link href="/cadastro" className="tap font-medium text-brand hover:text-brand-dark">{t.auth.login.create}</Link>
         </>
       }
     >

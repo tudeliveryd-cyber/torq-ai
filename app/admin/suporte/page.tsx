@@ -18,9 +18,9 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   const rows = (data ?? []) as { id: string; user_id: string | null; name: string; email: string; topic: string; subject: string; message: string; status: string; admin_note: string | null; created_at: string }[];
   return (
     <AdminPage title="Suporte" subtitle="Mensagens enviadas pela página de contato. Responda pelo e-mail do cliente.">
-      <nav className="flex gap-2 text-sm">
+      <nav className="flex flex-wrap gap-2 text-sm">
         {["open", "answered", "closed", "all"].map((f) => (
-          <Link key={f} href={`?status=${f}`} className={`rounded-full border px-3 py-1 ${status === f ? "border-graphite bg-graphite text-white" : "border-mist-200 bg-white"}`}>
+          <Link key={f} href={`?status=${f}`} className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 ${status === f ? "border-graphite bg-graphite text-white" : "border-mist-200 bg-white"}`}>
             {f === "all" ? "Todos" : statusLabel[f]}
           </Link>
         ))}

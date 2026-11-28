@@ -167,7 +167,7 @@ function DiagnosisBody({
                       <p className="leading-relaxed text-graphite-600">{c.rationale}</p>
                       {c.tests.length > 0 && (
                         <>
-                          <p className="eyebrow mb-2 mt-4 text-[10px] text-graphite-500">{t.tests}</p>
+                          <p className="eyebrow mb-2 mt-4 text-[11px] text-graphite-500">{t.tests}</p>
                           <ol className="space-y-3">
                             {c.tests.map((test, j) => (
                               <li key={j} className="rounded-md border border-mist-200 bg-white p-3">

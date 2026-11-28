@@ -63,11 +63,11 @@ export default async function GaragePage() {
                 <p className="mt-0.5 text-sm text-graphite-600">{[g.categories[v.category ?? "car"], vehicleLabel({ ...v, make: "", model: "" }).trim()].filter(Boolean).join(" · ")}</p>
                 <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-mist-200 pt-4 text-sm">
                   <div>
-                    <dt className="eyebrow text-[10px] text-graphite-500">{g.fields.fuel}</dt>
+                    <dt className="eyebrow text-[11px] text-graphite-500">{g.fields.fuel}</dt>
                     <dd className="mt-1">{g.fuels[v.fuel]}</dd>
                   </div>
                   <div>
-                    <dt className="eyebrow text-[10px] text-graphite-500">{usesHours(v.category) ? g.fields.hours : g.fields.mileage}</dt>
+                    <dt className="eyebrow text-[11px] text-graphite-500">{usesHours(v.category) ? g.fields.hours : g.fields.mileage}</dt>
                     <dd className="mt-1 font-mono">{v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {usesHours(v.category) ? g.hoursUnit : g.km}</dd>
                   </div>
                 </dl>

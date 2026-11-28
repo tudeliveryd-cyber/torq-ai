@@ -80,12 +80,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Link href={`/oficina/clientes/${c.id}`} className="rounded-xl border border-mist-200 bg-white p-5 hover:border-graphite-500">
-          <p className="eyebrow text-[10px] text-graphite-500">{w.fields.client}</p>
+          <p className="eyebrow text-[11px] text-graphite-500">{w.fields.client}</p>
           <p className="mt-1 font-medium">{c.name}</p>
           {c.phone && <p className="text-sm text-graphite-600">{c.phone}</p>}
         </Link>
         <Link href={`/oficina/veiculos/${v.id}`} className="rounded-xl border border-mist-200 bg-white p-5 hover:border-graphite-500">
-          <p className="eyebrow text-[10px] text-graphite-500">{w.fields.vehicle}</p>
+          <p className="eyebrow text-[11px] text-graphite-500">{w.fields.vehicle}</p>
           <p className="mt-1 font-medium">{shopVehicleLabel(v)}</p>
           {v.vin && <p className="font-mono text-xs text-graphite-600">{v.vin}</p>}
         </Link>

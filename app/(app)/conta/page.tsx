@@ -47,7 +47,7 @@ export default async function AccountPage() {
               <li>{plan.max_vehicles === null ? a.unlimitedVehicles : fmt(a.vehicles, { n: plan.max_vehicles })}</li>
             </ul>
           </div>
-          <Link href="/conta/assinatura" className="mt-3 inline-block text-sm font-medium text-brand hover:text-brand-dark">{a.billing}</Link>
+          <Link href="/conta/assinatura" className="mt-1 inline-flex min-h-[40px] items-center text-sm font-medium text-brand hover:text-brand-dark">{a.billing}</Link>
         </section>
       )}
 
@@ -103,7 +103,7 @@ export default async function AccountPage() {
         <h2 className="font-semibold">{a.privacy}</h2>
         <div className="mt-5 space-y-5">
           <div>
-            <a href="/api/conta/exportar" className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:text-brand-dark">
+            <a href="/api/conta/exportar" className="inline-flex min-h-[40px] items-center gap-2 text-sm font-medium text-brand hover:text-brand-dark">
               <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               {a.exportData}
             </a>

@@ -29,7 +29,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       footer={
         <>
           {t.auth.signup.haveAccount}{" "}
-          <Link href="/entrar" className="font-medium text-brand hover:text-brand-dark">{t.auth.signup.login}</Link>
+          <Link href="/entrar" className="tap font-medium text-brand hover:text-brand-dark">{t.auth.signup.login}</Link>
         </>
       }
     >

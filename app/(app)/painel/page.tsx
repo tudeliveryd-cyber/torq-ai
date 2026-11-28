@@ -119,7 +119,7 @@ export default async function DashboardPage() {
         <section className="rounded-xl border border-mist-200 bg-white">
           <div className="flex items-center justify-between border-b border-mist-200 px-6 py-4">
             <h2 className="font-semibold">{d.vehiclesTitle}</h2>
-            <Link href="/garagem" className="text-sm text-brand hover:text-brand-dark">{t.app.common.seeAll}</Link>
+            <Link href="/garagem" className="tap text-sm text-brand hover:text-brand-dark">{t.app.common.seeAll}</Link>
           </div>
           {vehicles?.length ? (
             <ul className="divide-y divide-mist-200">
@@ -155,7 +155,7 @@ export default async function DashboardPage() {
         <section className="rounded-xl border border-mist-200 bg-white">
           <div className="flex items-center justify-between border-b border-mist-200 px-6 py-4">
             <h2 className="font-semibold">{d.recentTitle}</h2>
-            <Link href="/assistente" className="text-sm text-brand hover:text-brand-dark">{t.app.common.seeAll}</Link>
+            <Link href="/assistente" className="tap text-sm text-brand hover:text-brand-dark">{t.app.common.seeAll}</Link>
           </div>
           {conversations?.length ? (
             <ul className="divide-y divide-mist-200">

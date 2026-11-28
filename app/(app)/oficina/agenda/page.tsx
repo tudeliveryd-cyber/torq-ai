@@ -86,7 +86,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                         {a.notes && <p className="text-xs text-graphite-500">{a.notes}</p>}
                         <AppointmentStatus id={a.id} status={a.status} labels={w.agenda.status} disabled={!mine!.canWrite} />
                         {mine!.canWrite && (
-                          <Link href={`/oficina/agenda?${weekParam}&editar=${a.id}#editar`} className="inline-flex items-center gap-1 text-xs font-medium text-brand" data-testid="appt-edit">
+                          <Link href={`/oficina/agenda?${weekParam}&editar=${a.id}#editar`} className="tap gap-1 text-xs font-medium text-brand" data-testid="appt-edit">
                             <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             {w.agenda.edit}
                           </Link>

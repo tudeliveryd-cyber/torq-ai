@@ -74,7 +74,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
         <dl className="grid grid-cols-2 gap-px bg-mist-200 sm:grid-cols-5">
           {specs.map((s) => (
             <div key={s.label} className="bg-white px-6 py-5">
-              <dt className="eyebrow text-[10px] text-graphite-500">{s.label}</dt>
+              <dt className="eyebrow text-[11px] text-graphite-500">{s.label}</dt>
               <dd className={s.mono ? "mt-1.5 font-mono text-sm" : "mt-1.5 text-sm"}>{s.value}</dd>
             </div>
           ))}

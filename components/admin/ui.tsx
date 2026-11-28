@@ -21,7 +21,7 @@ export function AdminPage({ title, subtitle, actions, children }: { title: strin
 export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: "warn" | "brand" }) {
   return (
     <div className={clsx("min-w-0 rounded-xl border bg-white p-4 sm:p-5", tone === "warn" ? "border-amber-200" : "border-mist-200")}>
-      <p className="eyebrow text-[10px] text-graphite-500">{label}</p>
+      <p className="eyebrow text-[11px] text-graphite-500">{label}</p>
       <p className={clsx("mt-2 h-display text-2xl", tone === "brand" && "text-brand")}>{value}</p>
       {hint && <p className="mt-1 text-xs text-graphite-500">{hint}</p>}
     </div>
@@ -56,7 +56,7 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
           <thead className="bg-mist/60 text-left">
             <tr>
               {head.map((h) => (
-                <th key={h} className="eyebrow px-4 py-3 text-[10px] font-medium text-graphite-500">{h}</th>
+                <th key={h} className="eyebrow px-4 py-3 text-[11px] font-medium text-graphite-500">{h}</th>
               ))}
             </tr>
           </thead>

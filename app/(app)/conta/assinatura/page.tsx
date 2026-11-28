@@ -224,7 +224,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               <thead className="bg-mist/60 text-left">
                 <tr>
                   {[b.columns.date, b.columns.description, b.columns.amount, b.columns.status, b.columns.method].map((h) => (
-                    <th key={h} className="eyebrow px-6 py-3 text-[10px] font-medium text-graphite-500">{h}</th>
+                    <th key={h} className="eyebrow px-6 py-3 text-[11px] font-medium text-graphite-500">{h}</th>
                   ))}
                 </tr>
               </thead>

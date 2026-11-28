@@ -15,7 +15,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
     <AdminPage title="Assinaturas">
       <nav className="flex flex-wrap gap-2 text-sm">
         {FILTERS.map((f) => (
-          <Link key={f || "all"} href={f ? `?status=${f}` : "?"} className={`rounded-full border px-3 py-1 ${valid === f ? "border-graphite bg-graphite text-white" : "border-mist-200 bg-white"}`}>
+          <Link key={f || "all"} href={f ? `?status=${f}` : "?"} className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 ${valid === f ? "border-graphite bg-graphite text-white" : "border-mist-200 bg-white"}`}>
             {f ? subscriptionStatusLabel[f] : "Todas"}
           </Link>
         ))}
