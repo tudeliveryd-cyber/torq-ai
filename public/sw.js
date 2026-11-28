@@ -5,7 +5,7 @@
 const VERSION = "torq-v4";
 const OFFLINE = "/offline.html";
 /* Arquivos da página offline (logo oficial e ícones do aplicativo). */
-const PRECACHE = [OFFLINE, "/brand/torq-ai-logo-horizontal.webp", "/icons/icon-192.png", "/icons/icon-512.png"];
+const PRECACHE = [OFFLINE, "/brand/v2/torq-ai-v2-horizontal.png", "/icons/v2/icon-192.png", "/icons/v2/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

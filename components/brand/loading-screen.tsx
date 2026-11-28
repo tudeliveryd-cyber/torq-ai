@@ -1,5 +1,5 @@
 import Image from "next/image";
-import logo from "@/public/brand/torq-ai-logo-horizontal.png";
+import logo from "@/public/brand/v2/torq-ai-v2-horizontal.png";
 
 /**
  * Tela de carregamento com a marca. Aparece ao abrir o aplicativo instalado (PWA)

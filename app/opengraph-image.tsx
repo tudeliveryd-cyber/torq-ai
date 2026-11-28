@@ -14,13 +14,13 @@ export default async function OgImage() {
   const [archivo, inter, logo] = await Promise.all([
     readFile(path.join(dir, "archivo-latin-700-normal.woff")),
     readFile(path.join(dir, "inter-latin-400-normal.woff")),
-    readFile(path.join(process.cwd(), "lib", "pdf", "brand", "torq-ai-logo-og.png")),
+    readFile(path.join(process.cwd(), "lib", "pdf", "brand", "torq-ai-v2-logo-og.png")),
   ]);
   const logoSrc = `data:image/png;base64,${logo.toString("base64")}`;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", gap: 44, background: "linear-gradient(135deg, #24093F 0%, #17191D 70%)", padding: "0 84px", color: "#FFFFFF", fontFamily: "Inter" }}>
-        <img src={logoSrc} width={600} height={141} alt="" />
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", gap: 44, background: "radial-gradient(circle at 100% 100%, #3A0C63 0%, #0B0414 55%)", padding: "0 84px", color: "#FFFFFF", fontFamily: "Inter" }}>
+        <img src={logoSrc} width={594} height={180} alt="" />
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontFamily: "Archivo", fontSize: 58, lineHeight: 1.08, maxWidth: 980 }}>{t.hero.title}</div>
           <div style={{ fontSize: 28, color: "rgba(255,255,255,0.65)" }}>{t.footer.tagline}</div>

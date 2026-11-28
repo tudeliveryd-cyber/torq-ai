@@ -49,7 +49,7 @@ const C = {
 
 const s = StyleSheet.create({
   page: { fontFamily: "Inter", fontSize: 9.5, color: C.graphite, paddingTop: 96, paddingBottom: 56, paddingHorizontal: 40, lineHeight: 1.45 },
-  header: { position: "absolute", top: 0, left: 0, right: 0, height: 72, backgroundColor: C.graphite, paddingHorizontal: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  header: { position: "absolute", top: 0, left: 0, right: 0, height: 72, backgroundColor: "#0B0414", paddingHorizontal: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   headerAccent: { position: "absolute", top: 72, left: 0, right: 0, height: 3, backgroundColor: C.brand },
   brandRow: { flexDirection: "row", alignItems: "center" },
   wordmark: { fontFamily: "Archivo", fontWeight: 700, fontSize: 17, color: C.white, letterSpacing: 1.2, marginLeft: 9 },
@@ -92,10 +92,11 @@ const pillStyle: Record<Likelihood, { backgroundColor: string; color: string }> 
 // Logotipos oficiais v2 (gerados por scripts/marca/gerar-derivados-v2.py a partir de public/brand)
 const BRAND_DIR = path.join(process.cwd(), "lib", "pdf", "brand");
 const LOGOS = {
-  horizontal: { file: path.join(BRAND_DIR, "torq-ai-logo-pdf.png"), ratio: 720 / 169 },
-  horizontalHeavy: { file: path.join(BRAND_DIR, "torq-ai-heavy-pdf.png"), ratio: 720 / 187 },
-  symbol: { file: path.join(BRAND_DIR, "torq-ai-simbolo-pdf.png"), ratio: 192 / 156 },
-  symbolHeavy: { file: path.join(BRAND_DIR, "torq-ai-heavy-simbolo-pdf.png"), ratio: 192 / 161 },
+  // Identidade v2 (scripts/marca/gerar-v2-derivados.py); os arquivos v1 continuam na pasta para reverter.
+  horizontal: { file: path.join(BRAND_DIR, "torq-ai-v2-logo-pdf.png"), ratio: 725 / 220 },
+  horizontalHeavy: { file: path.join(BRAND_DIR, "torq-ai-v2-logo-pdf.png"), ratio: 725 / 220 },
+  symbol: { file: path.join(BRAND_DIR, "torq-ai-v2-simbolo-pdf.png"), ratio: 1 },
+  symbolHeavy: { file: path.join(BRAND_DIR, "torq-ai-v2-simbolo-pdf.png"), ratio: 1 },
 };
 
 /** Logo no cabeçalho dos PDFs. "size" é a altura; contas do segmento de pesados usam a marca TORQ AI HEAVY. */
