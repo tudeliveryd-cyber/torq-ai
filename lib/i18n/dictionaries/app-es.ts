@@ -273,7 +273,7 @@ export const appEs: typeof appPt = {
     noCauses: "Las causas aparecen cuando haya información suficiente para formular hipótesis.",
     photoFindings: "Observaciones de las fotos",
     report: "Generar informe PDF",
-    reportGenerating: "Generando informe",
+    reportGenerating: "Generando informe", reportOpen: "Abrir PDF", reportShare: "Guardar o enviar",
     reportError: "No fue posible generar el informe. Intente de nuevo.",
     reportPlan: "Los informes en PDF se habilitan en cuanto se active su plan.",
     disclaimer: "Hipótesis sujetas a confirmación técnica en el vehículo.",

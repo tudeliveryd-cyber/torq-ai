@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import clsx from "clsx";
-import { ArrowUp, Car, Check, ClipboardList, FileDown, History, Loader2, Lock, Mic, Paperclip, Pencil, Plus, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, Car, Check, ClipboardList, FileDown, History, Loader2, Lock, Mic, Paperclip, Pencil, Plus, Share, Square, Trash2, X } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { Alert } from "@/components/ui/field";
 import { ConfirmDelete } from "@/components/app/confirm-delete";
@@ -110,6 +110,9 @@ export function Chat({
   const [viewer, setViewer] = useState<string | null>(null);
   const [planNotice, setPlanNotice] = useState(false);
   const [reportState, setReportState] = useState<"idle" | "loading" | "error">("idle");
+  // PDF pronto: no iPhone o download automático depois de uma espera costuma ser ignorado pelo Safari,
+  // então o arquivo fica disponível em botões que a pessoa toca (abrir e compartilhar/salvar).
+  const [reportFile, setReportFile] = useState<{ url: string; name: string; file: File } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -299,17 +302,31 @@ export function Chat({
       const blob = await res.blob();
       const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "relatorio-torq-ai.pdf";
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (reportFile) URL.revokeObjectURL(reportFile.url);
+      setReportFile({ url, name, file: new File([blob], name, { type: "application/pdf" }) });
+      // Computador: baixa direto. Celular (toque): mostra os botões para abrir ou salvar.
+      if (!window.matchMedia("(pointer: coarse)").matches) {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
       setReportState("idle");
-      router.refresh();
     } catch {
       setReportState("error");
+    }
+  }
+
+  async function shareReport() {
+    if (!reportFile) return;
+    const data = { files: [reportFile.file], title: reportFile.name };
+    try {
+      if (navigator.canShare?.(data)) await navigator.share(data);
+      else window.open(reportFile.url, "_blank");
+    } catch {
+      // compartilhamento cancelado pela pessoa: nada a fazer
     }
   }
 
@@ -559,6 +576,27 @@ export function Chat({
             allowReports ? (
               <div className="space-y-2">
                 {reportState === "error" && <p className="text-xs text-red-700">{dt.reportError}</p>}
+                {reportFile && reportState !== "loading" && (
+                  <div className="grid grid-cols-2 gap-2" data-testid="report-ready">
+                    <a
+                      href={reportFile.url}
+                      target="_blank"
+                      rel="noopener"
+                      className="flex h-11 items-center justify-center gap-2 rounded-lg border border-mist-300 bg-white text-sm font-medium text-graphite-900 hover:bg-mist"
+                    >
+                      <FileDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      {dt.reportOpen}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void shareReport()}
+                      className="flex h-11 items-center justify-center gap-2 rounded-lg border border-mist-300 bg-white text-sm font-medium text-graphite-900 hover:bg-mist"
+                    >
+                      <Share className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      {dt.reportShare}
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => void downloadReport()}

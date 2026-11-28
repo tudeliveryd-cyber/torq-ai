@@ -271,7 +271,7 @@ export const appPt = {
     noCauses: "As causas aparecem quando houver informação suficiente para formular hipóteses.",
     photoFindings: "Observações das fotos",
     report: "Gerar relatório PDF",
-    reportGenerating: "Gerando relatório",
+    reportGenerating: "Gerando relatório", reportOpen: "Abrir PDF", reportShare: "Salvar ou enviar",
     reportError: "Não foi possível gerar o relatório. Tente novamente.",
     reportPlan: "Relatórios em PDF ficam disponíveis assim que o seu plano for ativado.",
     disclaimer: "Hipóteses sujeitas a confirmação técnica no veículo.",
