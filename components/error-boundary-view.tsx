@@ -11,6 +11,7 @@ export function ErrorBoundaryView({ error, reset }: { error: Error & { digest?: 
   }, [error]);
   return (
     <ErrorScreen
+      showLogo={false}
       code={error.digest ? `Erro · ${error.digest}` : "Erro"}
       title="Algo deu errado · Algo salió mal"
       text="Não foi possível carregar esta tela. Tente novamente; se continuar, fale com o suporte informando o código acima. · No fue posible cargar esta pantalla. Intente de nuevo; si continúa, contacte al soporte con el código de arriba."

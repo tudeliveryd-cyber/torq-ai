@@ -7,7 +7,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import clsx from "clsx";
 import { ArrowUp, Car, Check, ClipboardList, FileDown, History, Loader2, Lock, Mic, Paperclip, Pencil, Plus, Square, Trash2, X } from "lucide-react";
-import { LogoBadge, LogoMark } from "@/components/brand/logo";
+import { LogoMark } from "@/components/brand/logo";
 import { Alert } from "@/components/ui/field";
 import { ConfirmDelete } from "@/components/app/confirm-delete";
 import { PENDING_QUERY_KEY } from "@/components/site/assistant-console";
@@ -580,8 +580,7 @@ export function Chat({
         <div className="mx-auto w-full max-w-3xl px-4 py-6 lg:px-6">
           {empty ? (
             <div className="py-6 sm:py-12">
-              <LogoBadge tone="light" className="max-w-[120px]" sizes="120px" />
-              <h2 className="h-display mt-5 text-2xl">{t.emptyTitle}</h2>
+              <h2 className="h-display text-2xl">{t.emptyTitle}</h2>
               <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-graphite-600">{t.emptyText}</p>
 
               {!conversation && (

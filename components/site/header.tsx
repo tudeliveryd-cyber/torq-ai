@@ -32,9 +32,10 @@ export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]
 
   return (
     <>
-    <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-graphite/95 backdrop-blur supports-[backdrop-filter]:bg-graphite/80">
-      <div className="container flex h-16 items-center justify-between gap-6">
-        <Link href="/" aria-label="TORQ AI" onClick={() => setOpen(false)}>
+    <header className="sticky top-0 z-50 bg-graphite/95 backdrop-blur supports-[backdrop-filter]:bg-graphite/85">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
+      <div className="container flex h-16 items-center justify-between gap-6 lg:h-[72px]">
+        <Link href="/" aria-label="TORQ AI" className="shrink-0" onClick={() => setOpen(false)}>
           <Logo tone="light" />
         </Link>
 

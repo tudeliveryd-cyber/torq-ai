@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { LogoBadge } from "@/components/brand/logo";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
 export function SiteFooter({ t }: { t: Dictionary }) {
@@ -8,8 +7,8 @@ export function SiteFooter({ t }: { t: Dictionary }) {
     <footer className="bg-graphite text-white/70">
       <div className="container grid grid-cols-3 gap-x-4 gap-y-10 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-10 md:py-14">
         <div className="col-span-3 flex flex-col items-center text-center md:col-span-1 md:items-start md:text-left">
-          <LogoBadge tone="dark" className="max-w-[120px] md:max-w-[168px]" sizes="168px" />
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-white/50 md:mt-4">{t.footer.tagline}</p>
+          <p className="font-display text-lg font-bold tracking-[0.14em] text-white">TORQ <span className="text-accent">AI</span></p>
+          <p className="mt-2 max-w-xs text-sm leading-relaxed text-white/50 md:mt-4">{t.footer.tagline}</p>
         </div>
         <div>
           <h3 className="eyebrow mb-3 text-[10px] text-white/40 md:mb-4 md:text-[11px]">{t.footer.product}</h3>

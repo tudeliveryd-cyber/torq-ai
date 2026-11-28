@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Car, MessageSquareText, Plus } from "lucide-react";
-import { LogoBadge } from "@/components/brand/logo";
 import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
@@ -35,7 +34,6 @@ export default async function DashboardPage() {
       <section className="relative overflow-hidden rounded-xl bg-brand-deep px-5 py-6 text-white sm:px-8 sm:py-7">
         <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand/30 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-          <LogoBadge tone="dark" priority className="w-full max-w-[88px] shrink-0 sm:max-w-[128px]" sizes="(min-width: 640px) 128px, 96px" />
           <div className="min-w-0 flex-1">
             <h1 className="h-display text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
             <p className="mt-1.5 text-[15px] text-white/70">{d.subtitle}</p>

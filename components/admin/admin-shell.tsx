@@ -58,9 +58,10 @@ export function AdminShell({ email, children }: { email: string; children: React
   return (
     <div className="min-h-dvh bg-mist">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-graphite text-white lg:flex">
-        <div className="flex h-16 items-center gap-3 border-b border-white/[0.06] px-6">
-          <Logo tone="light" />
-          <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[9px] text-white">Admin</span>
+        <div className="relative flex h-[76px] items-center gap-2.5 px-5">
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
+          <Logo tone="light" size="sidebarAdmin" />
+          <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[9px] text-white shrink-0">Admin</span>
         </div>
         <div className="flex-1 overflow-y-auto">{nav}</div>
         <div className="border-t border-white/[0.06] p-3 text-sm">
@@ -73,6 +74,7 @@ export function AdminShell({ email, children }: { email: string; children: React
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-graphite px-4 text-white lg:hidden">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
         <span className="flex items-center gap-2">
           <Logo tone="light" compact />
           <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[9px]">Admin</span>

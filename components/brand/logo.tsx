@@ -3,7 +3,7 @@ import clsx from "clsx";
 import logoClaro from "@/public/brand/torq-ai-logo-fundo-claro.png";
 import logoEscuro from "@/public/brand/torq-ai-logo-fundo-escuro.png";
 import logo from "@/public/brand/torq-ai-logo.png";
-import selo from "@/public/brand/torq-ai-selo.png";
+import horizontal from "@/public/brand/torq-ai-logo-horizontal.png";
 import simbolo from "@/public/brand/torq-ai-simbolo-128.png";
 
 /**
@@ -41,14 +41,31 @@ export function LogoMark({ className, label }: { className?: string; label?: str
   );
 }
 
-/** Logotipo completo + nome escrito, para cabeçalhos e menus. */
-export function Logo({ className, tone = "dark", compact }: { className?: string; tone?: "dark" | "light"; compact?: boolean }) {
+/**
+ * Logotipo horizontal oficial (engrenagem + carro, TORQ AI e "Inteligência automotiva"),
+ * com fundo transparente, para cabeçalhos escuros. A largura acompanha a altura,
+ * sem esticar nem cortar o desenho.
+ */
+const LOGO_SIZES = {
+  header: "h-10 sm:h-12 lg:h-[52px]", // cabeçalho do site
+  compact: "h-10 sm:h-11", // cabeçalho móvel do painel
+  sidebar: "h-12", // barra lateral do painel do cliente
+  sidebarAdmin: "h-10", // barra lateral do admin (divide espaço com o selo Admin)
+} as const;
+
+export function Logo({ className, compact, size, priority = true }: { className?: string; tone?: "dark" | "light"; compact?: boolean; size?: keyof typeof LOGO_SIZES; priority?: boolean }) {
   return (
-    <span className={clsx("inline-flex items-center gap-2.5", tone === "light" ? "text-white" : "text-graphite", className)}>
-      <Image src={selo} alt="" aria-hidden sizes="48px" draggable={false} className={clsx("shrink-0 select-none object-contain", compact ? "h-9 w-9" : "h-10 w-10 sm:h-11 sm:w-11")} />
-      <span className="font-display text-[19px] font-bold leading-none tracking-[0.06em]">
-        TORQ<span className={clsx("ml-1", tone === "light" ? "text-accent" : "text-brand")}>AI</span>
-      </span>
-    </span>
+    <Image
+      src={horizontal}
+      alt="TORQ AI — Inteligência automotiva"
+      priority={priority}
+      sizes="(min-width: 1024px) 200px, 160px"
+      draggable={false}
+      className={clsx(
+        "block w-auto max-w-none shrink-0 select-none",
+        LOGO_SIZES[size ?? (compact ? "compact" : "header")],
+        className,
+      )}
+    />
   );
 }

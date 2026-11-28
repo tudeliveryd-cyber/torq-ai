@@ -39,9 +39,10 @@ export function AppShell({
     <div className="min-h-dvh bg-mist">
       {/* Barra lateral (computador) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-graphite text-white lg:flex">
-        <div className="flex h-16 items-center border-b border-white/[0.06] px-6">
+        <div className="relative flex h-[76px] items-center px-5">
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
           <Link href="/painel" aria-label="TORQ AI">
-            <Logo tone="light" />
+            <Logo tone="light" size="sidebar" />
           </Link>
         </div>
         <nav className="flex-1 space-y-1 p-3" aria-label="Aplicativo">
@@ -87,7 +88,8 @@ export function AppShell({
       </aside>
 
       {/* Barra superior (celular) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/[0.06] bg-graphite px-4 lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-graphite px-4 lg:hidden">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
         <Link href="/painel" aria-label="TORQ AI">
           <Logo tone="light" compact />
         </Link>
