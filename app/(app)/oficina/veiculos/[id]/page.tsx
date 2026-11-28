@@ -42,7 +42,7 @@ export default async function ShopVehiclePage({ params }: { params: Promise<{ id
         <details className="rounded-xl border border-mist-200 bg-white p-5 [&_summary]:cursor-pointer">
           <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-brand">{t.app.common.edit}</summary>
           <div className="mt-4">
-            <ShopVehicleForm t={w} g={t.app.garage} clientId={v.client_id} vehicle={v} submit={t.app.common.save} />
+            <ShopVehicleForm t={w} g={t.app.garage} clientId={v.client_id} vehicle={v} submit={t.app.common.save} specialties={mine?.specialties} />
           </div>
         </details>
       )}

@@ -408,3 +408,42 @@ export async function setAppointmentStatus(id: string, status: string) {
   await supabase.from("appointments").update({ status }).eq("id", id);
   refresh();
 }
+
+/** E2: especialidades da oficina (somente o responsável). Precisa da migração 16. */
+export async function updateWorkshopSpecialties(_: { ok?: boolean; error?: "required" | "generic" }, formData: FormData): Promise<{ ok?: boolean; error?: "required" | "generic" }> {
+  await requireUser("/oficina/configuracoes");
+  const { parseSpecialties } = await import("@/lib/specialties");
+  const specialties = parseSpecialties(formData.getAll("specialties"));
+  if (!specialties.length) return { error: "required" };
+  const mine = await getMyWorkshop();
+  if (!mine?.workshop || mine.role !== "owner") return { error: "generic" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_workshop_specialties", { p_workshop: mine.workshop.id, p_specialties: specialties });
+  if (error) {
+    console.error("[TORQ AI] especialidades da oficina:", error.message);
+    return { error: "generic" };
+  }
+  revalidatePath("/oficina", "layout");
+  return { ok: true };
+}
+
+/** E2: especialidades de um membro da equipe. Sem nenhuma marcada (ou "segue a oficina"), volta a seguir a oficina. */
+export async function updateMemberSpecialties(_: { ok?: boolean; error?: "required" | "generic" }, formData: FormData): Promise<{ ok?: boolean; error?: "required" | "generic" }> {
+  await requireUser("/oficina/configuracoes");
+  const { parseSpecialties } = await import("@/lib/specialties");
+  const member = uuid.safeParse(formData.get("memberId"));
+  if (!member.success) return { error: "generic" };
+  const inherit = formData.get("inherit") === "1";
+  const specialties = inherit ? [] : parseSpecialties(formData.getAll("specialties"));
+  if (!inherit && !specialties.length) return { error: "required" };
+  const mine = await getMyWorkshop();
+  if (!mine?.workshop || mine.role !== "owner") return { error: "generic" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_member_specialties", { p_workshop: mine.workshop.id, p_user: member.data, p_specialties: inherit ? null : specialties });
+  if (error) {
+    console.error("[TORQ AI] especialidades do membro:", error.message);
+    return { error: "generic" };
+  }
+  revalidatePath("/oficina", "layout");
+  return { ok: true };
+}

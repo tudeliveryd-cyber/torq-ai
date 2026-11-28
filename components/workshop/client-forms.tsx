@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { WsForm } from "@/components/workshop/ui";
 import { fuelTypes, vehicleCategories } from "@/lib/supabase/types";
+import { sortCategoriesBySpecialty } from "@/lib/specialties";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 import type { ShopVehicle } from "@/lib/workshop";
 
@@ -67,7 +68,8 @@ export function EditClient({ t, client, common }: { t: W; client: ShopClient; co
   );
 }
 
-export function ShopVehicleForm({ t, g, clientId, vehicle, submit }: { t: W; g: G; clientId: string; vehicle?: ShopVehicle; submit: string }) {
+export function ShopVehicleForm({ t, g, clientId, vehicle, submit, specialties }: { t: W; g: G; clientId: string; vehicle?: ShopVehicle; submit: string; specialties?: string[] | null }) {
+  const categories = sortCategoriesBySpecialty(vehicleCategories, specialties);
   const f = t.fields;
   const maxYear = new Date().getFullYear() + 1;
   return (
@@ -76,8 +78,8 @@ export function ShopVehicleForm({ t, g, clientId, vehicle, submit }: { t: W; g: 
       {vehicle && <input type="hidden" name="id" value={vehicle.id} />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label={g.fields.category}>
-          <Select name="category" defaultValue={vehicle?.category ?? "car"}>
-            {vehicleCategories.map((c) => (
+          <Select name="category" defaultValue={vehicle?.category ?? categories[0] ?? "car"}>
+            {categories.map((c) => (
               <option key={c} value={c}>{g.categories[c]}</option>
             ))}
           </Select>

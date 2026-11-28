@@ -4,6 +4,8 @@ import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { getMyWorkshop } from "@/lib/workshop";
+import { SpecialtiesForm } from "@/components/app/specialties-form";
+import { parseSpecialties, type Specialty } from "@/lib/specialties";
 
 export default async function WorkshopSettings() {
   const [{ t }, mine, profile] = await Promise.all([getDictionary(), getMyWorkshop(), getProfile()]);
@@ -12,12 +14,22 @@ export default async function WorkshopSettings() {
   const w = t.app.workshop;
   const isOwner = mine!.role === "owner";
   const supabase = await createClient();
-  const [{ data: team }, { data: plan }, { data: sent }] = await Promise.all([
+  const [{ data: team }, { data: plan }, { data: sent }, { data: rows }] = await Promise.all([
     supabase.rpc("workshop_team"),
-    isOwner && profile ? supabase.from("plans").select("max_team_members").eq("id", profile.plan_id).maybeSingle() : Promise.resolve({ data: null }),
+    isOwner && profile ? supabase.from("plans").select("max_team_members, allow_heavy").eq("id", profile.plan_id).maybeSingle() : Promise.resolve({ data: null }),
     // Convites ainda não respondidos (função criada na migração 13; sem ela, a lista fica vazia)
     isOwner ? supabase.rpc("workshop_invites_sent") : Promise.resolve({ data: null }),
+    // E2: especialidades por pessoa (coluna da migração 16; sem ela, o campo não existe e a seção some)
+    isOwner ? supabase.from("workshop_members").select("*").eq("workshop_id", ws.id) : Promise.resolve({ data: null }),
   ]);
+  const wsSpecs = (ws as { specialties?: string[] | null }).specialties;
+  const hasSpecs = isOwner && Array.isArray(wsSpecs);
+  const memberSpecs = new Map(((rows ?? []) as { user_id: string; specialties?: string[] | null }[]).map((r) => [r.user_id, r.specialties ?? null]));
+  const names = t.auth.signup.specialtyNames as Record<string, string>;
+  const sa = t.app.account.specialties;
+  const specText = { names, hints: t.auth.signup.specialtyHints, save: sa.save, saved: sa.saved, required: sa.required, generic: sa.generic, heavyNote: sa.heavyNote };
+  const planHasHeavy = Boolean((plan as { allow_heavy?: boolean } | null)?.allow_heavy);
+  const wsList: Specialty[] = parseSpecialties(wsSpecs ?? []);
   const invites = (Array.isArray(sent) ? sent : []) as { id: string; email: string; full_name: string | null }[];
   const members = (team ?? []) as { user_id: string; email: string; full_name: string | null; role: "owner" | "staff" }[];
   const maxTeam = (plan as { max_team_members: number | null } | null)?.max_team_members ?? 0;
@@ -70,6 +82,39 @@ export default async function WorkshopSettings() {
         )}
         {!isOwner && <LeaveWorkshop label={w.settings.leave} confirm={w.settings.leaveConfirm} cancel={t.app.common.cancel} />}
       </section>
+
+      {hasSpecs && (
+        <section id="especialidades" className="scroll-mt-20 rounded-xl border border-mist-200 bg-white p-5 sm:p-6 lg:col-span-2" data-testid="ws-specialties">
+          <h2 className="font-semibold">{w.settings.specialties}</h2>
+          <p className="mb-5 mt-1 text-sm text-graphite-600">{w.settings.specialtiesHint}</p>
+          <SpecialtiesForm kind="workshop" initial={wsList} planHasHeavy={planHasHeavy} t={specText} />
+          {members.some((m) => m.role === "staff") && (
+            <div className="mt-8 border-t border-mist-200 pt-6">
+              <h3 className="font-semibold">{w.settings.memberSpecialties}</h3>
+              <p className="mb-4 mt-1 text-sm text-graphite-600">{w.settings.memberSpecialtiesHint}</p>
+              <ul className="space-y-6">
+                {members.filter((m) => m.role === "staff").map((m) => {
+                  const own = memberSpecs.get(m.user_id);
+                  return (
+                    <li key={m.user_id} className="rounded-lg border border-mist-200 p-4">
+                      <p className="mb-3 truncate text-sm font-medium">{m.full_name || m.email}</p>
+                      <SpecialtiesForm
+                        kind="member"
+                        memberId={m.user_id}
+                        compact
+                        initial={own?.length ? parseSpecialties(own) : wsList}
+                        planHasHeavy={planHasHeavy}
+                        inherit={{ label: w.settings.inherit, custom: w.settings.custom, on: !own?.length, summary: fmt(w.settings.follows, { list: wsList.map((x) => names[x]).join(", ") }) }}
+                        t={specText}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonLink } from "@/components/ui/button";
 import { commonMakes } from "@/lib/validations/vehicle";
 import { fuelTypes, isHeavy, usesHours, vehicleCategories, type Vehicle } from "@/lib/supabase/types";
+import { sortCategoriesBySpecialty } from "@/lib/specialties";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
@@ -18,6 +19,7 @@ export function VehicleForm({
   prefill,
   conversationId,
   allowHeavy = true,
+  specialties,
 }: {
   t: Dictionary["app"]["garage"];
   common: Dictionary["app"]["common"];
@@ -26,6 +28,8 @@ export function VehicleForm({
   conversationId?: string;
   /** Plano com veículos pesados; sem ele os tipos pesados aparecem marcados como do plano HEAVY. */
   allowHeavy?: boolean;
+  /** Especialidades da conta: os tipos delas aparecem primeiro (todos continuam disponíveis). */
+  specialties?: string[] | null;
 }) {
   const action = vehicle ? updateVehicle.bind(null, vehicle.id) : createVehicle;
   const [state, formAction] = useActionState<VehicleState, FormData>(action, {});
@@ -33,7 +37,8 @@ export function VehicleForm({
   const fe = state.fieldErrors ?? {};
   const f = t.fields;
   const maxYear = new Date().getFullYear() + 1;
-  const [category, setCategory] = useState<string>(vehicle?.category ?? "car");
+  const categories = sortCategoriesBySpecialty(vehicleCategories, specialties);
+  const [category, setCategory] = useState<string>(vehicle?.category ?? categories[0] ?? "car");
 
   return (
     <form ref={keep.ref} onSubmit={keep.onSubmit} action={formAction} className="space-y-6" noValidate>
@@ -51,7 +56,7 @@ export function VehicleForm({
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label={f.category}>
           <Select name="category" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {vehicleCategories.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
                 {t.categories[c]}
                 {!allowHeavy && isHeavy(c) ? ` · ${t.heavyOnly}` : ""}

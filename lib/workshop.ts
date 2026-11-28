@@ -22,13 +22,17 @@ export const getMyWorkshop = cache(async () => {
   const user = await getUser();
   if (!user) return null;
   const supabase = await createClient();
-  const { data: member } = await supabase.from("workshop_members").select("workshop_id, role").eq("user_id", user.id).maybeSingle();
-  if (!member) return { workshop: null, role: null, canWrite: false };
+  const { data: member } = await supabase.from("workshop_members").select("*").eq("user_id", user.id).maybeSingle();
+  if (!member) return { workshop: null, role: null, canWrite: false, specialties: null };
   const [{ data: ws }, { data: canWrite }] = await Promise.all([
     supabase.from("workshops").select("*").eq("id", member.workshop_id).maybeSingle(),
     supabase.rpc("can_write_workshop", { p_workshop: member.workshop_id }),
   ]);
-  return { workshop: (ws as Workshop | null) ?? null, role: member.role as "owner" | "staff", canWrite: canWrite === true };
+  const workshop = (ws as Workshop | null) ?? null;
+  // Especialidades (migração 16): as do membro, ou as da oficina quando o membro não tem próprias
+  const own = (member as { specialties?: string[] | null }).specialties;
+  const specialties = own?.length ? own : ((workshop as { specialties?: string[] | null } | null)?.specialties ?? null);
+  return { workshop, role: member.role as "owner" | "staff", canWrite: canWrite === true, specialties };
 });
 
 export const shopMoney = (value: number, currency: string, locale: Locale) => formatMoney(Number(value) || 0, currency, locale);

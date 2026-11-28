@@ -18,3 +18,22 @@ export const segmentFor = (s: readonly Specialty[]): "light" | "heavy" => (s.som
 
 /** Especialidades padrão de uma conta antiga (conversão generosa, igual à migração 16). */
 export const defaultSpecialties = (segment?: string | null): Specialty[] => (segment === "heavy" ? [...SPECIALTIES] : ["motos", "carros"]);
+
+/** Especialidade de cada tipo de veículo (para ordenar listas; nunca para esconder veículos). */
+export const SPECIALTY_OF_CATEGORY: Record<string, Specialty> = {
+  motorcycle: "motos",
+  car: "carros",
+  pickup: "carros",
+  truck: "caminhoes",
+  trailer: "caminhoes",
+  bus: "caminhoes",
+  agricultural: "maquinas",
+  machinery: "maquinas",
+};
+
+/** Ordena os tipos de veículo: primeiro os das especialidades escolhidas, depois os demais (todos continuam disponíveis). */
+export function sortCategoriesBySpecialty<T extends string>(categories: readonly T[], specialties?: readonly string[] | null): T[] {
+  if (!specialties?.length) return [...categories];
+  const on = (c: T) => specialties.includes(SPECIALTY_OF_CATEGORY[c]);
+  return [...categories.filter(on), ...categories.filter((c) => !on(c))];
+}
