@@ -5,6 +5,7 @@ import logoEscuro from "@/public/brand/torq-ai-logo-fundo-escuro.png";
 import logo from "@/public/brand/torq-ai-logo.png";
 import horizontal from "@/public/brand/torq-ai-logo-horizontal.png";
 import simbolo from "@/public/brand/torq-ai-simbolo-128.png";
+import simboloOficial from "@/public/brand/torq-ai-simbolo-oficial.png";
 
 /**
  * Marca oficial do TORQ AI (logotipo enviado pela marca; o desenho não é alterado).
@@ -37,6 +38,19 @@ export function LogoMark({ className, label }: { className?: string; label?: str
       sizes="64px"
       className={clsx("h-8 w-8 shrink-0 select-none object-contain", className)}
       draggable={false}
+    />
+  );
+}
+
+/** Símbolo oficial (engrenagem, carro e arco amarelo) recortado do logotipo horizontal, para fundos escuros. */
+export function LogoSymbol({ className }: { className?: string }) {
+  return (
+    <Image
+      src={simboloOficial}
+      alt="TORQ AI"
+      sizes="96px"
+      draggable={false}
+      className={clsx("block h-14 w-auto shrink-0 select-none", className)}
     />
   );
 }
