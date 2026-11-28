@@ -42,6 +42,7 @@ Banco de dados: no Supabase, **SQL Editor**, rode na ordem os arquivos de `supab
 6. `20261128000006_permissoes_api.sql` (acesso da API às tabelas; projetos novos do Supabase não liberam sozinhos)
 7. `20261128000007_tipo_oficina.sql` (novo tipo de conta Oficina — rode **sozinho**)
 8. `20261128000008_tipos_de_conta.sql` (só Mecânico e Oficina: planos por tipo, permissões e área da oficina)
+9. `20261128000009_novos_precos.sql` (START 19,90 · PRO 39,90 · BUSINESS 99,90; anual = 10 meses)
 
 Depois, rode `scripts/auditoria-banco.sql` (só leitura) e crie o primeiro administrador (veja `docs/PUBLICACAO.md`).
 
