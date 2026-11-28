@@ -209,7 +209,7 @@ with sync_playwright() as p:
     hctx = b.new_context(viewport={"width": 390, "height": 844}, locale="pt-BR")
     hp = watch(hctx.new_page())
     hp.goto(BASE + "/cadastro?plano=heavy&periodo=mensal", wait_until="networkidle")
-    check("link do HEAVY já marca Oficina e Pesados", hp.locator("input[name=segment][value=heavy]").is_checked() and hp.locator("input[name=accountType][value=workshop]").is_checked())
+    check("link do HEAVY já marca Oficina, Caminhões e Máquinas (segmento pesados)", hp.locator("input[name=segment]").input_value() == "heavy" and hp.locator("input[name=specialties][value=caminhoes]").is_checked() and hp.locator("input[name=specialties][value=maquinas]").is_checked() and hp.locator("input[name=accountType][value=workshop]").is_checked())
     hp.fill("input[name=fullName]", "Diesel Center")
     hp.fill("input[name=email]", "diesel@teste.com")
     hp.fill("input[name=password]", "senhaforte123")

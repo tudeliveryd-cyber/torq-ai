@@ -159,7 +159,7 @@ export async function POST(request: NextRequest) {
       .eq("conversation_id", conversation.id)
       .order("created_at", { ascending: false })
       .limit(HISTORY_LIMIT),
-    supabase.from("profiles").select("account_type").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     supabase.from("attachments").select("message_id").eq("conversation_id", conversation.id).eq("kind", "image"),
   ]);
   const imagesPerMessage = new Map<string, number>();
@@ -176,6 +176,7 @@ export async function POST(request: NextRequest) {
     locale,
     vehicle,
     accountType: (profile as Pick<Profile, "account_type"> | null)?.account_type ?? "mechanic",
+    specialties: (profile as Pick<Profile, "specialties"> | null)?.specialties ?? null,
     allowHeavy: usage.plan.allow_heavy === true,
     userId: user.id,
   });

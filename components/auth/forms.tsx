@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useKeepFormValues } from "@/lib/use-keep-form-values";
 import clsx from "clsx";
-import { Building2, Car, MailCheck, Truck, Wrench } from "lucide-react";
+import { Bike, Building2, Car, Check, MailCheck, Tractor, Truck, Wrench, type LucideIcon } from "lucide-react";
+import { SPECIALTIES, segmentFor, type Specialty } from "@/lib/specialties";
+
+const SPECIALTY_ICONS: Record<Specialty, LucideIcon> = { motos: Bike, carros: Car, caminhoes: Truck, maquinas: Tractor };
 import { requestPasswordReset, signIn, signUp, updatePassword, type AuthState } from "@/app/actions/auth";
 import { Alert, Field, Input } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -96,7 +99,7 @@ export function SignupForm({
   const [state, action] = useActionState<AuthState, FormData>(signUp, {});
   const keep = useKeepFormValues(Boolean(state.error), state);
   const [type, setType] = useState<"mechanic" | "workshop">(defaultType);
-  const [segment, setSegment] = useState<"light" | "heavy">(defaultSegment);
+  const [specs, setSpecs] = useState<Specialty[]>(defaultSegment === "heavy" ? ["caminhoes", "maquinas"] : ["motos", "carros"]);
 
   if (state.ok) {
     return (
@@ -140,29 +143,41 @@ export function SignupForm({
             ))}
           </div>
         </fieldset>
-        <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">{t.signup.segment}</legend>
+        <fieldset data-testid="signup-specialties">
+          <legend className="mb-1 text-sm font-medium">{t.signup.specialties}</legend>
+          <p className="mb-2 text-xs text-graphite-500">{t.signup.specialtiesHint}</p>
+          {/* Segmento compatível (leves/pesados), calculado a partir das especialidades */}
+          <input type="hidden" name="segment" value={segmentFor(specs)} />
+          <input type="hidden" name="specialtiesForm" value="1" />
           <div className="grid grid-cols-2 gap-3">
-            {(
-              [
-                { value: "light", label: t.signup.light, hint: t.signup.lightHint, Icon: Car },
-                { value: "heavy", label: t.signup.heavy, hint: t.signup.heavyHint, Icon: Truck },
-              ] as const
-            ).map(({ value, label, hint, Icon }) => (
-              <label
-                key={value}
-                className={clsx(
-                  "cursor-pointer rounded-lg border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40",
-                  segment === value ? "border-brand bg-brand-soft/60" : "border-mist-200 hover:border-graphite-500",
-                )}
-              >
-                <input type="radio" name="segment" value={value} checked={segment === value} onChange={() => setSegment(value)} className="sr-only" />
-                <Icon className={clsx("h-5 w-5", segment === value ? "text-brand" : "text-graphite-600")} strokeWidth={1.75} aria-hidden="true" />
-                <span className="mt-2 block text-sm font-semibold">{label}</span>
-                <span className="mt-0.5 block text-xs leading-snug text-graphite-500">{hint}</span>
-              </label>
-            ))}
+            {SPECIALTIES.map((value) => {
+              const Icon = SPECIALTY_ICONS[value];
+              const on = specs.includes(value);
+              return (
+                <label
+                  key={value}
+                  className={clsx(
+                    "relative cursor-pointer rounded-lg border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40",
+                    on ? "border-brand bg-brand-soft/60" : "border-mist-200 hover:border-graphite-500",
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    name="specialties"
+                    value={value}
+                    checked={on}
+                    onChange={() => setSpecs((cur) => (cur.includes(value) ? cur.filter((x) => x !== value) : SPECIALTIES.filter((x) => x === value || cur.includes(x))))}
+                    className="sr-only"
+                  />
+                  {on && <Check className="absolute right-2.5 top-2.5 h-4 w-4 text-brand" strokeWidth={2.25} aria-hidden="true" />}
+                  <Icon className={clsx("h-5 w-5", on ? "text-brand" : "text-graphite-600")} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="mt-2 block text-sm font-semibold">{t.signup.specialtyNames[value]}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-graphite-500">{t.signup.specialtyHints[value]}</span>
+                </label>
+              );
+            })}
           </div>
+          {segmentFor(specs) === "heavy" && <p className="mt-2 text-xs font-medium text-brand">{t.signup.heavyPlanNote}</p>}
         </fieldset>
         <Field label={t.signup.fullName}>
           <Input name="fullName" autoComplete="name" required maxLength={120} />

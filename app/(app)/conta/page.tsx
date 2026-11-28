@@ -10,6 +10,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 import { getUsage } from "@/lib/usage";
+import { SpecialtiesForm } from "@/components/app/specialties-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -31,6 +32,18 @@ export default async function AccountPage() {
         <section className="rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
           <h2 className="mb-5 font-semibold">{a.profile}</h2>
           <AccountForm t={a} auth={t.auth} common={t.app.common} profile={profile} email={user.email ?? ""} />
+        </section>
+      )}
+
+      {profile?.specialties && (
+        <section id="especialidades" className="scroll-mt-20 rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
+          <h2 className="font-semibold">{a.specialties.title}</h2>
+          <p className="mb-5 mt-1 text-sm text-graphite-600">{a.specialties.subtitle}</p>
+          <SpecialtiesForm
+            initial={profile.specialties}
+            planHasHeavy={Boolean(plan?.allow_heavy)}
+            t={{ names: t.auth.signup.specialtyNames, hints: t.auth.signup.specialtyHints, save: a.specialties.save, saved: a.specialties.saved, required: a.specialties.required, generic: a.specialties.generic, heavyNote: a.specialties.heavyNote }}
+          />
         </section>
       )}
 

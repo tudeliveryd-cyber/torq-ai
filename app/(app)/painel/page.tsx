@@ -62,6 +62,16 @@ export default async function DashboardPage() {
         </div>
       </section>
 
+      {profile?.specialties && !profile.specialties_confirmed_at && (
+        <section className="rounded-xl border border-accent/50 bg-accent/10 p-6" data-testid="specialties-notice">
+          <h2 className="font-semibold">{t.app.account.specialties.confirmTitle}</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-graphite-600">{t.app.account.specialties.confirmText}</p>
+          <ButtonLink href="/conta#especialidades" size="sm" className="mt-4">
+            {t.app.account.specialties.confirmButton}
+          </ButtonLink>
+        </section>
+      )}
+
       {!mine?.workshop && invites.map((inv) => (
         <section key={inv.id} className="rounded-xl border border-brand/40 bg-brand-soft p-6" data-testid="invite-notice">
           <h2 className="font-semibold">{fmt(d.inviteTitle, { name: inv.workshop_name })}</h2>

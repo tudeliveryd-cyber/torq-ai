@@ -286,7 +286,10 @@ async function rpc(req, res, url) {
   const meta = (await pool.query(`select p.proretset, p.prorettype::regtype::text as rt from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1 limit 1`, [fn])).rows[0];
   if (!meta) return send(res, 404, { code: "PGRST202", message: `Could not find the function public.${fn}`, details: null, hint: null });
   const keys = Object.keys(body);
-  const vals = keys.map((k) => (body[k] !== null && typeof body[k] === "object" ? JSON.stringify(body[k]) : body[k]));
+  // Parâmetros do tipo array do Postgres (ex.: text[]) recebem o array do JS; os demais objetos vão como JSON (jsonb).
+  const argTypes = (await pool.query(`select unnest(p.proargnames) as name, unnest(p.proargtypes::regtype[]::text[]) as type from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1`, [fn])).rows;
+  const isPgArray = (k) => argTypes.some((a) => a.name === k && a.type.endsWith("[]"));
+  const vals = keys.map((k) => (Array.isArray(body[k]) && isPgArray(k) ? body[k] : body[k] !== null && typeof body[k] === "object" ? JSON.stringify(body[k]) : body[k]));
   const args = keys.map((k, i) => `${ident(k)} => $${i + 1}`).join(", ");
   const client = await pool.connect();
   try {

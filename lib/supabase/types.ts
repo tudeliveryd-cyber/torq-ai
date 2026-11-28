@@ -44,6 +44,9 @@ export interface Profile {
   full_name: string;
   account_type: AccountType;
   segment?: Segment;
+  /** Especialidades (migração 16). Ausente enquanto a migração não for aplicada. */
+  specialties?: ("motos" | "carros" | "caminhoes" | "maquinas")[] | null;
+  specialties_confirmed_at?: string | null;
   locale: "pt" | "es";
   plan_id: string;
   created_at: string;

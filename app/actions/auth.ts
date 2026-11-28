@@ -10,6 +10,7 @@ import { RECOVERY_COOKIE, isValidRecoveryToken } from "@/lib/password-recovery";
 import { isSupabaseConfigured, siteUrl, appUrl, supabaseUrl, supabasePublicKey } from "@/lib/env";
 import { getLocale } from "@/lib/i18n/server";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { parseSpecialties, segmentFor } from "@/lib/specialties";
 import { emailSchema, mapAuthError, passwordSchema, safeNext, type AuthErrorKey } from "@/lib/validations/auth";
 
 export interface AuthState {
@@ -67,7 +68,11 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
     return { error: "generic" };
   }
 
-  const { fullName, email, password, accountType, segment } = parsed.data;
+  const { fullName, email, password, accountType } = parsed.data;
+  // Especialidades (E1): o segmento compatível sai delas; formulários antigos ainda podem mandar só o segmento.
+  const specialties = parseSpecialties(formData.getAll("specialties"));
+  if ((formData.has("specialties") || formData.get("specialtiesForm") === "1") && !specialties.length) return { error: "specialtiesRequired", email };
+  const segment = specialties.length ? segmentFor(specialties) : parsed.data.segment;
   const locale = await getLocale();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -75,7 +80,7 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
     password,
     options: {
       emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(safeNext(formData.get("next")))}`,
-      data: { full_name: fullName, account_type: accountType, segment, locale },
+      data: { full_name: fullName, account_type: accountType, segment, locale, ...(specialties.length ? { specialties } : {}) },
     },
   });
 

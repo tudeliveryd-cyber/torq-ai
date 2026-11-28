@@ -34,3 +34,24 @@ export async function updateAccount(_: AccountState, formData: FormData): Promis
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+export interface SpecialtiesState {
+  ok?: boolean;
+  error?: "required" | "generic";
+}
+
+/** Escolhe/confirma as especialidades da própria conta (migração 16). Não muda plano, segmento nem cobranças. */
+export async function updateSpecialties(_: SpecialtiesState, formData: FormData): Promise<SpecialtiesState> {
+  await requireUser("/conta");
+  const { parseSpecialties } = await import("@/lib/specialties");
+  const specialties = parseSpecialties(formData.getAll("specialties"));
+  if (!specialties.length) return { error: "required" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_my_specialties", { p_specialties: specialties });
+  if (error) {
+    console.error("[TORQ AI] especialidades:", error.message);
+    return { error: "generic" };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

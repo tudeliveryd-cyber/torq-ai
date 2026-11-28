@@ -27,6 +27,7 @@ export function buildChatRequest({
   vehicle,
   accountType,
   allowHeavy = false,
+  specialties = null,
   userId,
   images = [],
 }: {
@@ -38,6 +39,8 @@ export function buildChatRequest({
   accountType: AccountType;
   /** Plano com veículos pesados (TORQ HEAVY). */
   allowHeavy?: boolean;
+  /** Especialidades da conta (migração 16): orientam o assistente, não liberam acesso. */
+  specialties?: string[] | null;
   userId: string;
 }): { params: ResponseCreateParamsStreaming; codes: ParsedCode[] } {
   const codes = extractCodes(message, locale);
@@ -72,7 +75,7 @@ export function buildChatRequest({
     codes,
     params: {
       model: OPENAI_MODEL,
-      instructions: buildInstructions({ locale, vehicle, accountType, allowHeavy }),
+      instructions: buildInstructions({ locale, vehicle, accountType, allowHeavy, specialties }),
       input,
       stream: true,
       store: false,

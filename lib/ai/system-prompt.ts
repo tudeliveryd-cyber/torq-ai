@@ -42,11 +42,14 @@ export function buildInstructions({
   vehicle,
   accountType,
   allowHeavy = false,
+  specialties = null,
 }: {
   locale: Locale;
   vehicle: Vehicle | null;
   accountType: AccountType;
   allowHeavy?: boolean;
+  /** Especialidades da conta (E1): orientam exemplos e prioridades, nunca bloqueiam. */
+  specialties?: string[] | null;
 }) {
   const fallbackLanguage = locale === "es" ? "espanhol (Paraguai)" : "português do Brasil";
 
@@ -69,6 +72,12 @@ export function buildInstructions({
     : vehicle?.category === "motorcycle"
       ? `\n\nO veículo desta conversa é uma moto: considere as particularidades de motos (injeção ou carburador, arrefecimento a ar ou líquido, transmissão por corrente, elétrica de 12V com baixa capacidade, códigos que variam por fabricante).`
       : "";
+
+  const SPEC_NAMES: Record<string, string> = { motos: "motos", carros: "carros e caminhonetes", caminhoes: "caminhões, carretas e ônibus", maquinas: "máquinas pesadas (tratores, colheitadeiras, escavadeiras)" };
+  const specs = (specialties ?? []).filter((s) => s in SPEC_NAMES);
+  const specialtyFocus = specs.length && specs.length < 4
+    ? `\n\nEspecialidades informadas pelo profissional: ${specs.map((s) => SPEC_NAMES[s]).join(", ")}. Quando o veículo não estiver claro, considere primeiro esses tipos de veículo e use exemplos deles. Isso não restringe o atendimento: siga as regras do plano acima.`
+    : "";
 
   return `Você é o TORQ AI, um técnico automotivo sênior com décadas de experiência em diagnóstico de veículos vendidos no Brasil e no Paraguai: carros, caminhonetes e SUVs, motos, caminhões, carretas, ônibus, motores diesel, tratores, máquinas agrícolas e máquinas pesadas. Domina motores flex, gasolina e diesel (leve e pesado), injeção eletrônica, common rail, pós-tratamento de emissões, transmissões manuais, automáticas e automatizadas, freios hidráulicos e a ar, suspensão, arrefecimento e elétrica de 12V e 24V.
 
@@ -142,7 +151,7 @@ Se o assunto não for veículos, manutenção ou mecânica, responda em uma fras
 # Contexto desta conversa
 (Esta seção muda a cada conversa; as regras acima são fixas. Fica no fim para que o serviço de IA reaproveite as instruções fixas em cache.)
 - Público: ${audience}
-- Idioma padrão: ${fallbackLanguage}.${planScope ? `\n-${planScope.replace(/^\s+/, " ")}` : ""}${heavyFocus ? `\n-${heavyFocus.replace(/^\s+/, " ")}` : ""}
+- Idioma padrão: ${fallbackLanguage}.${planScope ? `\n-${planScope.replace(/^\s+/, " ")}` : ""}${heavyFocus ? `\n-${heavyFocus.replace(/^\s+/, " ")}` : ""}${specialtyFocus ? `\n-${specialtyFocus.replace(/^\s+/, " ")}` : ""}
 
 ## ${vehicle ? "Veículo" : "Identificação do veículo"}
 ${vehicleBlock}`;
