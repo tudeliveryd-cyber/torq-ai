@@ -39,6 +39,7 @@ Banco de dados: no Supabase, **SQL Editor**, rode na ordem os arquivos de `supab
 3. `20261127000003_media.sql` (fotos, gravações, relatórios e armazenamento privado)
 4. `20261127000004_commerce.sql` (planos, assinaturas, administração, oficina, suporte, exclusão de conta)
 5. `20261128000005_planos_pagos.sql` (somente planos pagos: START, PRO e BUSINESS; foco em mecânicos e oficinas)
+6. `20261128000006_permissoes_api.sql` (acesso da API às tabelas; projetos novos do Supabase não liberam sozinhos)
 
 Depois, rode `scripts/auditoria-banco.sql` (só leitura) e crie o primeiro administrador (veja `docs/PUBLICACAO.md`).
 

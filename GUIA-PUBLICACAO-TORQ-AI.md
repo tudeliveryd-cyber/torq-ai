@@ -180,6 +180,7 @@ Modelo completo em `.env.example`.
    3. `supabase/migrations/20261127000003_media.sql`
    4. `supabase/migrations/20261127000004_commerce.sql`
    5. `supabase/migrations/20261128000005_planos_pagos.sql`
+   6. `supabase/migrations/20261128000006_permissoes_api.sql`
 3. Rode `scripts/auditoria-banco.sql` e confira cada bloco com o "esperado".
 4. **Authentication > URL Configuration:** Site URL = `https://app.SEUDOMINIO`; Redirect URLs = `https://app.SEUDOMINIO/**` (e `http://localhost:3000/**` para testes).
 5. **Authentication > Providers > Email:** "Confirm email" ligado.
