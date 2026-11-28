@@ -94,7 +94,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         )}
       </section>
 
-      {mine!.canWrite && (
+      {mine!.canWrite && mine!.role === "owner" && (
         <div className="border-t border-mist-200 pt-6">
           {(orders ?? []).length === 0 ? (
             <ConfirmDelete action={deleteClient.bind(null, c.id)} label={t.app.common.delete} confirmLabel={t.app.common.confirmDelete} cancelLabel={t.app.common.cancel} />

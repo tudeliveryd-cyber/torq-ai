@@ -14,6 +14,7 @@ export default async function WorkshopHome() {
   const tz = workshopTz(ws.country);
   const today = localDay(new Date(), tz);
   const range = monthRange(today.slice(0, 7), tz);
+  const isOwner = mine!.role === "owner";
   const supabase = await createClient();
 
   const [{ data: appts }, { count: openCount }, delivered, { count: clientCount }, { data: recent }] = await Promise.all([
@@ -26,9 +27,12 @@ export default async function WorkshopHome() {
       .order("starts_at"),
     supabase.from("service_orders").select("id", { count: "exact", head: true }).eq("workshop_id", ws.id).in("status", ["open", "in_progress", "waiting_parts", "ready"]),
     // Página por página: a API devolve no máximo 1000 linhas por consulta
-    fetchAll((a, b) =>
-      supabase.from("service_orders").select("total", { count: "exact" }).eq("workshop_id", ws.id).eq("status", "delivered").gte("closed_at", range.from).lt("closed_at", range.to).order("id").range(a, b),
-    ),
+    // Faturamento: somente para o responsável (funcionário não vê dados financeiros)
+    isOwner
+      ? fetchAll((a, b) =>
+          supabase.from("service_orders").select("total", { count: "exact" }).eq("workshop_id", ws.id).eq("status", "delivered").gte("closed_at", range.from).lt("closed_at", range.to).order("id").range(a, b),
+        )
+      : Promise.resolve({ rows: [] as { total: number }[], total: 0, complete: true }),
     supabase.from("clients").select("id", { count: "exact", head: true }).eq("workshop_id", ws.id),
     supabase
       .from("service_orders")
@@ -42,7 +46,7 @@ export default async function WorkshopHome() {
 
   const stats = [
     { label: w.home.openOrders, value: String(openCount ?? 0) },
-    { label: w.home.monthRevenue, value: revenue === null ? "—" : shopMoney(revenue, ws.currency, locale) },
+    ...(isOwner ? [{ label: w.home.monthRevenue, value: revenue === null ? "—" : shopMoney(revenue, ws.currency, locale) }] : []),
     { label: w.home.clients, value: String(clientCount ?? 0) },
   ];
 

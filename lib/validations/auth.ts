@@ -16,6 +16,7 @@ export type AuthErrorKey =
   | "userExists"
   | "weakPassword"
   | "passwordMismatch"
+  | "wrongCurrentPassword"
   | "invalidEmail"
   | "nameRequired"
   | "rateLimit"

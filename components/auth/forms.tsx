@@ -206,7 +206,7 @@ export function ForgotForm({ t }: { t: T }) {
   );
 }
 
-export function ResetForm({ t, continueLabel }: { t: T; continueLabel: string }) {
+export function ResetForm({ t, continueLabel, askCurrent = false }: { t: T; continueLabel: string; askCurrent?: boolean }) {
   const [state, action] = useActionState<AuthState, FormData>(updatePassword, {});
   if (state.ok) {
     return (
@@ -219,6 +219,11 @@ export function ResetForm({ t, continueLabel }: { t: T; continueLabel: string })
   return (
     <form action={action} className="space-y-5" noValidate>
       {state.error && <Alert>{t.errors[state.error]}</Alert>}
+      {askCurrent && (
+        <Field label={t.reset.current} hint={t.reset.currentHint}>
+          <Input name="current" type="password" autoComplete="current-password" required />
+        </Field>
+      )}
       <Field label={t.reset.password} hint={t.signup.passwordHint}>
         <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
       </Field>
