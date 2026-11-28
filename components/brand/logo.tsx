@@ -4,6 +4,7 @@ import logoClaro from "@/public/brand/torq-ai-logo-fundo-claro.png";
 import logoEscuro from "@/public/brand/torq-ai-logo-fundo-escuro.png";
 import logo from "@/public/brand/torq-ai-logo.png";
 import horizontal from "@/public/brand/torq-ai-logo-horizontal.png";
+import horizontalHeavy from "@/public/brand/torq-ai-heavy-horizontal.png";
 import simbolo from "@/public/brand/torq-ai-simbolo-128.png";
 import simboloOficial from "@/public/brand/torq-ai-simbolo-oficial.png";
 
@@ -67,11 +68,25 @@ const LOGO_SIZES = {
   sidebarAdmin: "h-10", // barra lateral do admin (divide espaço com o selo Admin)
 } as const;
 
-export function Logo({ className, compact, size, priority = true }: { className?: string; tone?: "dark" | "light"; compact?: boolean; size?: keyof typeof LOGO_SIZES; priority?: boolean }) {
+export function Logo({
+  className,
+  compact,
+  size,
+  heavy,
+  priority = true,
+}: {
+  className?: string;
+  tone?: "dark" | "light";
+  compact?: boolean;
+  size?: keyof typeof LOGO_SIZES;
+  /** Versão TORQ AI HEAVY (contas e plano de pesados). */
+  heavy?: boolean;
+  priority?: boolean;
+}) {
   return (
     <Image
-      src={horizontal}
-      alt="TORQ AI — Inteligência automotiva"
+      src={heavy ? horizontalHeavy : horizontal}
+      alt={heavy ? "TORQ AI HEAVY — Linha pesada, diesel e máquinas" : "TORQ AI — Inteligência automotiva"}
       priority={priority}
       sizes="(min-width: 1024px) 200px, 160px"
       draggable={false}

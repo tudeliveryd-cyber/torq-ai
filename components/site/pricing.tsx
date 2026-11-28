@@ -3,6 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { Check } from "lucide-react";
+import { Logo } from "@/components/brand/logo";
 import { ButtonLink } from "@/components/ui/button";
 import { FEATURED_BY_TYPE, FEATURED_PLAN, formatUsd, planAllows } from "@/lib/config/plans";
 import { fmt } from "@/lib/i18n/format";
@@ -106,7 +107,14 @@ export function Pricing({
       </div>
 
       {accountType && <p className="mt-6 text-center text-sm text-graphite-600">{t.notForType}</p>}
-      {seg === "heavy" && <p className="mx-auto mt-6 max-w-2xl text-center text-sm leading-relaxed text-graphite-600">{t.heavyIntro}</p>}
+      {seg === "heavy" && (
+        <div className="mx-auto mt-6 max-w-2xl">
+          <div className="flex justify-center rounded-xl bg-graphite px-4 py-5">
+            <Logo heavy priority={false} className="h-14 sm:h-16" />
+          </div>
+          <p className="mt-4 text-center text-sm leading-relaxed text-graphite-600">{t.heavyIntro}</p>
+        </div>
+      )}
       <div
         className={clsx(
           "mx-auto mt-10 grid gap-5",

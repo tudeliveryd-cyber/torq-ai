@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
   }
   return (
-    <AppShell t={t.app.nav} userName={profile?.full_name ?? ""} userEmail={user.email ?? ""} showWorkshop={showWorkshop} showAdmin={isAdmin === true}>
+    <AppShell t={t.app.nav} userName={profile?.full_name ?? ""} userEmail={user.email ?? ""} showWorkshop={showWorkshop} showAdmin={isAdmin === true} heavy={profile?.segment === "heavy"}>
       {banner && !profile?.suspended && <BillingBanner t={t.app.billing} {...banner} />}
       {profile?.suspended ? (
         <div className="mx-auto max-w-lg px-4 py-16">

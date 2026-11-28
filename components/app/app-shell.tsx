@@ -15,6 +15,7 @@ export function AppShell({
   userEmail,
   showWorkshop = false,
   showAdmin = false,
+  heavy = false,
   children,
 }: {
   t: Dictionary["app"]["nav"];
@@ -22,6 +23,8 @@ export function AppShell({
   userEmail: string;
   showWorkshop?: boolean;
   showAdmin?: boolean;
+  /** Conta do segmento de pesados: mostra o logo TORQ AI HEAVY. */
+  heavy?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -42,7 +45,7 @@ export function AppShell({
         <div className="relative flex h-[76px] items-center px-5">
           <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
           <Link href="/painel" aria-label="TORQ AI">
-            <Logo tone="light" size="sidebar" />
+            <Logo tone="light" size="sidebar" heavy={heavy} />
           </Link>
         </div>
         <nav className="flex-1 space-y-1 p-3" aria-label="Aplicativo">
@@ -91,7 +94,7 @@ export function AppShell({
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-graphite px-4 lg:hidden">
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
         <Link href="/painel" aria-label="TORQ AI">
-          <Logo tone="light" compact />
+          <Logo tone="light" compact heavy={heavy} />
         </Link>
         <Link href="/conta" aria-label={t.account} className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
           {initials}
