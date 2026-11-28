@@ -246,7 +246,7 @@ export const es: Dictionary = {
     button: "Crear cuenta",
   },
   footer: {
-    tagline: "Inteligencia automotriz para mecánicos y talleres.",
+    tagline: "Diagnóstico y gestión para motos, autos, camiones y maquinaria pesada.",
     product: "Producto",
     company: "Soluciones",
     legal: "Legal",

@@ -39,6 +39,15 @@
   }
 }
 
+/* Animação ao rolar (components/site/reveal.tsx) */
+.reveal-on [data-reveal] {
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+.reveal-on [data-reveal].reveal-wait {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }

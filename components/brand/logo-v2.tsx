@@ -16,27 +16,21 @@ import maquinas from "@/public/brand/v2/torq-ai-v2-maquinas.webp";
 /** Esmaece as bordas do recorte para ele se fundir ao fundo escuro. */
 const fade = "mix-blend-lighten [mask-image:radial-gradient(ellipse_at_center,#000_55%,transparent_92%)]";
 
-/** Marca principal: emblema (moto, carro, caminhão e máquina) + TORQ AI. */
-export function LogoV2({ className, priority, size = "header" }: { className?: string; priority?: boolean; size?: "header" | "hero" }) {
-  const hero = size === "hero";
+const SIZES = {
+  hero: { gap: "gap-3 sm:gap-5", emblem: "w-[170px] sm:w-[220px]", mark: "w-[200px] sm:w-[380px]", es: "(min-width: 640px) 220px, 170px", ms: "(min-width: 640px) 380px, 200px" },
+  header: { gap: "gap-2", emblem: "w-[52px]", mark: "w-[112px]", es: "56px", ms: "120px" },
+  sidebar: { gap: "gap-2", emblem: "w-[50px]", mark: "w-[118px]", es: "56px", ms: "120px" },
+  compact: { gap: "gap-1.5", emblem: "w-[42px]", mark: "w-[92px]", es: "48px", ms: "96px" },
+  footer: { gap: "gap-2.5", emblem: "w-[72px]", mark: "w-[150px]", es: "80px", ms: "160px" },
+} as const;
+
+/** Marca principal: emblema (moto, carro, caminhão e máquina) + TORQ AI. Funciona sobre fundos escuros. */
+export function LogoV2({ className, priority, size = "header" }: { className?: string; priority?: boolean; size?: keyof typeof SIZES }) {
+  const z = SIZES[size];
   return (
-    <span className={clsx("inline-flex select-none items-center", hero ? "gap-3 sm:gap-5" : "gap-2", className)} aria-label="TORQ AI" role="img">
-      <Image
-        src={emblema}
-        alt=""
-        priority={priority}
-        sizes={hero ? "(min-width: 640px) 220px, 150px" : "56px"}
-        className={clsx("h-auto shrink-0", fade, hero ? "w-[170px] sm:w-[220px]" : "w-[52px]")}
-        draggable={false}
-      />
-      <Image
-        src={marca}
-        alt=""
-        priority={priority}
-        sizes={hero ? "(min-width: 640px) 380px, 190px" : "120px"}
-        className={clsx("h-auto mix-blend-lighten", hero ? "w-[200px] sm:w-[380px]" : "w-[112px]")}
-        draggable={false}
-      />
+    <span className={clsx("inline-flex select-none items-center", z.gap, className)} aria-label="TORQ AI" role="img">
+      <Image src={emblema} alt="" priority={priority} sizes={z.es} className={clsx("h-auto shrink-0", fade, z.emblem)} draggable={false} />
+      <Image src={marca} alt="" priority={priority} sizes={z.ms} className={clsx("h-auto mix-blend-lighten", z.mark)} draggable={false} />
     </span>
   );
 }

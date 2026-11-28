@@ -50,6 +50,7 @@ export function Pricing({
   accountType,
   segment,
   pyg,
+  tone = "light",
 }: {
   t: Dictionary["pricing"];
   plans: Plan[];
@@ -62,7 +63,10 @@ export function Pricing({
   segment?: Segment;
   /** Cotação do dólar em Guaranis (admin). Com ela, o preço em Gs. fica em destaque e o US$ embaixo. */
   pyg?: { rate: number; updatedAt: string | null } | null;
+  /** Fundo da seção: "dark" ajusta as notas para texto claro (site com a identidade v2). */
+  tone?: "light" | "dark";
 }) {
+  const muted = tone === "dark" ? "text-white/60" : "text-graphite-500";
   const [tab, setTab] = useState<Segment>("light");
   const seg = segment ?? tab;
   // Site público: todos os planos lado a lado. Conta logada: só os do tipo de conta e segmento.
@@ -151,18 +155,18 @@ export function Pricing({
             <article
               key={p.id}
               className={clsx(
-                "relative flex flex-col rounded-xl border bg-white p-7",
-                featured ? "border-brand shadow-card ring-1 ring-brand" : "border-mist-200",
+                "relative flex flex-col rounded-xl border bg-white p-7 text-graphite",
+                featured ? (tone === "dark" ? "border-accent shadow-[0_0_0_1px_#FFC21A,0_24px_60px_rgba(138,18,214,.35)]" : "border-brand shadow-card ring-1 ring-brand") : "border-mist-200",
               )}
             >
-              {showBadge && <span className="eyebrow absolute -top-3 left-7 rounded bg-brand px-2 py-1 text-[11px] text-white">{t.popular}</span>}
+              {showBadge && <span className={clsx("eyebrow absolute -top-3 left-7 rounded px-2 py-1 text-[11px]", tone === "dark" ? "bg-accent text-graphite" : "bg-brand text-white")}>{t.popular}</span>}
               <p className="eyebrow text-[11px] text-brand">{t.audience[audienceOf(p)]}</p>
               <h3 className="mt-1 font-display text-lg font-bold tracking-wide">{p.name}</h3>
               <p className="mt-1 min-h-[40px] text-sm text-graphite-600">{t.descriptions[p.id] ?? p.description}</p>
               {pyg ? (
                 <div className="mt-6" data-testid="plan-price">
                   <p className="flex flex-wrap items-baseline gap-x-1">
-                    <span className="h-display text-[32px] leading-tight sm:text-4xl">{formatPyg(price, pyg.rate)}</span>
+                    <span className={clsx("h-display whitespace-nowrap text-[32px] leading-tight sm:text-4xl", visible.length > 3 && "xl:text-[27px]")}>{formatPyg(price, pyg.rate)}</span>
                     <span className="text-sm text-graphite-500">{interval === "year" ? t.perYear : t.perMonth}</span>
                   </p>
                   <p className="mt-1 text-sm text-graphite-600">
@@ -210,10 +214,10 @@ export function Pricing({
           );
         })}
       </div>
-      {site && visible.length > 1 && <CompareTable t={t} plans={visible} locale={locale} pyg={pyg} interval={interval} featuredId={featuredId} />}
-      <p className="mt-6 text-center text-xs text-graphite-500">{pyg ? t.footnotePyg : t.footnote}</p>
+      {site && visible.length > 1 && <CompareTable t={t} plans={visible} locale={locale} pyg={pyg} interval={interval} featuredId={featuredId} tone={tone} />}
+      <p className={clsx("mt-6 text-center text-xs", muted)}>{pyg ? t.footnotePyg : t.footnote}</p>
       {pyg && (
-        <p className="mt-1 text-center text-xs text-graphite-500" data-testid="pyg-rate">
+        <p className={clsx("mt-1 text-center text-xs", muted)} data-testid="pyg-rate">
           {fmt(t.rateNote, {
             rate: new Intl.NumberFormat("es-PY").format(pyg.rate),
             date: pyg.updatedAt ? new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "es-PY", { timeZone: "America/Asuncion" }).format(new Date(pyg.updatedAt)) : "-",
@@ -231,7 +235,9 @@ function CompareTable({
   pyg,
   interval,
   featuredId,
+  tone,
 }: {
+  tone: "light" | "dark";
   t: Dictionary["pricing"];
   plans: Plan[];
   locale: "pt" | "es";
@@ -268,9 +274,9 @@ function CompareTable({
   ];
   return (
     <section className="mx-auto mt-14 max-w-6xl" aria-labelledby="compare-title" data-testid="plan-compare">
-      <h3 id="compare-title" className="text-center font-display text-xl font-semibold">{c.title}</h3>
-      <p className="mt-2 text-center text-xs text-graphite-500 md:hidden">{c.hint}</p>
-      <div className="mt-6 overflow-x-auto rounded-xl border border-mist-200 bg-white">
+      <h3 id="compare-title" className={clsx("text-center font-display text-xl font-semibold", tone === "dark" && "text-white")}>{c.title}</h3>
+      <p className={clsx("mt-2 text-center text-xs md:hidden", tone === "dark" ? "text-white/60" : "text-graphite-500")}>{c.hint}</p>
+      <div className="mt-6 overflow-x-auto rounded-xl border border-mist-200 bg-white text-graphite">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-mist-200">

@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { LogoSymbol } from "@/components/brand/logo";
+import { LogoV2 } from "@/components/brand/logo-v2";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
 export function SiteFooter({ t }: { t: Dictionary }) {
   const year = new Date().getFullYear();
   return (
-    <footer className="bg-graphite text-white/70">
+    <footer className="relative bg-[#0B0414] text-white/70">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand to-transparent" />
       <div className="container grid grid-cols-3 gap-x-4 gap-y-10 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-10 md:py-14">
         <div className="col-span-3 flex flex-col items-center text-center md:col-span-1 md:items-start md:text-left">
-          <LogoSymbol className="h-14 md:h-16" />
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-white/50 md:mt-4">{t.footer.tagline}</p>
+          <LogoV2 size="footer" />
+          <p className="mt-4 font-display text-[11px] font-bold uppercase tracking-[0.16em] text-accent">{t.hero.slogan}</p>
+          <p className="mt-2 max-w-xs text-sm leading-relaxed text-white/60">{t.footer.tagline}</p>
         </div>
         <div>
           <h2 className="eyebrow mb-3 text-[11px] text-white/60 md:mb-4">{t.footer.product}</h2>
@@ -38,7 +40,7 @@ export function SiteFooter({ t }: { t: Dictionary }) {
       <div className="border-t border-white/[0.06]">
         <div className="container flex flex-col items-center gap-1.5 py-6 text-center text-xs text-white/60 sm:flex-row sm:justify-between sm:text-left">
           <span>© {year} TORQ AI. {t.footer.rights}</span>
-          <a href="https://araujotechsistemas.com" target="_blank" rel="noopener noreferrer" className="tap hover:text-white/70">
+          <a href="https://araujotechsistemas.com" target="_blank" rel="noopener noreferrer" className="tap gap-1 hover:text-white/70">
             {t.footer.developedBy} <span className="font-medium text-white/60">Araújo Tech</span>
           </a>
         </div>

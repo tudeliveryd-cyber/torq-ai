@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import { LogoV2 } from "@/components/brand/logo-v2";
 
 const items = [
   { href: "/admin", label: "Visão geral", Icon: BarChart3, exact: true },
@@ -57,10 +57,10 @@ export function AdminShell({ email, children }: { email: string; children: React
 
   return (
     <div className="min-h-dvh bg-mist">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-graphite text-white lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#0B0414] text-white lg:flex">
         <div className="relative flex h-[76px] items-center gap-2.5 px-5">
           <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
-          <Logo tone="light" size="sidebarAdmin" />
+          <LogoV2 size="compact" />
           <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[10px] text-white shrink-0">Admin</span>
         </div>
         <div className="flex-1 overflow-y-auto">{nav}</div>
@@ -73,10 +73,10 @@ export function AdminShell({ email, children }: { email: string; children: React
         </div>
       </aside>
 
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-graphite px-4 text-white lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-[#0B0414] px-4 text-white lg:hidden">
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
         <span className="flex items-center gap-2">
-          <Logo tone="light" compact />
+          <LogoV2 size="compact" />
           <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[10px]">Admin</span>
         </span>
         <button type="button" onClick={() => setOpen((v) => !v)} className="rounded-md p-2" aria-label="Menu" aria-expanded={open}>

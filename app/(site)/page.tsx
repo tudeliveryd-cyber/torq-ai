@@ -117,7 +117,7 @@ export default async function HomePage() {
             {t.specialties.items.map((s) => {
               const Icon = specialtyIcons[s.key] ?? Car;
               return (
-                <article key={s.key} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] ring-1 ring-inset ring-brand/20">
+                <article key={s.key} data-reveal className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] ring-1 ring-inset ring-brand/20">
                   <div className="bg-[#0B0414] px-6 pt-5">
                     <SpecialtyEmblem specialty={s.key as "motos" | "carros" | "caminhoes" | "maquinas"} label={s.brand} />
                   </div>
@@ -171,7 +171,7 @@ export default async function HomePage() {
             {t.features.items.map((f) => {
               const Icon = featureIcons[f.icon] ?? Cpu;
               return (
-                <article key={f.title} className="bg-white p-6 sm:p-7">
+                <article key={f.title} data-reveal className="bg-white p-6 sm:p-7">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand-deep text-accent">
                     <Icon className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
                   </span>
@@ -220,9 +220,9 @@ export default async function HomePage() {
       </section>
 
       {/* MOTORISTAS */}
-      <section id="mecanicos" className="bg-white py-20 sm:py-28">
+      <section id="mecanicos" className={clsx("relative py-20 text-white sm:py-28", darkBg)}>
         <div className="container grid gap-12 lg:grid-cols-2 lg:items-center">
-          <figure className="rounded-xl border border-mist-200 bg-white shadow-card">
+          <figure className="rounded-2xl border border-white/10 bg-white text-graphite shadow-[0_20px_60px_rgba(0,0,0,.45)]" data-reveal>
             <figcaption className="flex items-center justify-between border-b border-mist-200 px-6 py-4">
               <span className="eyebrow text-graphite-500">{t.drivers.preview.label}</span>
               <span className="rounded bg-mist px-2 py-0.5 text-[11px] font-medium text-graphite-500">{t.drivers.preview.sample}</span>
@@ -251,11 +251,11 @@ export default async function HomePage() {
             </div>
           </figure>
           <div className="lg:pl-6">
-            <SectionHeading eyebrow={t.drivers.eyebrow} title={t.drivers.title} subtitle={t.drivers.text} />
+            <SectionHeading eyebrow={t.drivers.eyebrow} title={t.drivers.title} subtitle={t.drivers.text} tone="light" />
             <ul className="mt-8 space-y-3.5">
               {t.drivers.items.map((item) => (
-                <li key={item} className="flex items-start gap-3 text-[15px]">
-                  <Check className="mt-0.5 h-5 w-5 shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />
+                <li key={item} className="flex items-start gap-3 text-[15px] text-white/85">
+                  <Check className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
                   {item}
                 </li>
               ))}
@@ -265,14 +265,15 @@ export default async function HomePage() {
       </section>
 
       {/* OFICINAS */}
-      <section id="oficinas" className="bg-graphite py-20 text-white sm:py-28">
+      <section id="oficinas" className="relative bg-[#12071F] py-20 text-white sm:py-28">
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" aria-hidden="true" />
         <div className="container grid gap-12 lg:grid-cols-2 lg:items-center">
           <div className="lg:order-1">
             <SectionHeading eyebrow={t.workshops.eyebrow} title={t.workshops.title} subtitle={t.workshops.text} tone="light" />
             <ul className="mt-8 grid gap-3 sm:grid-cols-2">
               {t.workshops.items.map((item) => (
-                <li key={item} className="flex items-start gap-3 rounded-lg border border-white/10 p-4 text-[15px] text-white/85">
-                  <Check className="mt-0.5 h-5 w-5 shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />
+                <li key={item} className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4 text-[15px] text-white/85" data-reveal>
+                  <Check className="mt-0.5 h-5 w-5 shrink-0 text-accent" strokeWidth={2} aria-hidden="true" />
                   {item}
                 </li>
               ))}
@@ -282,7 +283,7 @@ export default async function HomePage() {
               <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </ButtonLink>
           </div>
-          <figure className="rounded-xl border border-white/10 bg-graphite-800 lg:order-2">
+          <figure className="rounded-2xl border border-white/10 bg-white/[0.05] ring-1 ring-inset ring-brand/20 lg:order-2" data-reveal>
             <figcaption className="flex items-center justify-between border-b border-white/10 px-6 py-4">
               <span className="eyebrow text-white/50">{t.workshops.preview.label}</span>
               <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/60">{t.workshops.preview.sample}</span>
@@ -315,11 +316,12 @@ export default async function HomePage() {
       </section>
 
       {/* PLANOS */}
-      <section id="planos" className="bg-mist py-20 sm:py-28">
+      <section id="planos" className={clsx("relative scroll-mt-16 py-20 text-white sm:py-28", darkBg)}>
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" aria-hidden="true" />
         <div className="container">
-          <SectionHeading eyebrow={t.pricing.eyebrow} title={t.pricing.title} subtitle={t.pricing.subtitle} center />
+          <SectionHeading eyebrow={t.pricing.eyebrow} title={t.pricing.title} subtitle={t.pricing.subtitle} center tone="light" />
           <div className="mt-10">
-            <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/cadastro" pyg={pyg} />
+            <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/cadastro" pyg={pyg} tone="dark" />
           </div>
         </div>
       </section>
@@ -345,8 +347,8 @@ export default async function HomePage() {
       {/* CTA FINAL */}
       <section className="bg-white pb-20 sm:pb-28">
         <div className="container">
-          <div className="relative overflow-hidden rounded-2xl bg-graphite-800 px-7 py-14 text-center sm:px-14">
-            <div className="absolute inset-x-0 top-0 h-px bg-brand" aria-hidden="true" />
+          <div className={clsx("relative overflow-hidden rounded-2xl px-7 py-14 text-center sm:px-14", darkBg)}>
+            <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" aria-hidden="true" />
             <h2 className="h-display mx-auto max-w-2xl text-3xl text-white sm:text-4xl">{t.cta.title}</h2>
             <p className="mx-auto mt-4 max-w-lg text-white/60">{t.cta.text}</p>
             <ButtonLink href="/cadastro" size="lg" className="mt-8">

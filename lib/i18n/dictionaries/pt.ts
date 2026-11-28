@@ -244,7 +244,7 @@ export const pt = {
     button: "Criar conta",
   },
   footer: {
-    tagline: "Inteligência automotiva para mecânicos e oficinas.",
+    tagline: "Diagnóstico e gestão para motos, carros, caminhões e máquinas pesadas.",
     product: "Produto",
     company: "Soluções",
     legal: "Legal",
