@@ -9,7 +9,7 @@ next-env.d.ts
 .DS_Store
 
 # Relatórios dos scripts de verificação
-relatorios/
+/relatorios/
 
 # Casos reais de validação (fotos de terceiros: não versionar)
 validacao/casos/
