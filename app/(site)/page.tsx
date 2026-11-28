@@ -1,4 +1,4 @@
-import { ArrowRight, AudioLines, Camera, Check, ChevronDown, FileText, ScanLine, Search, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, AudioLines, Bike, Camera, Car, Check, ChevronDown, FileText, ScanLine, Search, Tractor, Truck, Wrench, type LucideIcon } from "lucide-react";
 import clsx from "clsx";
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/ui/button";
@@ -10,6 +10,8 @@ import { getPygRate } from "@/lib/currency";
 import { Pricing } from "@/components/site/pricing";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+const specialtyIcons: Record<string, LucideIcon> = { motos: Bike, carros: Car, caminhoes: Truck, maquinas: Tractor };
 
 const featureIcons: Record<string, LucideIcon> = {
   search: Search,
@@ -80,6 +82,50 @@ export default async function HomePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* ESPECIALIDADES */}
+      <section id="especialidades" className="scroll-mt-20 bg-mist py-20 sm:py-28">
+        <div className="container">
+          <SectionHeading eyebrow={t.specialties.eyebrow} title={t.specialties.title} subtitle={t.specialties.subtitle} />
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="specialties">
+            {t.specialties.items.map((s) => {
+              const Icon = specialtyIcons[s.key] ?? Car;
+              return (
+                <article key={s.key} className="flex flex-col rounded-xl border border-mist-200 bg-white p-6">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                    <Icon className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
+                  </span>
+                  <h3 className="mt-4 text-lg font-semibold">{s.title}</h3>
+                  <p className="mt-2 flex-1 text-[15px] leading-relaxed text-graphite-600">{s.text}</p>
+                  <p className="mt-3 text-sm text-graphite-500">{s.examples}</p>
+                  <dl className="mt-4 space-y-2 border-t border-mist-200 pt-4 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-graphite-500">{t.specialties.codes}</dt>
+                      <dd className="text-right font-medium">{s.codes}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-graphite-500">{t.specialties.plans}</dt>
+                      <dd className="text-right font-medium text-brand">{s.plans}</dd>
+                    </div>
+                  </dl>
+                </article>
+              );
+            })}
+          </div>
+          <div className="mt-8 rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
+            <h3 className="font-semibold">{t.specialties.combosTitle}</h3>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {t.specialties.combos.map((c) => (
+                <li key={c.label} className="flex items-center justify-between gap-4 rounded-lg bg-mist/60 px-4 py-3 text-sm">
+                  <span className="font-medium">{c.label}</span>
+                  <span className="shrink-0 font-mono text-xs font-medium uppercase tracking-wider text-brand">{c.plan}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-sm text-graphite-600">{t.specialties.note}</p>
+          </div>
+        </div>
       </section>
 
       {/* FUNCIONALIDADES */}

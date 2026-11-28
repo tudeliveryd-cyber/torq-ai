@@ -13,7 +13,7 @@ export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]
   const [open, setOpen] = useState(false);
 
   const links = [
-    { href: "/#assistente", label: t.assistant },
+    { href: "/#especialidades", label: t.specialties },
     { href: "/#funcionalidades", label: t.features },
     { href: "/#mecanicos", label: t.drivers },
     { href: "/#oficinas", label: t.workshops },
