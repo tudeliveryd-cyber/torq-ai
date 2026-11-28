@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { RevealOnScroll } from "@/components/site/reveal";
+import { WhatsAppButton } from "@/components/site/whatsapp-button";
 import { getDictionary } from "@/lib/i18n/server";
 import { getUser } from "@/lib/supabase/server";
 
@@ -13,6 +14,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main>{children}</main>
       <SiteFooter t={t} />
       <RevealOnScroll />
+      <WhatsAppButton label={t.nav.whatsapp} message={t.nav.whatsappMessage} />
     </>
   );
 }

@@ -17,6 +17,8 @@ export const pt = {
     menu: "Abrir menu",
     close: "Fechar menu",
     language: "Idioma",
+    whatsapp: "Falar no WhatsApp",
+    whatsappMessage: "Olá! Quero saber mais sobre o TORQ AI.",
   },
   hero: {
     eyebrow: "Inteligência automotiva",
@@ -202,6 +204,7 @@ export const pt = {
     footnote: "*Sujeito à política de uso justo. Valores em dólares (US$).",
     footnotePyg: "*Sujeito à política de uso justo. Valores em Guaranis arredondados para o milhar; referência em dólares (US$).",
     rateNote: "Cotação usada: US$ 1 = Gs. {rate} (atualizada em {date}).",
+    perDay: "≈ {v} por dia",
     covers: "Especialidades incluídas",
     specialtyNames: { motos: "Motos", carros: "Carros", caminhoes: "Caminhões", maquinas: "Máquinas pesadas" } as Record<string, string>,
     compare: {

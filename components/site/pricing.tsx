@@ -67,6 +67,9 @@ export function Pricing({
   tone?: "light" | "dark";
 }) {
   const muted = tone === "dark" ? "text-white/60" : "text-graphite-500";
+  // Custo por dia: arredonda para baixo até a centena de Gs. (ou centavo de US$), com o símbolo "≈"
+  const perDay = (usd: number, days: number) =>
+    pyg ? `Gs. ${new Intl.NumberFormat("es-PY").format(Math.floor((usd * pyg.rate) / days / 100) * 100)}` : `US$ ${formatUsd(Math.floor((usd / days) * 100) / 100, locale)}`;
   const [tab, setTab] = useState<Segment>("light");
   const seg = segment ?? tab;
   // Site público: todos os planos lado a lado. Conta logada: só os do tipo de conta e segmento.
@@ -181,6 +184,9 @@ export function Pricing({
                   <span className="text-sm text-graphite-500">{interval === "year" ? t.perYear : t.perMonth}</span>
                 </p>
               )}
+              <p className="mt-2 inline-flex w-fit items-center rounded-md bg-accent/15 px-2 py-1 text-xs font-medium text-graphite" data-testid="plan-per-day">
+                {fmt(t.perDay, { v: perDay(price, interval === "year" ? 365 : 30) })}
+              </p>
               <div className="mt-6 border-t border-mist-200 pt-5" data-testid="plan-covers">
                 <p className="text-xs font-medium text-graphite-500">{t.covers}</p>
                 <ul className="mt-3 grid grid-cols-2 gap-2">

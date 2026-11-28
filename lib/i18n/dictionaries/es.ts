@@ -19,6 +19,8 @@ export const es: Dictionary = {
     menu: "Abrir menú",
     close: "Cerrar menú",
     language: "Idioma",
+    whatsapp: "Hablar por WhatsApp",
+    whatsappMessage: "¡Hola! Quiero saber más sobre TORQ AI.",
   },
   hero: {
     eyebrow: "Inteligencia automotriz",
@@ -203,6 +205,7 @@ export const es: Dictionary = {
     },
     footnote: "*Sujeto a la política de uso razonable. Valores en dólares (US$).",
     footnotePyg: "*Sujeto a la política de uso razonable. Valores en Guaraníes redondeados al millar; referencia en dólares (US$).",
+    perDay: "≈ {v} por día",
     covers: "Especialidades incluidas",
     specialtyNames: { motos: "Motos", carros: "Autos", caminhoes: "Camiones", maquinas: "Maquinaria pesada" } as Record<string, string>,
     compare: {
