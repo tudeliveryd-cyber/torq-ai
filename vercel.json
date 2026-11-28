@@ -7,5 +7,10 @@
       "path": "/api/cron/limpeza",
       "schedule": "15 6 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "homologacao": false
+    }
+  }
 }
