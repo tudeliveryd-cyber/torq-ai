@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import clsx from "clsx";
-import { Building2, MailCheck, Wrench } from "lucide-react";
+import { Building2, Car, MailCheck, Truck, Wrench } from "lucide-react";
 import { requestPasswordReset, signIn, signUp, updatePassword, type AuthState } from "@/app/actions/auth";
 import { Alert, Field, Input } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -78,9 +78,22 @@ export function LoginForm({ t, next, google, linkError }: { t: T; next: string; 
   );
 }
 
-export function SignupForm({ t, google, next = "/painel", defaultType = "mechanic" }: { t: T; google: boolean; next?: string; defaultType?: "mechanic" | "workshop" }) {
+export function SignupForm({
+  t,
+  google,
+  next = "/painel",
+  defaultType = "mechanic",
+  defaultSegment = "light",
+}: {
+  t: T;
+  google: boolean;
+  next?: string;
+  defaultType?: "mechanic" | "workshop";
+  defaultSegment?: "light" | "heavy";
+}) {
   const [state, action] = useActionState<AuthState, FormData>(signUp, {});
   const [type, setType] = useState<"mechanic" | "workshop">(defaultType);
+  const [segment, setSegment] = useState<"light" | "heavy">(defaultSegment);
 
   if (state.ok) {
     return (
@@ -118,6 +131,30 @@ export function SignupForm({ t, google, next = "/painel", defaultType = "mechani
               >
                 <input type="radio" name="accountType" value={value} checked={type === value} onChange={() => setType(value)} className="sr-only" />
                 <Icon className={clsx("h-5 w-5", type === value ? "text-brand" : "text-graphite-600")} strokeWidth={1.75} aria-hidden="true" />
+                <span className="mt-2 block text-sm font-semibold">{label}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-graphite-500">{hint}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">{t.signup.segment}</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {(
+              [
+                { value: "light", label: t.signup.light, hint: t.signup.lightHint, Icon: Car },
+                { value: "heavy", label: t.signup.heavy, hint: t.signup.heavyHint, Icon: Truck },
+              ] as const
+            ).map(({ value, label, hint, Icon }) => (
+              <label
+                key={value}
+                className={clsx(
+                  "cursor-pointer rounded-lg border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40",
+                  segment === value ? "border-brand bg-brand-soft/60" : "border-mist-200 hover:border-graphite-500",
+                )}
+              >
+                <input type="radio" name="segment" value={value} checked={segment === value} onChange={() => setSegment(value)} className="sr-only" />
+                <Icon className={clsx("h-5 w-5", segment === value ? "text-brand" : "text-graphite-600")} strokeWidth={1.75} aria-hidden="true" />
                 <span className="mt-2 block text-sm font-semibold">{label}</span>
                 <span className="mt-0.5 block text-xs leading-snug text-graphite-500">{hint}</span>
               </label>

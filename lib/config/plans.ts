@@ -4,9 +4,11 @@ import type { AccountType, Plan } from "@/lib/supabase/types";
  * Planos comerciais. Preços e limites vêm da tabela `plans` do banco (editáveis no
  * painel administrativo). Este arquivo só define a ordem e o plano em destaque.
  */
-export type PlanId = "free" | "plus" | "pro" | "business";
+export type PlanId = "free" | "plus" | "pro" | "business" | "heavy";
 /** "free" = conta sem plano ativo (aguardando pagamento); não aparece para venda. */
-export const PLAN_ORDER: PlanId[] = ["free", "plus", "pro", "business"];
+export const PLAN_ORDER: PlanId[] = ["free", "plus", "pro", "business", "heavy"];
+/** Planos vendidos (ids aceitos nos pedidos e no cadastro). */
+export const PAID_PLANS = ["plus", "pro", "business", "heavy"] as const;
 export const FEATURED_PLAN: PlanId = "pro";
 /** Plano em destaque para cada tipo de conta. */
 export const FEATURED_BY_TYPE: Record<AccountType, PlanId> = { mechanic: "pro", workshop: "business" };

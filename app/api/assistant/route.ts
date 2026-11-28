@@ -10,7 +10,7 @@ import { classifyAiError, clientErrorCode, logAiFailure } from "@/lib/ai/errors"
 import { countLastMinute, FAIR_USE_MONTHLY, getUsage, PER_MINUTE_LIMIT } from "@/lib/usage";
 import { MAX_IMAGES_PER_MESSAGE } from "@/lib/media/config";
 import { downloadBytes, sniffImage, type AttachmentRow } from "@/lib/media/server";
-import type { Conversation, Message, Profile, Vehicle } from "@/lib/supabase/types";
+import { isHeavy, type Conversation, type Message, type Profile, type Vehicle } from "@/lib/supabase/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,6 +36,7 @@ type ErrorCode =
   | "not_found"
   | "limit_reached"
   | "no_plan"
+  | "heavy_plan_required"
   | "rate_limited"
   | "plan_required"
   | "account_suspended"
@@ -119,8 +120,9 @@ export async function POST(request: NextRequest) {
     conversation = data as Conversation;
   } else {
     if (body.vehicleId) {
-      const { data } = await supabase.from("vehicles").select("id").eq("id", body.vehicleId).maybeSingle();
+      const { data } = await supabase.from("vehicles").select("id, category").eq("id", body.vehicleId).maybeSingle();
       if (!data) return fail("not_found", 404);
+      if (isHeavy((data as { category?: string }).category) && !usage.plan.allow_heavy) return fail("heavy_plan_required", 402);
     }
     const { data, error } = await supabase
       .from("conversations")
@@ -135,6 +137,8 @@ export async function POST(request: NextRequest) {
   if (conversation.vehicle_id) {
     const { data } = await supabase.from("vehicles").select("*").eq("id", conversation.vehicle_id).maybeSingle();
     vehicle = (data as Vehicle | null) ?? null;
+    // Caminhões, ônibus e máquinas agrícolas: só no plano TORQ HEAVY
+    if (vehicle && isHeavy(vehicle.category) && !usage.plan.allow_heavy) return fail("heavy_plan_required", 402);
   }
 
   const locale = locale0;
@@ -170,6 +174,7 @@ export async function POST(request: NextRequest) {
     locale,
     vehicle,
     accountType: (profile as Pick<Profile, "account_type"> | null)?.account_type ?? "mechanic",
+    allowHeavy: usage.plan.allow_heavy === true,
     userId: user.id,
   });
 

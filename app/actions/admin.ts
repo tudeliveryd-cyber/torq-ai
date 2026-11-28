@@ -64,7 +64,7 @@ export async function grantPlan(_: AdminState, fd: FormData): Promise<AdminState
   const parsed = z
     .object({
       user: uuid,
-      plan: z.enum(["free", "plus", "pro", "business"]),
+      plan: z.enum(["free", "plus", "pro", "business", "heavy"]),
       interval: z.enum(["month", "year"]),
       periods: z.coerce.number().int().min(1).max(36),
       note: z.string().trim().max(300).optional(),
@@ -106,8 +106,18 @@ export async function setAccountType(_: AdminState, fd: FormData): Promise<Admin
   return done([`/admin/usuarios/${user}`, "/admin/usuarios", "/admin"]);
 }
 
+export async function setSegment(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const user = String(fd.get("user") ?? "");
+  const segment = z.enum(["light", "heavy"]).safeParse(fd.get("segment"));
+  if (!uuid.safeParse(user).success || !segment.success) return fail("Dados inválidos.");
+  const { error } = await supabase.rpc("admin_set_segment", { p_user: user, p_segment: segment.data });
+  if (error) return fail("Não foi possível alterar o segmento.");
+  return done([`/admin/usuarios/${user}`, "/admin/usuarios"]);
+}
+
 const planSchema = z.object({
-  id: z.enum(["free", "plus", "pro", "business"]),
+  id: z.enum(["free", "plus", "pro", "business", "heavy"]),
   name: z.string().trim().min(2).max(40),
   price_monthly_usd: z.coerce.number().min(0).max(100000),
   price_yearly_usd: z.coerce.number().min(0).max(1000000),
@@ -136,6 +146,8 @@ export async function updatePlan(_: AdminState, fd: FormData): Promise<AdminStat
       allow_media: fd.get("allow_media") === "on",
       allow_reports: fd.get("allow_reports") === "on",
       allow_workshop: fd.get("allow_workshop") === "on",
+      allow_heavy: fd.get("allow_heavy") === "on",
+      segment: fd.get("segment") === "heavy" ? "heavy" : "light",
       // Para quem o plano é vendido (pelo menos um tipo)
       account_types: (["mechanic", "workshop"] as const).filter((k) => fd.get(`type_${k}`) === "on"),
       // "free" é o estado de conta sem plano: nunca aparece para venda

@@ -9,7 +9,7 @@ import { deleteVehicle } from "@/app/actions/vehicles";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient, requireUser } from "@/lib/supabase/server";
 import { formatRelative } from "@/lib/format";
-import type { Conversation, Vehicle } from "@/lib/supabase/types";
+import { usesHours, type Conversation, type Vehicle } from "@/lib/supabase/types";
 import { isUuid } from "@/lib/validations/common";
 
 async function load(id: string) {
@@ -44,7 +44,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
     { label: g.fields.year, value: String(vehicle.year) },
     { label: g.fields.engine, value: vehicle.engine ?? "—" },
     { label: g.fields.fuel, value: g.fuels[vehicle.fuel] },
-    vehicle.category === "agricultural"
+    usesHours(vehicle.category)
       ? { label: g.fields.hours, value: `${nf(vehicle.mileage)} ${g.hoursUnit}`, mono: true }
       : { label: g.fields.mileage, value: `${nf(vehicle.mileage)} ${g.km}`, mono: true },
     { label: g.fields.plate, value: vehicle.plate ?? "—", mono: true },

@@ -5,19 +5,22 @@ import { SignupForm } from "@/components/auth/forms";
 import { NotConfigured } from "@/components/auth/not-configured";
 import { getDictionary } from "@/lib/i18n/server";
 import { googleAuthEnabled, isSupabaseConfigured } from "@/lib/env";
+import { PAID_PLANS } from "@/lib/config/plans";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
   return { title: t.auth.signup.title };
 }
 
-export default async function SignupPage({ searchParams }: { searchParams: Promise<{ perfil?: string; plano?: string; periodo?: string }> }) {
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ perfil?: string; plano?: string; periodo?: string; segmento?: string }> }) {
   const { t } = await getDictionary();
   const sp = await searchParams;
   // Sem plano gratuito: depois do cadastro a pessoa vai direto escolher (ou concluir) o plano
-  const paid = ["plus", "pro", "business"].includes(sp.plano ?? "");
+  const paid = (PAID_PLANS as readonly string[]).includes(sp.plano ?? "");
   // Tipo sugerido: ?perfil=oficina|mecanico, ou pelo plano escolhido (BUSINESS é para oficinas)
-  const defaultType = sp.perfil === "oficina" || (sp.perfil !== "mecanico" && sp.plano === "business") ? "workshop" : "mechanic";
+  const defaultType = sp.perfil === "oficina" || (sp.perfil !== "mecanico" && (sp.plano === "business" || sp.plano === "heavy")) ? "workshop" : "mechanic";
+  // Segmento sugerido: ?segmento=pesados ou o plano TORQ HEAVY
+  const defaultSegment = sp.segmento === "pesados" || sp.plano === "heavy" ? "heavy" : "light";
   const next = paid ? `/conta/assinatura?plano=${sp.plano}&periodo=${sp.periodo === "anual" ? "anual" : "mensal"}` : "/conta/assinatura";
   return (
     <AuthCard
@@ -31,7 +34,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       }
     >
       {isSupabaseConfigured ? (
-        <SignupForm t={t.auth} google={googleAuthEnabled} next={next} defaultType={defaultType} />
+        <SignupForm t={t.auth} google={googleAuthEnabled} next={next} defaultType={defaultType} defaultSegment={defaultSegment} />
       ) : (
         <NotConfigured t={t.auth} />
       )}

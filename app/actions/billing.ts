@@ -3,17 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient, requireUser } from "@/lib/supabase/server";
+import { PAID_PLANS } from "@/lib/config/plans";
 
 export interface BillingState {
   ok?: boolean;
   error?: string;
 }
 
-const requestSchema = z.object({ plan: z.enum(["plus", "pro", "business"]), interval: z.enum(["month", "year"]) });
+const requestSchema = z.object({ plan: z.enum(PAID_PLANS), interval: z.enum(["month", "year"]) });
 
 function errorCode(message?: string) {
   if (!message) return "generic";
-  for (const code of ["already_subscribed", "plan_not_for_account", "invalid_plan"]) if (message.includes(code)) return code;
+  for (const code of ["already_subscribed", "plan_not_for_account", "plan_not_for_segment", "invalid_plan"]) if (message.includes(code)) return code;
   return "generic";
 }
 

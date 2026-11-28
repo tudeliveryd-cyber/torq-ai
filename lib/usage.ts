@@ -65,7 +65,7 @@ export async function countLastMinute(supabase: SupabaseClient, userId: string, 
 export const TRANSCRIPTIONS_PER_MINUTE = 6;
 
 export async function getPlanFeatures(supabase: SupabaseClient, userId: string) {
-  const { data } = await supabase.from("profiles").select("plan_id, plans(allow_media, allow_reports)").eq("id", userId).maybeSingle();
-  const plan = (data as { plans: Pick<Plan, "allow_media" | "allow_reports"> | null } | null)?.plans;
-  return { allowMedia: !!plan?.allow_media, allowReports: !!plan?.allow_reports };
+  const { data } = await supabase.from("profiles").select("plan_id, plans(allow_media, allow_reports, allow_heavy)").eq("id", userId).maybeSingle();
+  const plan = (data as { plans: Pick<Plan, "allow_media" | "allow_reports" | "allow_heavy"> | null } | null)?.plans;
+  return { allowMedia: !!plan?.allow_media, allowReports: !!plan?.allow_reports, allowHeavy: !!plan?.allow_heavy };
 }

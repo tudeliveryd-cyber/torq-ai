@@ -36,7 +36,7 @@ export const shopMoney = (value: number, currency: string, locale: Locale) => fo
 /** Converte erros do banco em chaves de tradução da área da oficina. */
 export function workshopError(message?: string) {
   if (!message) return "generic";
-  for (const k of ["workshop_account_required", "plan_required", "team_limit", "user_not_found", "already_member", "not_owner", "invalid_link"]) if (message.includes(k)) return k;
+  for (const k of ["heavy_plan_required", "workshop_account_required", "plan_required", "team_limit", "user_not_found", "already_member", "not_owner", "invalid_link"]) if (message.includes(k)) return k;
   if (message.includes("row-level security")) return "plan_required";
   if (message.includes("violates foreign key") || message.includes("23503")) return "in_use";
   return "generic";

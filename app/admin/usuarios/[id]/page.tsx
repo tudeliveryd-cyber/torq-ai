@@ -3,7 +3,7 @@ import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { AdminForm, ConfirmAction } from "@/components/admin/forms";
 import { BackLink } from "@/components/app/back-link";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
-import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, setAccountType, setSuspended } from "@/app/actions/admin";
+import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, setAccountType, setSegment, setSuspended } from "@/app/actions/admin";
 import { date, dateTime, methodLabel, money, num, paymentStatusLabel, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
 import { isUuid } from "@/lib/validations/common";
 
@@ -33,11 +33,13 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const { ok } = await searchParams;
   if (!isUuid(id)) notFound();
   const { supabase, user: me } = await requireAdmin();
-  const [{ data }, { data: subs }, { data: pays }] = await Promise.all([
+  const [{ data }, { data: subs }, { data: pays }, { data: seg }] = await Promise.all([
     supabase.rpc("admin_user_detail", { p_user: id }),
     supabase.from("subscriptions").select("*").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("payments").select("*").eq("user_id", id).order("created_at", { ascending: false }),
+    supabase.from("profiles").select("segment").eq("id", id).maybeSingle(),
   ]);
+  const segment = (seg as { segment?: string } | null)?.segment === "heavy" ? "heavy" : "light";
   if (!data) notFound();
   const u = data as Detail;
   const subscriptions = (subs ?? []) as { id: string; plan_id: string; billing_interval: string; status: string; current_period_end: string | null; cancel_at_period_end: boolean; provider: string }[];
@@ -54,6 +56,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           <div className="flex flex-wrap gap-2">
             <Badge tone="brand">{u.plan_id.toUpperCase()}</Badge>
             <Badge>{u.account_type === "workshop" ? "Oficina" : "Mecânico"}</Badge>
+            <Badge>{segment === "heavy" ? "Pesados (HEAVY)" : "Leves"}</Badge>
             {u.is_admin && <Badge tone="brand">Administrador</Badge>}
             {u.suspended && <Badge tone="bad">Suspenso</Badge>}
           </div>
@@ -74,6 +77,15 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
               <Select name="type" defaultValue={u.account_type === "workshop" ? "workshop" : "mechanic"}>
                 <option value="mechanic">Mecânico</option>
                 <option value="workshop">Oficina</option>
+              </Select>
+            </Field>
+          </AdminForm>
+          <AdminForm action={setSegment} submitLabel="Alterar segmento" variant="secondary" className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <input type="hidden" name="user" value={u.id} />
+            <Field label="Segmento" hint="Leves: START, PRO e BUSINESS. Pesados: TORQ HEAVY.">
+              <Select name="segment" defaultValue={segment}>
+                <option value="light">Veículos leves</option>
+                <option value="heavy">Veículos pesados</option>
               </Select>
             </Field>
           </AdminForm>
@@ -142,7 +154,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           <input type="hidden" name="user" value={u.id} />
           <Field label="Plano">
             <Select name="plan" defaultValue={u.plan_id}>
-              {([["plus", "TORQ START"], ["pro", "TORQ PRO"], ["business", "TORQ BUSINESS"], ["free", "Sem plano (remover acesso)"]] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {([["plus", "TORQ START"], ["pro", "TORQ PRO"], ["business", "TORQ BUSINESS"], ["heavy", "TORQ HEAVY"], ["free", "Sem plano (remover acesso)"]] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           </Field>
           <Field label="Período">

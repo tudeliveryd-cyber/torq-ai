@@ -1,6 +1,6 @@
 import { AdminPage } from "@/components/admin/ui";
 import { AdminForm } from "@/components/admin/forms";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { updatePlan } from "@/app/actions/admin";
 import { requireAdmin } from "@/lib/admin";
 import type { Plan } from "@/lib/supabase/types";
@@ -26,6 +26,12 @@ export default async function PlansPage() {
                 <Field label="Consultas por mês"><Input name="monthly_queries" type="number" min="0" defaultValue={p.monthly_queries ?? ""} placeholder="ilimitado" /></Field>
                 <Field label="Veículos na garagem"><Input name="max_vehicles" type="number" min="0" defaultValue={p.max_vehicles ?? ""} placeholder="ilimitado" /></Field>
                 <Field label="Pessoas na equipe"><Input name="max_team_members" type="number" min="1" max="100" defaultValue={p.max_team_members} /></Field>
+                <Field label="Segmento">
+                  <Select name="segment" defaultValue={p.segment ?? "light"}>
+                    <option value="light">Veículos leves</option>
+                    <option value="heavy">Veículos pesados</option>
+                  </Select>
+                </Field>
               </div>
               {p.id === "free" && (
                 <>
@@ -38,6 +44,7 @@ export default async function PlansPage() {
                   ["allow_media", "Fotos e ditado", p.allow_media],
                   ["allow_reports", "Relatórios PDF", p.allow_reports],
                   ["allow_workshop", "Área da oficina", p.allow_workshop],
+                  ["allow_heavy", "Veículos pesados", p.allow_heavy ?? false],
                   ["active", "Disponível para venda", p.active],
                 ] as const).map(([name, label, checked]) => (
                   <label key={name} className="flex items-center gap-2">

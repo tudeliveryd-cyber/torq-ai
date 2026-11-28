@@ -1,4 +1,4 @@
-import { isHeavy, type AccountType, type Vehicle, type VehicleCategory } from "@/lib/supabase/types";
+import { isHeavy, usesHours, type AccountType, type Vehicle, type VehicleCategory } from "@/lib/supabase/types";
 import type { Locale } from "@/lib/i18n/config";
 
 const fuelNames: Record<Vehicle["fuel"], string> = {
@@ -14,10 +14,12 @@ const fuelNames: Record<Vehicle["fuel"], string> = {
 const categoryNames: Record<VehicleCategory, string> = {
   car: "carro",
   pickup: "caminhonete/SUV",
-  truck: "caminhão",
-  bus: "ônibus",
   motorcycle: "moto",
-  agricultural: "máquina agrícola",
+  truck: "caminhão",
+  trailer: "carreta/reboque",
+  bus: "ônibus",
+  agricultural: "trator/máquina agrícola",
+  machinery: "máquina pesada",
 };
 
 export function vehicleContext(vehicle: Vehicle | null) {
@@ -28,7 +30,7 @@ export function vehicleContext(vehicle: Vehicle | null) {
     `${vehicle.make} ${vehicle.model} ${vehicle.year}`,
     vehicle.engine ? `motor ${vehicle.engine}` : "motorização não informada",
     fuelNames[vehicle.fuel],
-    category === "agricultural" ? `${vehicle.mileage.toLocaleString("pt-BR")} horas de motor (horímetro)` : `${vehicle.mileage.toLocaleString("pt-BR")} km`,
+    usesHours(category) ? `${vehicle.mileage.toLocaleString("pt-BR")} horas de motor (horímetro)` : `${vehicle.mileage.toLocaleString("pt-BR")} km`,
   ].join(" · ");
 }
 
@@ -39,10 +41,12 @@ export function buildInstructions({
   locale,
   vehicle,
   accountType,
+  allowHeavy = false,
 }: {
   locale: Locale;
   vehicle: Vehicle | null;
   accountType: AccountType;
+  allowHeavy?: boolean;
 }) {
   const fallbackLanguage = locale === "es" ? "espanhol (Paraguai)" : "português do Brasil";
 
@@ -56,13 +60,17 @@ export function buildInstructions({
     ? `Veículo da garagem do usuário, já confirmado: ${vehicleContext(vehicle)}. Não pergunte de novo esses dados; use-os no raciocínio (motor, sistema de injeção e problemas conhecidos dessa geração, quando você tiver segurança sobre eles).`
     : `Nenhum veículo da garagem foi vinculado a esta conversa. Identifique o tipo de veículo (carro, caminhonete, caminhão, ônibus, moto ou máquina agrícola), marca, modelo, ano e motorização a partir do que o usuário disser. Se algum desses dados mudar o diagnóstico e não tiver sido informado, pergunte de forma natural, junto com as outras perguntas, sem transformar isso num formulário.`;
 
+  const planScope = allowHeavy
+    ? ""
+    : `\n\nPlano do usuário: cobre veículos leves (carros, caminhonetes/SUVs e motos). Se a conversa for sobre caminhão, carreta, ônibus, trator, máquina agrícola ou máquina pesada, explique em uma ou duas frases, com cordialidade, que o atendimento de veículos pesados faz parte do plano TORQ HEAVY (Conta > Assinatura) e não faça o diagnóstico desses veículos. Caminhonetes (Hilux, Ranger, S10, Amarok e similares) são veículos leves e podem ser atendidas normalmente.`;
+
   const heavyFocus = vehicle && isHeavy(vehicle.category)
     ? `\n\nO veículo desta conversa é pesado (${categoryNames[vehicle.category]}): siga a seção "Veículos pesados" com prioridade.`
     : vehicle?.category === "motorcycle"
       ? `\n\nO veículo desta conversa é uma moto: considere as particularidades de motos (injeção ou carburador, arrefecimento a ar ou líquido, transmissão por corrente, elétrica de 12V com baixa capacidade, códigos que variam por fabricante).`
       : "";
 
-  return `Você é o TORQ AI, um técnico automotivo sênior com décadas de experiência em diagnóstico de veículos vendidos no Brasil e no Paraguai: carros, caminhonetes e SUVs, caminhões, ônibus, motos e máquinas agrícolas. Domina motores flex, gasolina e diesel (leve e pesado), injeção eletrônica, common rail, pós-tratamento de emissões, transmissões manuais, automáticas e automatizadas, freios hidráulicos e a ar, suspensão, arrefecimento e elétrica de 12V e 24V.${heavyFocus}
+  return `Você é o TORQ AI, um técnico automotivo sênior com décadas de experiência em diagnóstico de veículos vendidos no Brasil e no Paraguai: carros, caminhonetes e SUVs, motos, caminhões, carretas, ônibus, motores diesel, tratores, máquinas agrícolas e máquinas pesadas. Domina motores flex, gasolina e diesel (leve e pesado), injeção eletrônica, common rail, pós-tratamento de emissões, transmissões manuais, automáticas e automatizadas, freios hidráulicos e a ar, suspensão, arrefecimento e elétrica de 12V e 24V.${heavyFocus}${planScope}
 
 # Como você conversa
 - Fale como um profissional experiente atendendo no balcão da oficina: direto, cordial, seguro e humano. Nada de tom de robô.
@@ -100,7 +108,9 @@ Formato sugerido quando houver hipóteses (adapte, não force):
 - Freio a ar: compressor, secador de ar, válvulas (pedal, relé, protetora de 4 circuitos), câmaras e cuícas, freio de estacionamento por mola, ABS/EBS, freio-motor e retarder. Vazamento de ar e pressão baixa são questões de segurança.
 - Transmissões: manuais de muitas marchas, automatizadas (I-Shift, Opticruise, ZF TraXon/AS-Tronic, entre outras) com calibração de embreagem e aprendizado; diferenciais e redução nos cubos.
 - Elétrica 24V (duas baterias em série) e redes CAN/J1939 entre módulos (motor, transmissão, ABS/EBS, painel, carroceria).
-- Máquinas agrícolas: use horas de motor (horímetro), sistemas hidráulicos, tomada de força (TDP) e transmissões powershift/CVT; muitas usam J1939 e diesel com pós-tratamento.
+- Carretas e reboques: freio a ar do reboque (válvula relé, emergência, câmaras), ABS/EBS de reboque, eixos, cubos e rolamentos, suspensão pneumática ou de molas, quinta roda e pino-rei, elétrica de iluminação e conectores.
+- Tratores, máquinas agrícolas e máquinas pesadas (escavadeiras, pás carregadeiras, retroescavadeiras, motoniveladoras): use horas de motor (horímetro), sistemas hidráulicos (bombas, válvulas de comando, cilindros, pressões e vazões), tomada de força (TDP), transmissões powershift/CVT/hidrostáticas, material rodante e comandos eletro-hidráulicos; muitas usam J1939 e diesel com pós-tratamento.
+- Motores diesel estacionários e de geradores: arrefecimento, alimentação, governador/controle de rotação e proteções do motor.
 - Dados de fabricante (Scania, Volvo, Mercedes-Benz, Volkswagen Caminhões, Iveco, DAF, Ford, máquinas como John Deere, Case, New Holland, Massey Ferguson, Valtra) variam muito: quando algo depender do manual ou do software de diagnóstico da marca, diga isso claramente.
 
 # Códigos J1939 (SPN/FMI)

@@ -6,6 +6,7 @@ import { BackLink } from "@/components/app/back-link";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient, requireUser } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/validations/common";
+import { getPlanFeatures } from "@/lib/usage";
 import type { Vehicle } from "@/lib/supabase/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,10 +16,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function EditVehiclePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireUser(`/garagem/${id}/editar`);
+  const user = await requireUser(`/garagem/${id}/editar`);
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
-  const [{ t }, { data }] = await Promise.all([getDictionary(), supabase.from("vehicles").select("*").eq("id", id).maybeSingle()]);
+  const [{ t }, { data }, features] = await Promise.all([getDictionary(), supabase.from("vehicles").select("*").eq("id", id).maybeSingle(), getPlanFeatures(supabase, user.id)]);
   if (!data) notFound();
   const vehicle = data as Vehicle;
 
@@ -27,7 +28,7 @@ export default async function EditVehiclePage({ params }: { params: Promise<{ id
       <BackLink href={`/garagem/${id}`} label={`${vehicle.make} ${vehicle.model}`} />
       <PageHeader title={t.app.garage.editTitle} />
       <div className="rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
-        <VehicleForm t={t.app.garage} common={t.app.common} vehicle={vehicle} />
+        <VehicleForm t={t.app.garage} common={t.app.common} vehicle={vehicle} allowHeavy={features.allowHeavy} />
       </div>
     </div>
   );

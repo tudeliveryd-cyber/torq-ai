@@ -25,14 +25,20 @@ check("espanhol", extractJ1939("SPN 3364 FMI 31", "es")[0].spnDef?.includes("AdB
 check("texto sem SPN não gera código", extractJ1939("P0301 e luz acesa", "pt").length === 0);
 
 const truck = { id: "x", user_id: "u", make: "Scania", model: "R450", year: 2018, engine: "DC13", fuel: "diesel", category: "truck", mileage: 820000, plate: null, created_at: "", updated_at: "" } as Vehicle;
-const req = buildChatRequest({ history: [], message: "Luz de motor, SPN 3226 FMI 2", locale: "pt", vehicle: truck, accountType: "workshop", userId: "u1" });
+const req = buildChatRequest({ history: [], message: "Luz de motor, SPN 3226 FMI 2", locale: "pt", vehicle: truck, accountType: "workshop", allowHeavy: true, userId: "u1" });
 const instr = String(req.params.instructions);
 check("instruções: caminhão e prioridade para pesados", instr.includes("caminhão · Scania R450 2018") && instr.includes('seção "Veículos pesados" com prioridade'));
 const dev = (req.params.input as { role: string; content: unknown }[]).filter((m) => m.role === "developer").map((m) => String(m.content)).join("\n");
 check("nota J1939 enviada ao modelo", dev.includes("Códigos J1939") && dev.includes("Sensor de NOx na saída"));
 
+check("plano HEAVY não recebe o aviso de plano leve", !instr.includes("plano TORQ HEAVY (Conta"));
+const light = buildChatRequest({ history: [], message: "Caminhão Volvo FH com SPN 3226 FMI 2", locale: "pt", vehicle: null, accountType: "mechanic", userId: "u1" });
+const lightDev = (light.params.input as { role: string; content: unknown }[]).filter((m) => m.role === "developer").map((m) => String(m.content)).join("\n");
+check("plano leve: IA orienta sobre o TORQ HEAVY", String(light.params.instructions).includes("faz parte do plano TORQ HEAVY"));
+check("plano leve: sem nota J1939", !lightDev.includes("J1939"));
+
 const tractor = { ...truck, make: "John Deere", model: "6110J", category: "agricultural", mileage: 4200 } as Vehicle;
-const instr2 = String(buildChatRequest({ history: [], message: "perde força", locale: "es", vehicle: tractor, accountType: "mechanic", userId: "u1" }).params.instructions);
+const instr2 = String(buildChatRequest({ history: [], message: "perde força", locale: "es", vehicle: tractor, accountType: "mechanic", allowHeavy: true, userId: "u1" }).params.instructions);
 check("máquina agrícola usa horímetro", instr2.includes("4.200 horas de motor"));
 
 const car = { ...truck, make: "Toyota", model: "Corolla", category: "car", mileage: 50000 } as Vehicle;

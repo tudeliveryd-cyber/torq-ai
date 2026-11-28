@@ -110,6 +110,7 @@ vercel.json      região São Paulo e rotina diária
 | TORQ START | 19,90 / 199 | 150 | ilimitados | sim | — | — |
 | TORQ PRO | 39,90 / 399 | 600 | ilimitados | sim | sim | só o responsável |
 | TORQ BUSINESS | 99,90 / 999 | uso justo | ilimitados | sim | sim | até 5 pessoas |
+| TORQ HEAVY (pesados) | 149,90 / 1.499 | uso justo | ilimitados | sim | sim | até 10 pessoas |
 
 Não há plano grátis. Quem cria conta fica **sem plano ativo** (aguardando pagamento): entra no sistema, escolhe o plano e vê as instruções de pagamento, mas o assistente só é liberado depois que o administrador confirma o pagamento ou concede o plano.
 O TORQ AI é vendido para **mecânicos e oficinas** (o cadastro não pergunta mais o tipo de conta).
@@ -185,6 +186,7 @@ Modelo completo em `.env.example`.
    8. `supabase/migrations/20261128000008_tipos_de_conta.sql`
    9. `supabase/migrations/20261128000009_novos_precos.sql`
    10. `supabase/migrations/20261128000010_tipos_de_veiculo.sql`
+   11. `supabase/migrations/20261128000011_plano_heavy.sql`
 3. Rode `scripts/auditoria-banco.sql` e confira cada bloco com o "esperado".
 4. **Authentication > URL Configuration:** Site URL = `https://app.SEUDOMINIO`; Redirect URLs = `https://app.SEUDOMINIO/**` (e `http://localhost:3000/**` para testes).
 5. **Authentication > Providers > Email:** "Confirm email" ligado.

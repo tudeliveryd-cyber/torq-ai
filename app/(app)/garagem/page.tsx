@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/app/app-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient, requireUser } from "@/lib/supabase/server";
-import { vehicleLabel, type Vehicle } from "@/lib/supabase/types";
+import { usesHours, vehicleLabel, type Vehicle } from "@/lib/supabase/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -67,8 +67,8 @@ export default async function GaragePage() {
                     <dd className="mt-1">{g.fuels[v.fuel]}</dd>
                   </div>
                   <div>
-                    <dt className="eyebrow text-[10px] text-graphite-500">{v.category === "agricultural" ? g.fields.hours : g.fields.mileage}</dt>
-                    <dd className="mt-1 font-mono">{v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {v.category === "agricultural" ? g.hoursUnit : g.km}</dd>
+                    <dt className="eyebrow text-[10px] text-graphite-500">{usesHours(v.category) ? g.fields.hours : g.fields.mileage}</dt>
+                    <dd className="mt-1 font-mono">{v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {usesHours(v.category) ? g.hoursUnit : g.km}</dd>
                   </div>
                 </dl>
               </Link>

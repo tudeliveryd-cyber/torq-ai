@@ -36,6 +36,9 @@ export function AccountForm({
         <Field label={t.accountType} hint={t.accountTypeHint}>
           <Input value={t.accountTypes[profile.account_type] ?? t.accountTypes.mechanic} disabled readOnly />
         </Field>
+        <Field label={t.segment}>
+          <Input value={t.segments[profile.segment ?? "light"]} disabled readOnly />
+        </Field>
         <Field label={t.language}>
           <Select name="locale" defaultValue={profile.locale}>
             <option value="pt">{t.languages.pt}</option>

@@ -7,10 +7,13 @@ export type FuelType = "gasoline" | "ethanol" | "flex" | "diesel" | "cng" | "hyb
 export type MessageRole = "user" | "assistant";
 
 export const fuelTypes: FuelType[] = ["flex", "gasoline", "ethanol", "diesel", "cng", "hybrid", "electric"];
-export type VehicleCategory = "car" | "pickup" | "truck" | "bus" | "motorcycle" | "agricultural";
-export const vehicleCategories: VehicleCategory[] = ["car", "pickup", "truck", "bus", "motorcycle", "agricultural"];
+export type VehicleCategory = "car" | "pickup" | "motorcycle" | "truck" | "trailer" | "bus" | "agricultural" | "machinery";
+export const vehicleCategories: VehicleCategory[] = ["car", "pickup", "motorcycle", "truck", "trailer", "bus", "agricultural", "machinery"];
+export type Segment = "light" | "heavy";
+/** Tratores e máquinas pesadas medem uso em horas de motor (horímetro). */
+export const usesHours = (c?: string | null) => c === "agricultural" || c === "machinery";
 /** Veículos pesados (diesel pesado, J1939). */
-export const isHeavy = (c?: string | null) => c === "truck" || c === "bus" || c === "agricultural";
+export const isHeavy = (c?: string | null) => c === "truck" || c === "trailer" || c === "bus" || c === "agricultural" || c === "machinery";
 
 export interface Plan {
   id: string;
@@ -18,9 +21,13 @@ export interface Plan {
   price_monthly_usd: number;
   price_yearly_usd: number;
   allow_workshop: boolean;
+  /** Caminhões, ônibus e máquinas agrícolas (plano TORQ HEAVY). */
+  allow_heavy?: boolean;
   max_team_members: number;
   /** Tipos de conta que podem contratar o plano. */
   account_types: AccountType[];
+  /** Segmento em que o plano é vendido: leves ou pesados (TORQ HEAVY). */
+  segment?: Segment;
   description: string;
   monthly_queries: number | null;
   max_vehicles: number | null;
@@ -36,6 +43,7 @@ export interface Profile {
   suspended_reason: string | null;
   full_name: string;
   account_type: AccountType;
+  segment?: Segment;
   locale: "pt" | "es";
   plan_id: string;
   created_at: string;

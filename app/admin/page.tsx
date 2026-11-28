@@ -49,7 +49,7 @@ export default async function AdminHome() {
   const p = aiPrices();
   const aiCost = (m.input_tokens_month / 1e6) * p.inputPerMTok + (m.output_tokens_month / 1e6) * p.outputPerMTok + (m.audio_seconds_month / 60) * p.transcribePerMinute;
   const revenueMonth = Object.entries(m.revenue_month);
-  const plans = ["plus", "pro", "business"];
+  const plans = ["plus", "pro", "business", "heavy"];
 
   return (
     <AdminPage title="Visão geral" subtitle="Números reais do banco de dados. Conteúdo de conversas não é exibido aqui.">
@@ -61,7 +61,7 @@ export default async function AdminHome() {
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Assinaturas ativas" value={num(m.subscriptions_active)} tone="brand" hint={plans.map((id) => `${id.toUpperCase()}: ${m.subscriptions_by_plan[id] ?? 0}`).join(" · ")} />
+        <Stat label="Assinaturas ativas" value={num(m.subscriptions_active)} tone="brand" hint={plans.map((id) => `${id === "plus" ? "START" : id.toUpperCase()}: ${m.subscriptions_by_plan[id] ?? 0}`).join(" · ")} />
         <Stat label="Em atraso" value={num(m.subscriptions_past_due)} tone={m.subscriptions_past_due ? "warn" : undefined} />
         <Link href="/admin/cobrancas?status=pending">
           <Stat label="Cobranças pendentes" value={num(m.payments_pending)} tone={m.payments_pending ? "warn" : undefined} hint={`${num(m.subscriptions_pending)} pedido(s) novo(s)`} />

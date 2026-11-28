@@ -82,7 +82,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // Pedido vindo da página de planos (/conta/assinatura?plano=plus&periodo=anual)
   const accountType = profile?.account_type ?? "mechanic";
   // Só aceita o pedido de um plano disponível para o tipo de conta (o banco também confere)
-  const wanted = plans.find((p) => p.id === sp.plano && p.price_monthly_usd > 0 && planAllows(p, accountType));
+  const segment = profile?.segment ?? "light";
+  const wanted = plans.find((p) => p.id === sp.plano && p.price_monthly_usd > 0 && planAllows(p, accountType) && (p.segment ?? "light") === segment);
   const wantedInterval = sp.periodo === "anual" ? "year" : "month";
   const showRequest = wanted && !(pending && pending.plan_id === wanted.id && pending.billing_interval === wantedInterval);
 
@@ -204,7 +205,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {/* Planos */}
       <section className="rounded-xl border border-mist-200 bg-mist/40 p-6 sm:p-8">
         <h2 className="mb-6 font-semibold">{b.changePlan}</h2>
-        <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/conta/assinatura" accountType={accountType} />
+        <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/conta/assinatura" accountType={accountType} segment={segment} />
       </section>
 
       {/* Histórico */}

@@ -6,7 +6,7 @@ import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonLink } from "@/components/ui/button";
 import { commonMakes } from "@/lib/validations/vehicle";
-import { fuelTypes, vehicleCategories, type Vehicle } from "@/lib/supabase/types";
+import { fuelTypes, isHeavy, usesHours, vehicleCategories, type Vehicle } from "@/lib/supabase/types";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
@@ -16,12 +16,15 @@ export function VehicleForm({
   vehicle,
   prefill,
   conversationId,
+  allowHeavy = true,
 }: {
   t: Dictionary["app"]["garage"];
   common: Dictionary["app"]["common"];
   vehicle?: Vehicle;
   prefill?: { make?: string; model?: string; year?: string; engine?: string };
   conversationId?: string;
+  /** Plano com veículos pesados; sem ele os tipos pesados aparecem marcados como do plano HEAVY. */
+  allowHeavy?: boolean;
 }) {
   const action = vehicle ? updateVehicle.bind(null, vehicle.id) : createVehicle;
   const [state, formAction] = useActionState<VehicleState, FormData>(action, {});
@@ -36,6 +39,12 @@ export function VehicleForm({
       {state.error === "limit" && <Alert>{fmt(t.limitReached, { max: state.limit ?? 1 })}</Alert>}
       {state.error === "generic" && <Alert>{t.errors.generic}</Alert>}
       {state.error === "notFound" && <Alert>{t.errors.notFound}</Alert>}
+      {state.error === "heavy" && (
+        <Alert>
+          {t.errors.heavy}{" "}
+          <a href="/conta/assinatura?plano=heavy&periodo=mensal" className="font-medium underline">TORQ HEAVY</a>
+        </Alert>
+      )}
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label={f.category}>
@@ -43,6 +52,7 @@ export function VehicleForm({
             {vehicleCategories.map((c) => (
               <option key={c} value={c}>
                 {t.categories[c]}
+                {!allowHeavy && isHeavy(c) ? ` · ${t.heavyOnly}` : ""}
               </option>
             ))}
           </Select>
@@ -76,7 +86,7 @@ export function VehicleForm({
             ))}
           </Select>
         </Field>
-        <Field label={category === "agricultural" ? `${f.hours} (${t.hoursUnit})` : `${f.mileage} (${t.km})`} hint={fe.mileage ? t.errors.mileage : undefined}>
+        <Field label={usesHours(category) ? `${f.hours} (${t.hoursUnit})` : `${f.mileage} (${t.km})`} hint={fe.mileage ? t.errors.mileage : undefined}>
           <Input name="mileage" inputMode="numeric" defaultValue={vehicle?.mileage ?? ""} required aria-invalid={fe.mileage} />
         </Field>
         <Field label={f.plate} optional={f.optional} hint={fe.plate ? t.errors.plate : undefined}>

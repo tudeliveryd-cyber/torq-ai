@@ -42,6 +42,7 @@ const signUpSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   accountType: z.enum(["mechanic", "workshop"]).catch("mechanic"),
+  segment: z.enum(["light", "heavy"]).catch("light"),
 });
 
 export async function signUp(_: AuthState, formData: FormData): Promise<AuthState> {
@@ -51,6 +52,7 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
     email: formData.get("email"),
     password: formData.get("password"),
     accountType: formData.get("accountType"),
+    segment: formData.get("segment"),
   });
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
@@ -60,7 +62,7 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
     return { error: "generic" };
   }
 
-  const { fullName, email, password, accountType } = parsed.data;
+  const { fullName, email, password, accountType, segment } = parsed.data;
   const locale = await getLocale();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -68,7 +70,7 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
     password,
     options: {
       emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(safeNext(formData.get("next")))}`,
-      data: { full_name: fullName, account_type: accountType, locale },
+      data: { full_name: fullName, account_type: accountType, segment, locale },
     },
   });
 

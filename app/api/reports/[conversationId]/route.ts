@@ -7,7 +7,7 @@ import { isUuid } from "@/lib/validations/common";
 import { downloadBytes, sniffImage } from "@/lib/media/server";
 import { pdfStrings } from "@/lib/pdf/strings";
 import { renderReport, type ReportData } from "@/lib/pdf/report-document";
-import type { Conversation, Vehicle } from "@/lib/supabase/types";
+import { usesHours, type Conversation, type Vehicle } from "@/lib/supabase/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,7 +83,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ con
           year: String(vehicle.year),
           engine: vehicle.engine,
           fuel: fuelLabel(vehicle.fuel),
-          mileage: vehicle.category === "agricultural" ? `${nf(vehicle.mileage)} h` : `${nf(vehicle.mileage)} km`,
+          mileage: usesHours(vehicle.category) ? `${nf(vehicle.mileage)} h` : `${nf(vehicle.mileage)} km`,
           plate: vehicle.plate,
         }
       : {

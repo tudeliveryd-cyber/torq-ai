@@ -3,7 +3,8 @@ import { PageHeader } from "@/components/app/app-shell";
 import { VehicleForm } from "@/components/app/vehicle-form";
 import { BackLink } from "@/components/app/back-link";
 import { getDictionary } from "@/lib/i18n/server";
-import { requireUser } from "@/lib/supabase/server";
+import { createClient, requireUser } from "@/lib/supabase/server";
+import { getPlanFeatures } from "@/lib/usage";
 import { isUuid } from "@/lib/validations/common";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,8 +19,9 @@ export default async function NewVehiclePage({
 }: {
   searchParams: Promise<{ marca?: string; modelo?: string; ano?: string; motor?: string; conversa?: string }>;
 }) {
-  await requireUser("/garagem/novo");
-  const [{ t }, sp] = await Promise.all([getDictionary(), searchParams]);
+  const user = await requireUser("/garagem/novo");
+  const supabase = await createClient();
+  const [{ t }, sp, features] = await Promise.all([getDictionary(), searchParams, getPlanFeatures(supabase, user.id)]);
   const prefill = {
     make: clip(sp.marca, 40),
     model: clip(sp.modelo, 60),
@@ -32,7 +34,7 @@ export default async function NewVehiclePage({
       <BackLink href={conversationId ? `/assistente/${conversationId}` : "/garagem"} label={conversationId ? t.app.assistant.title : t.app.garage.title} />
       <PageHeader title={t.app.garage.newTitle} />
       <div className="rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
-        <VehicleForm t={t.app.garage} common={t.app.common} prefill={prefill} conversationId={conversationId} />
+        <VehicleForm t={t.app.garage} common={t.app.common} prefill={prefill} conversationId={conversationId} allowHeavy={features.allowHeavy} />
       </div>
     </div>
   );

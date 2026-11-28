@@ -26,6 +26,7 @@ export function buildChatRequest({
   locale,
   vehicle,
   accountType,
+  allowHeavy = false,
   userId,
   images = [],
 }: {
@@ -35,6 +36,8 @@ export function buildChatRequest({
   locale: Locale;
   vehicle: Vehicle | null;
   accountType: AccountType;
+  /** Plano com veículos pesados (TORQ HEAVY). */
+  allowHeavy?: boolean;
   userId: string;
 }): { params: ResponseCreateParamsStreaming; codes: ParsedCode[] } {
   const codes = extractCodes(message, locale);
@@ -45,7 +48,7 @@ export function buildChatRequest({
   if (notes) {
     input.push({ role: "developer", content: `Códigos OBD2 detectados na próxima mensagem do usuário (referência do TORQ AI):\n${notes}` });
   }
-  const heavyNotes = describeJ1939ForModel(extractJ1939(message, locale));
+  const heavyNotes = allowHeavy ? describeJ1939ForModel(extractJ1939(message, locale)) : null;
   if (heavyNotes) {
     input.push({ role: "developer", content: `Códigos J1939 (SPN/FMI) detectados na próxima mensagem do usuário (referência do TORQ AI):\n${heavyNotes}` });
   }
@@ -69,7 +72,7 @@ export function buildChatRequest({
     codes,
     params: {
       model: OPENAI_MODEL,
-      instructions: buildInstructions({ locale, vehicle, accountType }),
+      instructions: buildInstructions({ locale, vehicle, accountType, allowHeavy }),
       input,
       stream: true,
       store: false,

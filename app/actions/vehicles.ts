@@ -8,7 +8,7 @@ import { isUuid } from "@/lib/validations/common";
 
 export interface VehicleState {
   fieldErrors?: Partial<Record<VehicleField, true>>;
-  error?: "generic" | "limit" | "notFound";
+  error?: "generic" | "limit" | "notFound" | "heavy";
   limit?: number;
 }
 
@@ -40,6 +40,7 @@ export async function createVehicle(_: VehicleState, formData: FormData): Promis
   const { data, error } = await supabase.from("vehicles").insert(parsed.data).select("id").single();
   if (error) {
     if (error.message?.includes("vehicle_limit")) return { error: "limit", limit: Number(error.hint) || undefined };
+    if (error.message?.includes("heavy_plan_required")) return { error: "heavy" };
     return { error: "generic" };
   }
   revalidatePath("/garagem");
@@ -62,7 +63,7 @@ export async function updateVehicle(id: string, _: VehicleState, formData: FormD
 
   const supabase = await createClient();
   const { data, error } = await supabase.from("vehicles").update(parsed.data).eq("id", id).select("id");
-  if (error) return { error: "generic" };
+  if (error) return { error: error.message?.includes("heavy_plan_required") ? "heavy" : "generic" };
   if (!data?.length) return { error: "notFound" };
   revalidatePath("/garagem");
   revalidatePath(`/garagem/${id}`);

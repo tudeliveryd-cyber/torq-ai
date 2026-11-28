@@ -7,13 +7,15 @@ import { ButtonLink } from "@/components/ui/button";
 import { FEATURED_BY_TYPE, FEATURED_PLAN, formatUsd, planAllows } from "@/lib/config/plans";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
-import type { AccountType, Plan } from "@/lib/supabase/types";
+import type { AccountType, Plan, Segment } from "@/lib/supabase/types";
 
 export function planFeatures(plan: Plan, f: Dictionary["pricing"]["features"]) {
   return [
+    ...(plan.allow_heavy ? [f.allBusiness] : []),
     plan.monthly_queries === null ? f.unlimitedQueries : fmt(f.queries, { n: plan.monthly_queries }),
     plan.max_vehicles === null ? f.unlimitedVehicles : fmt(f.vehicles, { n: plan.max_vehicles }),
     f.obd,
+    ...(plan.allow_heavy ? [f.heavy] : []),
     f.history,
     ...(plan.allow_media ? [f.media] : []),
     ...(plan.allow_reports ? [f.reports] : []),
@@ -28,6 +30,7 @@ export function Pricing({
   locale,
   basePath,
   accountType,
+  segment,
 }: {
   t: Dictionary["pricing"];
   plans: Plan[];
@@ -36,16 +39,22 @@ export function Pricing({
   basePath: string;
   /** Conta logada: mostra só os planos do tipo de conta. Sem isso (site), mostra todos com o público de cada um. */
   accountType?: AccountType;
+  /** Segmento da conta logada. Sem ele (site), mostra as abas Leves / Pesados. */
+  segment?: Segment;
 }) {
-  const visible = plans.filter((p) => p.id !== "free" && p.price_monthly_usd > 0 && (!accountType || planAllows(p, accountType)));
-  const featuredId = accountType ? FEATURED_BY_TYPE[accountType] : FEATURED_PLAN;
+  const [tab, setTab] = useState<Segment>("light");
+  const seg = segment ?? tab;
+  const visible = plans.filter(
+    (p) => p.id !== "free" && p.price_monthly_usd > 0 && (p.segment ?? "light") === seg && (!accountType || planAllows(p, accountType)),
+  );
+  const featuredId = seg === "heavy" ? "heavy" : accountType ? FEATURED_BY_TYPE[accountType] : FEATURED_PLAN;
   const audienceOf = (p: Plan) =>
-    planAllows(p, "mechanic") && planAllows(p, "workshop") ? "both" : planAllows(p, "workshop") ? "workshop" : "mechanic";
+    p.allow_heavy ? "heavy" : planAllows(p, "mechanic") && planAllows(p, "workshop") ? "both" : planAllows(p, "workshop") ? "workshop" : "mechanic";
   const hrefFor = (p: Plan, i: "month" | "year") => {
     const query = `plano=${p.id}&periodo=${i === "year" ? "anual" : "mensal"}`;
     // No cadastro, já sugere o tipo de conta do plano (quando o plano é de um tipo só)
     const aud = audienceOf(p);
-    const perfil = !accountType && aud !== "both" ? `&perfil=${aud === "workshop" ? "oficina" : "mecanico"}` : "";
+    const perfil = !accountType && (aud === "workshop" || aud === "mechanic") ? `&perfil=${aud === "workshop" ? "oficina" : "mecanico"}` : "";
     return `${basePath}?${query}${perfil}`;
   };
   const [interval, setInterval] = useState<"month" | "year">("month");
@@ -56,6 +65,24 @@ export function Pricing({
 
   return (
     <div>
+      {!segment && (
+        <div className="mb-4 flex justify-center">
+          <div className="inline-flex rounded-lg border border-mist-200 bg-white p-1" role="tablist">
+            {(["light", "heavy"] as const).map((sg) => (
+              <button
+                key={sg}
+                type="button"
+                role="tab"
+                aria-selected={seg === sg}
+                onClick={() => setTab(sg)}
+                className={clsx("rounded-md px-4 py-2 text-sm font-medium transition-colors", seg === sg ? "bg-brand text-white" : "text-graphite-600 hover:text-graphite")}
+              >
+                {t.segments[sg]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex justify-center">
         <div className="inline-flex rounded-lg border border-mist-200 bg-white p-1" role="group" aria-label={`${t.monthly} / ${t.yearly}`}>
           {(["month", "year"] as const).map((i) => (
@@ -79,9 +106,16 @@ export function Pricing({
       </div>
 
       {accountType && <p className="mt-6 text-center text-sm text-graphite-600">{t.notForType}</p>}
-      <div className={clsx("mx-auto mt-10 grid gap-5", visible.length === 2 ? "max-w-3xl md:grid-cols-2" : "max-w-5xl md:grid-cols-3")}>
+      {seg === "heavy" && <p className="mx-auto mt-6 max-w-2xl text-center text-sm leading-relaxed text-graphite-600">{t.heavyIntro}</p>}
+      <div
+        className={clsx(
+          "mx-auto mt-10 grid gap-5",
+          visible.length === 1 ? "max-w-md" : visible.length === 2 ? "max-w-3xl md:grid-cols-2" : "max-w-5xl md:grid-cols-3",
+        )}
+      >
         {visible.map((p) => {
           const featured = p.id === featuredId;
+          const showBadge = featured && visible.length > 1;
           const price = interval === "year" ? p.price_yearly_usd : p.price_monthly_usd;
           return (
             <article
@@ -91,7 +125,7 @@ export function Pricing({
                 featured ? "border-brand shadow-card ring-1 ring-brand" : "border-mist-200",
               )}
             >
-              {featured && <span className="eyebrow absolute -top-3 left-7 rounded bg-brand px-2 py-1 text-[10px] text-white">{t.popular}</span>}
+              {showBadge && <span className="eyebrow absolute -top-3 left-7 rounded bg-brand px-2 py-1 text-[10px] text-white">{t.popular}</span>}
               <p className="eyebrow text-[10px] text-brand">{t.audience[audienceOf(p)]}</p>
               <h3 className="mt-1 font-display text-lg font-bold tracking-wide">{p.name}</h3>
               <p className="mt-1 min-h-[40px] text-sm text-graphite-600">{t.descriptions[p.id] ?? p.description}</p>
