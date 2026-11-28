@@ -83,3 +83,13 @@
 @media (prefers-reduced-motion: reduce) {
   .torq-splash-logo, .torq-splash-bar > span { animation: none; }
 }
+
+/* iPhone: campos com fonte menor que 16px fazem o Safari aproximar a tela ao tocar
+   e ela fica ampliada depois. Com 16px no celular, a tela não se mexe. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
