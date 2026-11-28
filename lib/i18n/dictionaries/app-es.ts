@@ -72,6 +72,7 @@ export const authEs: typeof authPt = {
     nameRequired: "Ingrese su nombre.",
     rateLimit: "Demasiados intentos. Espere unos minutos e intente de nuevo.",
     linkInvalid: "El enlace expiró o no es válido. Solicite uno nuevo.",
+    captcha: "Confirme la verificación de seguridad e intente nuevamente.",
     generic: "No fue posible completar. Intente de nuevo.",
   },
 };

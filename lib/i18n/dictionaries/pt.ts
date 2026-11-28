@@ -279,7 +279,7 @@ export const pt = {
     direct: "Atendimento direto",
     emailLabel: "E-mail",
     whatsappLabel: "WhatsApp",
-    errors: { invalid: "Preencha nome, e-mail válido, título (3+ letras) e mensagem (10+ letras).", rate_limited: "Muitas mensagens em pouco tempo. Tente novamente mais tarde.", generic: "Não foi possível enviar agora. Tente novamente." } as Record<string, string>,
+    errors: { invalid: "Preencha nome, e-mail válido, título (3+ letras) e mensagem (10+ letras).", rate_limited: "Muitas mensagens em pouco tempo. Tente novamente mais tarde.", captcha: "Confirme a verificação de segurança e tente novamente.", generic: "Não foi possível enviar agora. Tente novamente." } as Record<string, string>,
   },
   auth: authPt,
   app: appPt,

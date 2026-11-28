@@ -30,7 +30,18 @@ const items = [
   { href: "/admin/configuracoes", label: "Configurações", Icon: Settings },
 ];
 
-export function AdminShell({ email, children }: { email: string; children: ReactNode }) {
+export interface AdminAlerts {
+  /** Cobranças aguardando confirmação de pagamento */
+  payments: number;
+  /** Pedidos de assinatura novos */
+  requests: number;
+  /** Chamados de suporte abertos */
+  tickets: number;
+}
+
+export function AdminShell({ email, children, alerts }: { email: string; children: ReactNode; alerts?: AdminAlerts }) {
+  const badge: Record<string, number> = { "/admin/cobrancas": alerts?.payments ?? 0, "/admin/suporte": alerts?.tickets ?? 0 };
+  const total = (alerts?.payments ?? 0) + (alerts?.tickets ?? 0);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
@@ -50,10 +61,35 @@ export function AdminShell({ email, children }: { email: string; children: React
         >
           <Icon className={clsx("h-[18px] w-[18px]", active(href, exact) && "text-brand")} strokeWidth={1.75} aria-hidden="true" />
           {label}
+          {badge[href] > 0 && (
+            <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-graphite" data-testid={`admin-badge-${href.split("/").pop()}`} aria-label={`${badge[href]} pendente(s)`}>
+              {badge[href]}
+            </span>
+          )}
         </Link>
       ))}
     </nav>
   );
+  const banner =
+    alerts && (alerts.payments > 0 || alerts.tickets > 0) ? (
+      <div className="border-b border-accent/40 bg-accent/15 px-4 py-2.5 text-sm text-graphite sm:px-6" role="status" data-testid="admin-alert">
+        <span className="font-semibold">Atenção:</span>{" "}
+        {[
+          alerts.payments > 0 && (
+            <Link key="p" href="/admin/cobrancas?status=pending" className="underline">
+              {alerts.payments} cobrança(s) aguardando confirmação{alerts.requests > 0 ? ` (${alerts.requests} pedido(s) novo(s))` : ""}
+            </Link>
+          ),
+          alerts.tickets > 0 && (
+            <Link key="t" href="/admin/suporte?status=open" className="underline">
+              {alerts.tickets} chamado(s) de suporte aberto(s)
+            </Link>
+          ),
+        ]
+          .filter(Boolean)
+          .reduce<ReactNode[]>((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
+      </div>
+    ) : null;
 
   return (
     <div className="min-h-dvh bg-mist">
@@ -79,7 +115,8 @@ export function AdminShell({ email, children }: { email: string; children: React
           <LogoV2 size="compact" />
           <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[10px]">Admin</span>
         </span>
-        <button type="button" onClick={() => setOpen((v) => !v)} className="rounded-md p-2" aria-label="Menu" aria-expanded={open}>
+        <button type="button" onClick={() => setOpen((v) => !v)} className="relative rounded-md p-2" aria-label={total ? `Menu (${total} pendente(s))` : "Menu"} aria-expanded={open}>
+          {total > 0 && <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-[#0B0414]" aria-hidden="true" />}
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </header>
@@ -90,7 +127,10 @@ export function AdminShell({ email, children }: { email: string; children: React
         </div>
       )}
 
-      <main className="lg:pl-64">{children}</main>
+      <main className="lg:pl-64">
+        {banner}
+        {children}
+      </main>
     </div>
   );
 }

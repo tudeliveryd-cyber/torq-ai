@@ -10,12 +10,14 @@ const supabaseWs = supabase.replace(/^http/, "ws");
 // próprio site e com o Supabase (a OpenAI é chamada apenas pelo servidor).
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
+  // Verificação anti-robôs (Cloudflare Turnstile), usada no cadastro e no contato quando configurada
+  "frame-src https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabase}`.trim(),
   `media-src 'self' blob: ${supabase}`.trim(),
   "font-src 'self' data:",
-  `connect-src 'self' ${supabase} ${supabaseWs}`.trim(),
+  `connect-src 'self' ${supabase} ${supabaseWs} https://challenges.cloudflare.com`.trim(),
   "worker-src 'self'",
   "manifest-src 'self'",
   "frame-ancestors 'none'",

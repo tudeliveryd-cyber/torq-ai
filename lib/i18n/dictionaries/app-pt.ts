@@ -70,6 +70,7 @@ export const authPt = {
     nameRequired: "Informe seu nome.",
     rateLimit: "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
     linkInvalid: "O link expirou ou é inválido. Solicite um novo.",
+    captcha: "Confirme a verificação de segurança e tente novamente.",
     generic: "Não foi possível concluir. Tente novamente.",
   },
 };

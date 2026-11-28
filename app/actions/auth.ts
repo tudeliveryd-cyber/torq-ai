@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { RECOVERY_COOKIE, isValidRecoveryToken } from "@/lib/password-recovery";
 import { isSupabaseConfigured, siteUrl, appUrl, supabaseUrl, supabasePublicKey } from "@/lib/env";
 import { getLocale } from "@/lib/i18n/server";
+import { verifyTurnstile } from "@/lib/turnstile";
 import { emailSchema, mapAuthError, passwordSchema, safeNext, type AuthErrorKey } from "@/lib/validations/auth";
 
 export interface AuthState {
@@ -50,6 +51,7 @@ const signUpSchema = z.object({
 
 export async function signUp(_: AuthState, formData: FormData): Promise<AuthState> {
   if (!isSupabaseConfigured) return { error: "generic" };
+  if (!(await verifyTurnstile(formData))) return { error: "captcha" };
   const parsed = signUpSchema.safeParse({
     fullName: formData.get("fullName"),
     email: formData.get("email"),

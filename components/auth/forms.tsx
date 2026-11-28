@@ -8,6 +8,7 @@ import { Building2, Car, MailCheck, Truck, Wrench } from "lucide-react";
 import { requestPasswordReset, signIn, signUp, updatePassword, type AuthState } from "@/app/actions/auth";
 import { Alert, Field, Input } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Turnstile } from "@/components/site/turnstile";
 import { ButtonLink } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { fmt } from "@/lib/i18n/format";
@@ -172,6 +173,7 @@ export function SignupForm({
         <Field label={t.password} hint={t.signup.passwordHint}>
           <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
         </Field>
+        <Turnstile />
         <SubmitButton size="lg" className="w-full">
           {t.signup.submit}
         </SubmitButton>

@@ -281,7 +281,7 @@ export const es: Dictionary = {
     direct: "Atención directa",
     emailLabel: "Correo",
     whatsappLabel: "WhatsApp",
-    errors: { invalid: "Complete nombre, correo válido, título (3+ letras) y mensaje (10+ letras).", rate_limited: "Demasiados mensajes en poco tiempo. Intente de nuevo más tarde.", generic: "No fue posible enviar ahora. Intente de nuevo." } as Record<string, string>,
+    errors: { invalid: "Complete nombre, correo válido, título (3+ letras) y mensaje (10+ letras).", rate_limited: "Demasiados mensajes en poco tiempo. Intente de nuevo más tarde.", captcha: "Confirme la verificación de seguridad e intente nuevamente.", generic: "No fue posible enviar ahora. Intente de nuevo." } as Record<string, string>,
   },
   auth: authEs,
   app: appEs,

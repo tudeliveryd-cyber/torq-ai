@@ -5,6 +5,7 @@ import { useKeepFormValues } from "@/lib/use-keep-form-values";
 import { submitContact, type ContactState } from "@/app/actions/contact";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Turnstile } from "@/components/site/turnstile";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
@@ -42,6 +43,7 @@ export function ContactForm({ t, defaults }: { t: Dictionary["contact"]; default
       <Field label={t.message}>
         <textarea name="message" required minLength={10} maxLength={4000} rows={6} className="w-full rounded-lg border border-mist-200 bg-white px-3 py-2.5 text-[15px] outline-none focus:border-brand" />
       </Field>
+      <Turnstile />
       <SubmitButton pendingLabel={t.sending}>{t.send}</SubmitButton>
     </form>
   );

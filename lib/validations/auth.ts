@@ -21,6 +21,7 @@ export type AuthErrorKey =
   | "nameRequired"
   | "rateLimit"
   | "linkInvalid"
+  | "captcha"
   | "generic";
 
 /** Converte erros do Supabase Auth em chaves de tradução. */

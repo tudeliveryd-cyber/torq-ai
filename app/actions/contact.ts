@@ -1,5 +1,7 @@
 "use server";
 
+import { verifyTurnstile } from "@/lib/turnstile";
+
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -7,7 +9,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 export interface ContactState {
   ok?: boolean;
   email?: string;
-  error?: "invalid" | "rate_limited" | "generic";
+  error?: "invalid" | "rate_limited" | "captcha" | "generic";
 }
 
 const schema = z.object({
@@ -24,6 +26,7 @@ export async function submitContact(_: ContactState, fd: FormData): Promise<Cont
   const parsed = schema.safeParse(Object.fromEntries(["name", "email", "topic", "subject", "message"].map((k) => [k, String(fd.get(k) ?? "")])));
   if (!parsed.success) return { error: "invalid" };
   if (!isSupabaseConfigured) return { error: "generic" };
+  if (!(await verifyTurnstile(fd))) return { error: "captcha" };
   const d = parsed.data;
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_support_ticket", { p_name: d.name, p_email: d.email, p_topic: d.topic, p_subject: d.subject, p_message: d.message });
