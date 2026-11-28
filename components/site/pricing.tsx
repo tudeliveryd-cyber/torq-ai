@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { Check } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { ButtonLink } from "@/components/ui/button";
-import { FEATURED_BY_TYPE, FEATURED_PLAN, formatUsd, planAllows } from "@/lib/config/plans";
+import { FEATURED_BY_TYPE, FEATURED_PLAN, formatPyg, formatUsd, planAllows } from "@/lib/config/plans";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 import type { AccountType, Plan, Segment } from "@/lib/supabase/types";
@@ -40,6 +40,7 @@ export function Pricing({
   basePath,
   accountType,
   segment,
+  pyg,
 }: {
   t: Dictionary["pricing"];
   plans: Plan[];
@@ -50,6 +51,8 @@ export function Pricing({
   accountType?: AccountType;
   /** Segmento da conta logada. Sem ele (site), mostra as abas Leves / Pesados. */
   segment?: Segment;
+  /** Cotação do dólar em Guaranis (admin). Com ela, o preço em Gs. fica em destaque e o US$ embaixo. */
+  pyg?: { rate: number; updatedAt: string | null } | null;
 }) {
   const [tab, setTab] = useState<Segment>("light");
   const seg = segment ?? tab;
@@ -145,11 +148,24 @@ export function Pricing({
               <p className="eyebrow text-[10px] text-brand">{t.audience[audienceOf(p)]}</p>
               <h3 className="mt-1 font-display text-lg font-bold tracking-wide">{p.name}</h3>
               <p className="mt-1 min-h-[40px] text-sm text-graphite-600">{t.descriptions[p.id] ?? p.description}</p>
-              <p className="mt-6 flex items-baseline gap-1">
-                <span className="text-sm font-medium text-graphite-600">US$</span>
-                <span className="h-display text-4xl">{formatUsd(price, locale)}</span>
-                <span className="text-sm text-graphite-500">{interval === "year" ? t.perYear : t.perMonth}</span>
-              </p>
+              {pyg ? (
+                <div className="mt-6" data-testid="plan-price">
+                  <p className="flex flex-wrap items-baseline gap-x-1">
+                    <span className="h-display text-[32px] leading-tight sm:text-4xl">{formatPyg(price, pyg.rate)}</span>
+                    <span className="text-sm text-graphite-500">{interval === "year" ? t.perYear : t.perMonth}</span>
+                  </p>
+                  <p className="mt-1 text-sm text-graphite-600">
+                    US$ {formatUsd(price, locale)}
+                    {interval === "year" ? t.perYear : t.perMonth}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-6 flex items-baseline gap-1" data-testid="plan-price">
+                  <span className="text-sm font-medium text-graphite-600">US$</span>
+                  <span className="h-display text-4xl">{formatUsd(price, locale)}</span>
+                  <span className="text-sm text-graphite-500">{interval === "year" ? t.perYear : t.perMonth}</span>
+                </p>
+              )}
               <ul className="mt-6 flex-1 space-y-3 border-t border-mist-200 pt-6">
                 {planFeatures(p, t.features, accountType).map((f) => (
                   <li key={f} className="flex items-start gap-2.5 text-sm">
@@ -165,7 +181,15 @@ export function Pricing({
           );
         })}
       </div>
-      <p className="mt-6 text-center text-xs text-graphite-500">{t.footnote}</p>
+      <p className="mt-6 text-center text-xs text-graphite-500">{pyg ? t.footnotePyg : t.footnote}</p>
+      {pyg && (
+        <p className="mt-1 text-center text-xs text-graphite-500" data-testid="pyg-rate">
+          {fmt(t.rateNote, {
+            rate: new Intl.NumberFormat("es-PY").format(pyg.rate),
+            date: pyg.updatedAt ? new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "es-PY", { timeZone: "America/Asuncion" }).format(new Date(pyg.updatedAt)) : "-",
+          })}
+        </p>
+      )}
     </div>
   );
 }

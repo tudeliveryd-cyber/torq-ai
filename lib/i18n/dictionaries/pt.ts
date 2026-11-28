@@ -164,6 +164,8 @@ export const pt = {
       workshopAccounts: "(contas do tipo Oficina)",
     },
     footnote: "*Sujeito à política de uso justo. Valores em dólares (US$).",
+    footnotePyg: "*Sujeito à política de uso justo. Valores em Guaranis arredondados para o milhar; referência em dólares (US$).",
+    rateNote: "Cotação usada: US$ 1 = Gs. {rate} (atualizada em {date}).",
   },
   faq: {
     eyebrow: "Dúvidas frequentes",

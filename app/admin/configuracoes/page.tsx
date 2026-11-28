@@ -1,14 +1,16 @@
 import { AdminPage } from "@/components/admin/ui";
 import { AdminForm, RunAction } from "@/components/admin/forms";
 import { Field, Input } from "@/components/ui/field";
-import { runBilling, updateBillingSettings } from "@/app/actions/admin";
+import { runBilling, updateBillingSettings, updatePygRate } from "@/app/actions/admin";
+import { formatPyg } from "@/lib/config/plans";
+import { getPygRate } from "@/lib/currency";
 import { dateTime, requireAdmin } from "@/lib/admin";
 
 export const metadata = { title: "Configurações" };
 
 export default async function SettingsPage() {
   const { supabase } = await requireAdmin();
-  const { data } = await supabase.from("billing_settings").select("*").eq("id", 1).maybeSingle();
+  const [{ data }, pyg] = await Promise.all([supabase.from("billing_settings").select("*").eq("id", 1).maybeSingle(), getPygRate()]);
   const s = (data ?? { payment_instructions: "", grace_days: 7, renewal_notice_days: 5, updated_at: null }) as { payment_instructions: string; grace_days: number; renewal_notice_days: number; updated_at: string | null };
   const env = {
     openai: Boolean(process.env.OPENAI_API_KEY),
@@ -45,6 +47,18 @@ export default async function SettingsPage() {
         </div>
 
         <div className="space-y-5">
+          <div className="rounded-xl border border-mist-200 bg-white p-6" data-testid="pyg-settings">
+            <h2 className="font-semibold">Cotação do dólar em Guaranis</h2>
+            <p className="mt-1 text-sm text-graphite-600">Usada só para mostrar os preços em Gs. (arredondados para o milhar) no site, na assinatura e no painel. Os preços dos planos continuam em US$ e as cobranças já feitas mantêm os valores originais.</p>
+            <AdminForm action={updatePygRate} submitLabel="Salvar cotação" className="mt-4 space-y-4">
+              <Field label="Guaranis por US$ 1" hint="Ex.: 7300">
+                <Input name="pyg_per_usd" inputMode="decimal" defaultValue={pyg ? String(pyg.rate) : ""} placeholder="7300" />
+              </Field>
+            </AdminForm>
+            <p className="mt-3 text-xs text-graphite-500">
+              {pyg ? <>Cotação atual: Gs. {new Intl.NumberFormat("es-PY").format(pyg.rate)} · atualizada em {dateTime(pyg.updatedAt)} · exemplo: US$ 39,90 = {formatPyg(39.9, pyg.rate)}</> : "Sem cotação: os preços aparecem só em US$."}
+            </p>
+          </div>
           <div className="rounded-xl border border-mist-200 bg-white p-6">
             <h2 className="font-semibold">Rotina de cobrança</h2>
             <p className="mt-1 text-sm text-graphite-600">Roda automaticamente uma vez por dia. Use o botão para rodar agora (gera renovações, marca atrasos e bloqueia vencidas após a carência).</p>

@@ -6,6 +6,7 @@ import { Photo } from "@/components/ui/photo";
 import { AssistantConsole } from "@/components/site/assistant-console";
 import { getDictionary } from "@/lib/i18n/server";
 import { getPublicPlans } from "@/lib/plans";
+import { getPygRate } from "@/lib/currency";
 import { Pricing } from "@/components/site/pricing";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -30,7 +31,7 @@ function SectionHeading({ eyebrow, title, subtitle, tone = "dark", center }: { e
 }
 
 export default async function HomePage() {
-  const [{ t, locale }, plans] = await Promise.all([getDictionary(), getPublicPlans()]);
+  const [{ t, locale }, plans, pyg] = await Promise.all([getDictionary(), getPublicPlans(), getPygRate()]);
   const levelColor = (i: number) => ["bg-brand", "bg-graphite-500", "bg-mist-300"][i] ?? "bg-mist-300";
 
   return (
@@ -255,7 +256,7 @@ export default async function HomePage() {
         <div className="container">
           <SectionHeading eyebrow={t.pricing.eyebrow} title={t.pricing.title} subtitle={t.pricing.subtitle} center />
           <div className="mt-10">
-            <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/cadastro" />
+            <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/cadastro" pyg={pyg} />
           </div>
         </div>
       </section>

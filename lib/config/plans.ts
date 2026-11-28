@@ -34,3 +34,19 @@ export function formatUsd(value: number, locale: "pt" | "es") {
     maximumFractionDigits: 2,
   }).format(value);
 }
+
+/** Valor em Guaranis, arredondado para o milhar mais próximo (somente exibição). */
+export function toPyg(usd: number, rate: number) {
+  return Math.round((usd * rate) / 1000) * 1000;
+}
+
+/** "Gs. 291.000" */
+export function formatPyg(usd: number, rate: number) {
+  return `Gs. ${new Intl.NumberFormat("es-PY", { maximumFractionDigits: 0 }).format(toPyg(usd, rate))}`;
+}
+
+/** Valor para textos: "Gs. 291.000 (US$ 39,90)" com cotação; "US$ 39,90" sem cotação. */
+export function formatPrice(usd: number, locale: "pt" | "es", rate?: number | null) {
+  const us = `US$ ${formatUsd(usd, locale)}`;
+  return rate ? `${formatPyg(usd, rate)} (${us})` : us;
+}

@@ -9,7 +9,8 @@ import { BillingActions, RequestForm } from "@/components/app/billing-actions";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { formatDate } from "@/lib/format";
-import { formatUsd, planAllows } from "@/lib/config/plans";
+import { formatPrice, formatUsd, planAllows } from "@/lib/config/plans";
+import { getPygRate } from "@/lib/currency";
 import { getPublicPlans } from "@/lib/plans";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 
@@ -58,7 +59,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // WhatsApp que recebe os comprovantes (só números, com código do país)
   const whatsapp = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
   const supabase = await createClient();
-  const [{ t, locale }, profile, plans, sp, { data: subs }, { data: pays }, { data: settings }] = await Promise.all([
+  const [{ t, locale }, profile, plans, sp, { data: subs }, { data: pays }, { data: settings }, pyg] = await Promise.all([
     getDictionary(),
     getProfile(),
     getPublicPlans(),
@@ -66,7 +67,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     supabase.from("subscriptions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
     supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
     supabase.from("billing_settings").select("payment_instructions, grace_days").eq("id", 1).maybeSingle(),
+    getPygRate(),
   ]);
+  const rate = pyg?.rate ?? null;
+  // Cobranças em US$ aparecem também em Guaranis (pela cotação atual); as em Gs. ficam como estão.
+  const priceOf = (amount: number, currency = "USD") => (currency === "USD" ? formatPrice(amount, locale, rate) : `${currency} ${formatUsd(amount, locale)}`);
   const b = t.app.billing;
   const subscriptions = (subs ?? []) as Sub[];
   const payments = ((pays ?? []) as Pay[]).map((p) => ({ ...p, amount: Number(p.amount) }));
@@ -131,7 +136,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {fmt(b.requestText, {
               plan: wanted.name,
               interval: b.intervals[wantedInterval],
-              amount: formatUsd(wantedInterval === "year" ? wanted.price_yearly_usd : wanted.price_monthly_usd, locale),
+              amount: priceOf(wantedInterval === "year" ? wanted.price_yearly_usd : wanted.price_monthly_usd),
             })}
           </p>
           <RequestForm t={b} plan={wanted.id} interval={wantedInterval} />
@@ -149,7 +154,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {fmt(b.pendingText, {
               plan: planName(pending.plan_id),
               interval: b.intervals[pending.billing_interval],
-              amount: formatUsd(pendingPayment.amount, locale),
+              amount: priceOf(pendingPayment.amount, pendingPayment.currency),
               date: date(pendingPayment.due_at),
             })}
           </p>
@@ -165,7 +170,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   fmt(b.proofMessage, {
                     plan: planName(pending.plan_id),
                     interval: b.intervals[pending.billing_interval],
-                    amount: formatUsd(pendingPayment.amount, locale),
+                    amount: priceOf(pendingPayment.amount, pendingPayment.currency),
                     email: user.email ?? "",
                   }),
                 )}`}
@@ -193,7 +198,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         <section className="rounded-xl border border-amber-200 bg-white p-6 sm:p-8">
           <h2 className="font-semibold">{b.kinds.renewal}</h2>
           <p className="mt-2 text-sm text-graphite-600">
-            US$ {formatUsd(pendingPayment.amount, locale)} · {date(pendingPayment.due_at)}
+            {priceOf(pendingPayment.amount, pendingPayment.currency)} · {date(pendingPayment.due_at)}
           </p>
           <div className="mt-4 rounded-lg border border-mist-200 bg-mist/60 p-4">
             <p className="eyebrow mb-2 text-graphite-500">{b.howToPay}</p>
@@ -205,7 +210,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {/* Planos */}
       <section className="rounded-xl border border-mist-200 bg-mist/40 p-6 sm:p-8">
         <h2 className="mb-6 font-semibold">{b.changePlan}</h2>
-        <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/conta/assinatura" accountType={accountType} segment={segment} />
+        <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/conta/assinatura" accountType={accountType} segment={segment} pyg={pyg} />
       </section>
 
       {/* Histórico */}

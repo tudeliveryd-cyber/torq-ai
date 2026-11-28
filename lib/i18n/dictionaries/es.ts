@@ -166,6 +166,8 @@ export const es: Dictionary = {
       workshopAccounts: "(cuentas del tipo Taller)",
     },
     footnote: "*Sujeto a la política de uso razonable. Valores en dólares (US$).",
+    footnotePyg: "*Sujeto a la política de uso razonable. Valores en Guaraníes redondeados al millar; referencia en dólares (US$).",
+    rateNote: "Cotización utilizada: US$ 1 = Gs. {rate} (actualizada el {date}).",
   },
   faq: {
     eyebrow: "Preguntas frecuentes",

@@ -173,6 +173,21 @@ export async function updateBillingSettings(_: AdminState, fd: FormData): Promis
   return done(["/admin/configuracoes"]);
 }
 
+/** Cotação do dólar em Guaranis (somente exibição de preços). Registra a data da atualização. */
+export async function updatePygRate(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const raw = String(fd.get("pyg_per_usd") ?? "").replace(/\./g, "").replace(",", ".").trim();
+  const parsed = z.coerce.number().min(1000).max(100000).safeParse(raw);
+  if (!raw || !parsed.success) return fail("Informe a cotação em Guaranis por US$ 1 (ex.: 7300).");
+  const { error } = await supabase
+    .from("billing_settings")
+    .update({ pyg_per_usd: parsed.data, pyg_rate_updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) return fail("Não foi possível salvar a cotação. Confira se a migração 15 foi aplicada.");
+  revalidatePath("/", "layout");
+  return done(["/admin/configuracoes", "/admin/planos", "/"]);
+}
+
 export async function runBilling(): Promise<AdminState> {
   const { supabase } = await requireAdmin();
   const { data, error } = await supabase.rpc("admin_run_billing");

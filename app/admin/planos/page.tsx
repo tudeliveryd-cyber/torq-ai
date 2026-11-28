@@ -4,12 +4,14 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { updatePlan } from "@/app/actions/admin";
 import { requireAdmin } from "@/lib/admin";
 import type { Plan } from "@/lib/supabase/types";
+import { formatPyg } from "@/lib/config/plans";
+import { getPygRate } from "@/lib/currency";
 
 export const metadata = { title: "Planos" };
 
 export default async function PlansPage() {
   const { supabase } = await requireAdmin();
-  const { data } = await supabase.from("plans").select("*").order("sort_order");
+  const [{ data }, pyg] = await Promise.all([supabase.from("plans").select("*").order("sort_order"), getPygRate()]);
   const plans = (data ?? []) as Plan[];
   return (
     <AdminPage title="Planos" subtitle="Preços em dólares (US$). Limites vazios significam ilimitado (uso justo). As mudanças valem na hora para todos.">
@@ -17,6 +19,11 @@ export default async function PlansPage() {
         {plans.filter((p) => p.id !== "free").map((p) => (
           <section key={p.id} className="rounded-xl border border-mist-200 bg-white p-6">
             <h2 className="font-display text-lg font-bold tracking-wide">{p.name}</h2>
+            <p className="mt-1 text-sm text-graphite-600" data-testid="plan-pyg">
+              {pyg
+                ? `No site: ${formatPyg(Number(p.price_monthly_usd), pyg.rate)}/mês · ${formatPyg(Number(p.price_yearly_usd), pyg.rate)}/ano`
+                : "Sem cotação em Guaranis: o site mostra só US$ (configure em Configurações)."}
+            </p>
             <AdminForm action={updatePlan} submitLabel="Salvar plano" className="mt-4 space-y-4">
               <input type="hidden" name="id" value={p.id} />
               <Field label="Nome"><Input name="name" defaultValue={p.name} maxLength={40} required /></Field>
