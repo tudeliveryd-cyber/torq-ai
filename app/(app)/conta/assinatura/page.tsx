@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import clsx from "clsx";
+import { MessageCircle } from "lucide-react";
 import { PageHeader } from "@/components/app/app-shell";
 import { BackLink } from "@/components/app/back-link";
 import { Pricing } from "@/components/site/pricing";
@@ -54,6 +55,8 @@ const statusTone: Record<string, string> = {
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ plano?: string; periodo?: string }> }) {
   const user = await requireUser("/conta/assinatura");
+  // WhatsApp que recebe os comprovantes (só números, com código do país)
+  const whatsapp = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
   const supabase = await createClient();
   const [{ t, locale }, profile, plans, sp, { data: subs }, { data: pays }, { data: settings }] = await Promise.all([
     getDictionary(),
@@ -153,9 +156,28 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </div>
           <p className="mt-3 text-xs text-graphite-500">{b.activationNote}</p>
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Link href="/contato?assunto=billing" className="text-sm font-medium text-brand hover:text-brand-dark">
-              {b.sendProof}
-            </Link>
+            {whatsapp ? (
+              <a
+                href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+                  fmt(b.proofMessage, {
+                    plan: planName(pending.plan_id),
+                    interval: b.intervals[pending.billing_interval],
+                    amount: formatUsd(pendingPayment.amount, locale),
+                    email: user.email ?? "",
+                  }),
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-white hover:bg-brand-dark"
+              >
+                <MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                {b.sendProofWhatsapp}
+              </a>
+            ) : (
+              <Link href="/contato?assunto=billing" className="text-sm font-medium text-brand hover:text-brand-dark">
+                {b.sendProof}
+              </Link>
+            )}
             <div className="sm:ml-auto">
               <BillingActions t={b} common={t.app.common} mode="cancelRequest" />
             </div>

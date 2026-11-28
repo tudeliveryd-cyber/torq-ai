@@ -302,6 +302,8 @@ export const appEs: typeof appPt = {
     howToPay: "Cómo pagar",
     noInstructions: "Las instrucciones de pago todavía no fueron configuradas. Contacte al soporte para completar la suscripción.",
     sendProof: "Enviar comprobante al soporte",
+    sendProofWhatsapp: "Enviar comprobante por WhatsApp",
+    proofMessage: "¡Hola! Adjunto el comprobante de pago de TORQ AI.\nPlan: {plan} ({interval})\nMonto: US$ {amount}\nCorreo de la cuenta: {email}",
     activationNote: "La suscripción se activa apenas se confirma el pago.",
     cancelRequest: "Cancelar pedido",
     changePlan: "Planes disponibles",

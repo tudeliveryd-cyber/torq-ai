@@ -300,6 +300,8 @@ export const appPt = {
     howToPay: "Como pagar",
     noInstructions: "As instruções de pagamento ainda não foram configuradas. Fale com o suporte para concluir a assinatura.",
     sendProof: "Enviar comprovante ao suporte",
+    sendProofWhatsapp: "Enviar comprovante pelo WhatsApp",
+    proofMessage: "Olá! Segue o comprovante de pagamento do TORQ AI.\nPlano: {plan} ({interval})\nValor: US$ {amount}\nE-mail da conta: {email}",
     activationNote: "A assinatura é ativada assim que o pagamento é confirmado.",
     cancelRequest: "Cancelar pedido",
     changePlan: "Planos disponíveis",
