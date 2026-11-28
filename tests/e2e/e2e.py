@@ -106,6 +106,7 @@ with sync_playwright() as p:
     pg.wait_for_url(re.compile(r".*/garagem/[0-9a-f-]{36}$"))
     vid = pg.url.rsplit("/", 1)[1]
     check("veículo salvo no banco", sql("select make||' '||model||' '||year||' '||mileage||' '||plate from vehicles") == "Volkswagen Gol 2018 84300 ABC1D23")
+    check("tipo padrão do veículo é carro", sql("select category from vehicles") == "car")
     pg.screenshot(path=f"{SHOTS}/veiculo.png", full_page=True)
 
     pg.goto(BASE + "/garagem/novo")
@@ -117,10 +118,15 @@ with sync_playwright() as p:
     check("banco continua com 1 veículo", sql("select count(*) from vehicles") == "1")
 
     pg.goto(f"{BASE}/garagem/{vid}/editar")
+    check("formulário tem os 6 tipos de veículo", pg.locator("select[name=category] option").count() == 6)
+    pg.select_option("select[name=category]", "agricultural")
+    check("máquina agrícola troca quilometragem por horímetro", "Horímetro" in pg.inner_text("body"))
+    pg.select_option("select[name=category]", "truck")
     pg.fill("input[name=mileage]", "85000")
     pg.click("button[type=submit]:not([aria-label])")
     pg.wait_for_url(f"**/garagem/{vid}")
     check("edição de quilometragem salva", sql("select mileage from vehicles") == "85000")
+    check("tipo do veículo alterado para caminhão", sql("select category from vehicles") == "truck" and "Caminhão" in pg.inner_text("body"))
 
     # 5. Assistente: nova consulta com veículo e streaming
     pg.goto(f"{BASE}/garagem/{vid}")
@@ -145,6 +151,7 @@ with sync_playwright() as p:
     reqs = [r for r in openai_requests() if r.get("stream")]
     sysmsg = reqs[-1]["instructions"]
     check("instruções do especialista incluem o veículo", "Volkswagen" in sysmsg and "85.000 km" in sysmsg, sysmsg[:200])
+    check("instruções indicam caminhão e priorizam pesados", "caminhão · Volkswagen" in sysmsg and 'seção "Veículos pesados" com prioridade' in sysmsg and "J1939" in sysmsg)
     check("modelo configurado enviado", reqs[-1]["model"] == "gpt-6.2-sol")
     check("chave da API enviada pelo servidor", reqs[-1]["auth"].startswith("Bearer sk-test"))
     key = reqs[-1]["auth"].split(" ", 1)[1]
@@ -171,6 +178,8 @@ with sync_playwright() as p:
     check("referência SAE do código enviada ao modelo", "Falha de combustão detectada no cilindro 1" in reqs[-1]["input"][2]["content"])
     check("uso = 2 (diagnóstico não consome consulta)", sql("select count(*) from usage_events where kind='assistant_reply'") == "2")
     check("código OBD2 registrado na mensagem", sql(f"select obd_codes[1] from messages where conversation_id='{cid}' and role='user' order by created_at desc limit 1") == "P0301")
+    jtxt = "\n".join(m["content"] for m in reqs[-1]["input"] if m["role"] == "developer" and isinstance(m["content"], str))
+    check("sem SPN na mensagem, nenhuma nota J1939", "J1939" not in jtxt)
     wait_js(pg, "document.body.innerText.includes('Hipóteses em análise')", timeout=15000)
     check("diagnóstico atualizado após nova mensagem", sql(f"select diagnosis->>'status' from conversations where id='{cid}'") == "hypotheses")
     pg.click("button:has-text('Diagnóstico')")

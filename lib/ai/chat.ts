@@ -3,6 +3,7 @@ import type { ResponseCreateParamsStreaming, ResponseInputItem } from "openai/re
 import { OPENAI_MODEL, REASONING_EFFORT, safetyId } from "./openai";
 import { buildInstructions } from "./system-prompt";
 import { describeCodesForModel, extractCodes, type ParsedCode } from "@/lib/obd/codes";
+import { describeJ1939ForModel, extractJ1939 } from "@/lib/obd/j1939";
 import type { Locale } from "@/lib/i18n/config";
 import type { Vehicle } from "@/lib/supabase/types";
 
@@ -43,6 +44,10 @@ export function buildChatRequest({
   const notes = describeCodesForModel(codes);
   if (notes) {
     input.push({ role: "developer", content: `Códigos OBD2 detectados na próxima mensagem do usuário (referência do TORQ AI):\n${notes}` });
+  }
+  const heavyNotes = describeJ1939ForModel(extractJ1939(message, locale));
+  if (heavyNotes) {
+    input.push({ role: "developer", content: `Códigos J1939 (SPN/FMI) detectados na próxima mensagem do usuário (referência do TORQ AI):\n${heavyNotes}` });
   }
   if (images.length) {
     input.push({

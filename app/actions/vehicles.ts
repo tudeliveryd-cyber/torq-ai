@@ -14,6 +14,7 @@ export interface VehicleState {
 
 function parse(formData: FormData) {
   return vehicleSchema.safeParse({
+    category: formData.get("category") ?? "car",
     make: formData.get("make") ?? "",
     model: formData.get("model") ?? "",
     year: formData.get("year") ?? "",

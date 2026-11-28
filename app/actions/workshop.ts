@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient, requireUser } from "@/lib/supabase/server";
 import { getMyWorkshop, workshopError, workshopTz, zonedToUtc } from "@/lib/workshop";
-import { fuelTypes } from "@/lib/supabase/types";
+import { fuelTypes, vehicleCategories } from "@/lib/supabase/types";
 import { parseMoney } from "@/lib/money";
 
 export interface WsState {
@@ -130,6 +130,7 @@ export async function deleteClient(id: string): Promise<WsState> {
 const vehicleSchema = z.object({
   id: uuid.optional().or(z.literal("")),
   client_id: uuid,
+  category: z.enum(vehicleCategories as [string, ...string[]]).catch("car"),
   make: z.string().trim().min(1).max(40),
   model: z.string().trim().min(1).max(60),
   year: optInt(1950, new Date().getFullYear() + 1),

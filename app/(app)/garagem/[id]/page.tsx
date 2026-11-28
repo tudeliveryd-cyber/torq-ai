@@ -40,10 +40,13 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
   const nf = (n: number) => n.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY");
 
   const specs = [
+    { label: g.fields.category, value: g.categories[vehicle.category ?? "car"] },
     { label: g.fields.year, value: String(vehicle.year) },
     { label: g.fields.engine, value: vehicle.engine ?? "—" },
     { label: g.fields.fuel, value: g.fuels[vehicle.fuel] },
-    { label: g.fields.mileage, value: `${nf(vehicle.mileage)} ${g.km}`, mono: true },
+    vehicle.category === "agricultural"
+      ? { label: g.fields.hours, value: `${nf(vehicle.mileage)} ${g.hoursUnit}`, mono: true }
+      : { label: g.fields.mileage, value: `${nf(vehicle.mileage)} ${g.km}`, mono: true },
     { label: g.fields.plate, value: vehicle.plate ?? "—", mono: true },
   ];
 

@@ -7,6 +7,10 @@ export type FuelType = "gasoline" | "ethanol" | "flex" | "diesel" | "cng" | "hyb
 export type MessageRole = "user" | "assistant";
 
 export const fuelTypes: FuelType[] = ["flex", "gasoline", "ethanol", "diesel", "cng", "hybrid", "electric"];
+export type VehicleCategory = "car" | "pickup" | "truck" | "bus" | "motorcycle" | "agricultural";
+export const vehicleCategories: VehicleCategory[] = ["car", "pickup", "truck", "bus", "motorcycle", "agricultural"];
+/** Veículos pesados (diesel pesado, J1939). */
+export const isHeavy = (c?: string | null) => c === "truck" || c === "bus" || c === "agricultural";
 
 export interface Plan {
   id: string;
@@ -46,6 +50,7 @@ export interface Vehicle {
   year: number;
   engine: string | null;
   fuel: FuelType;
+  category: VehicleCategory;
   mileage: number;
   plate: string | null;
   created_at: string;

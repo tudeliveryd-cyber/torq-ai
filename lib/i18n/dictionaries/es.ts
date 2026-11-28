@@ -5,7 +5,7 @@ export const es: Dictionary = {
   meta: {
     title: "TORQ AI — Inteligencia automotriz para mecánicos y talleres",
     description:
-      "Asistente técnico automotriz: investigación de síntomas, códigos OBD2, análisis de fotos y audio, informes técnicos y gestión de talleres.",
+      "Asistente técnico automotriz para autos, camiones, ómnibus, motos y maquinaria agrícola: investigación de síntomas, códigos OBD2 y J1939, análisis de fotos y audio, informes técnicos y gestión de talleres.",
   },
   nav: {
     assistant: "Asistente",
@@ -23,7 +23,7 @@ export const es: Dictionary = {
     eyebrow: "Inteligencia automotriz",
     title: "Diagnóstico técnico con el método de un buen taller.",
     subtitle:
-      "TORQ AI identifica su vehículo, investiga los síntomas con preguntas objetivas, interpreta códigos OBD2 e indica causas probables y cómo verificarlas.",
+      "Autos, camionetas, camiones, ómnibus, motos y maquinaria agrícola. TORQ AI identifica el vehículo, investiga los síntomas con preguntas objetivas, interpreta códigos OBD2 y J1939 e indica causas probables y cómo verificarlas.",
     primary: "Ver planes",
     secondary: "Ver cómo funciona",
     note: "Hecho para mecánicos y talleres. Planes mensuales y anuales, cancele cuando quiera.",
@@ -32,21 +32,21 @@ export const es: Dictionary = {
   console: {
     label: "Asistente técnico",
     vehicle: "Vehículo",
-    vehiclePlaceholder: "Ej.: Toyota Corolla 2019 2.0",
+    vehiclePlaceholder: "Ej.: Toyota Corolla 2019 2.0 o Scania R450 2018",
     symptom: "¿Qué está pasando?",
     symptomPlaceholder: "Ej.: luz de check encendida y motor fallando en ralentí",
     submit: "Iniciar diagnóstico",
     hint: "Podrá adjuntar fotos, audio del motor y códigos OBD2 en la conversación.",
     required: "Describa el síntoma para continuar.",
   },
-  capabilities: ["Códigos OBD2", "Análisis de fotos", "Análisis de audio", "Informes técnicos", "Portugués y español"],
+  capabilities: ["Livianos y pesados", "Códigos OBD2 y J1939", "Análisis de fotos", "Análisis de audio", "Informes técnicos", "Portugués y español"],
   features: {
     eyebrow: "Funciones",
     title: "Un asistente técnico completo, del síntoma al informe.",
     subtitle: "Cada función fue pensada para el trabajo real del taller, desde la primera atención hasta la entrega del servicio.",
     items: [
       { icon: "search", title: "Investigación de síntomas", text: "Preguntas objetivas sobre cuándo, cómo y en qué condición aparece el problema, como lo haría un técnico con experiencia." },
-      { icon: "code", title: "Códigos OBD2", text: "Interpretación de códigos P, B, C y U con su significado, causas comunes y el orden de verificación recomendado." },
+      { icon: "code", title: "Códigos OBD2 y J1939", text: "Códigos P, B, C y U de vehículos livianos y SPN/FMI de camiones, ómnibus y maquinaria, con su significado, causas comunes y el orden de verificación." },
       { icon: "camera", title: "Diagnóstico por imagen", text: "Envíe fotos del motor, tablero, piezas o pérdidas. El análisis describe lo visible y lo que no se puede afirmar." },
       { icon: "audio", title: "Análisis de audio", text: "Grabe el ruido del motor o de la suspensión. El asistente describe el patrón del sonido y orienta la investigación." },
       { icon: "wrench", title: "Procedimientos de verificación", text: "Paso a paso de pruebas, herramientas necesarias y valores de referencia cuando corresponda." },
@@ -152,7 +152,7 @@ export const es: Dictionary = {
       unlimitedQueries: "Consultas con uso razonable*",
       vehicles: "Hasta {n} vehículo(s) registrados",
       unlimitedVehicles: "Vehículos ilimitados",
-      obd: "Interpretación de códigos OBD2",
+      obd: "Códigos OBD2 y J1939 (livianos y pesados)",
       history: "Historial de diagnósticos",
       media: "Análisis de fotos y dictado por voz",
       reports: "Informes técnicos en PDF",
@@ -168,7 +168,8 @@ export const es: Dictionary = {
       { q: "¿TORQ AI reemplaza el diagnóstico del mecánico?", a: "No. Organiza la investigación e indica causas probables, pero la confirmación depende de la inspección y las pruebas que usted hace en el vehículo. Cuando algo no se puede afirmar, el asistente lo dice claramente." },
       { q: "¿Hay un plan gratuito?", a: "No. TORQ AI es una herramienta profesional paga. Usted crea la cuenta, elige el plan y el acceso al asistente se habilita en cuanto se confirma el pago." },
       { q: "¿Necesito un escáner OBD2?", a: "No es obligatorio. Si tiene el código, el análisis es más preciso. Sin él, el diagnóstico parte de los síntomas, fotos y audio." },
-      { q: "¿Funciona con cualquier marca?", a: "Sí. El asistente trabaja con vehículos livianos de todas las marcas comercializadas en Paraguay y Brasil." },
+      { q: "¿Funciona con cualquier marca?", a: "Sí. El asistente trabaja con autos, camionetas, camiones, ómnibus, motos y maquinaria agrícola de todas las marcas comercializadas en Paraguay y Brasil." },
+      { q: "¿Sirve para talleres de camiones y maquinaria?", a: "Sí. El asistente conoce diésel pesado (common rail, turbo VGT, EGR, DPF, SCR con AdBlue), frenos neumáticos, cajas automatizadas y electricidad de 24V, e interpreta códigos J1939 (SPN/FMI). Los datos muy específicos de cada fabricante deben confirmarse en el manual o el software de la marca." },
       { q: "¿Puedo usarlo en el celular?", a: "Sí. TORQ AI funciona en el navegador y se puede instalar en la pantalla de inicio de iPhone y Android." },
     ],
   },

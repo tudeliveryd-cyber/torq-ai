@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createVehicle, updateVehicle, type VehicleState } from "@/app/actions/vehicles";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonLink } from "@/components/ui/button";
 import { commonMakes } from "@/lib/validations/vehicle";
-import { fuelTypes, type Vehicle } from "@/lib/supabase/types";
+import { fuelTypes, vehicleCategories, type Vehicle } from "@/lib/supabase/types";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
@@ -28,6 +28,7 @@ export function VehicleForm({
   const fe = state.fieldErrors ?? {};
   const f = t.fields;
   const maxYear = new Date().getFullYear() + 1;
+  const [category, setCategory] = useState<string>(vehicle?.category ?? "car");
 
   return (
     <form action={formAction} className="space-y-6" noValidate>
@@ -37,6 +38,15 @@ export function VehicleForm({
       {state.error === "notFound" && <Alert>{t.errors.notFound}</Alert>}
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <Field label={f.category}>
+          <Select name="category" value={category} onChange={(e) => setCategory(e.target.value)}>
+            {vehicleCategories.map((c) => (
+              <option key={c} value={c}>
+                {t.categories[c]}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label={f.make} hint={fe.make ? t.errors.make : undefined}>
           <Input name="make" list="makes" placeholder={f.makePh} defaultValue={vehicle?.make ?? prefill?.make} maxLength={40} required aria-invalid={fe.make} autoComplete="off" />
           <datalist id="makes">
@@ -66,7 +76,7 @@ export function VehicleForm({
             ))}
           </Select>
         </Field>
-        <Field label={`${f.mileage} (${t.km})`} hint={fe.mileage ? t.errors.mileage : undefined}>
+        <Field label={category === "agricultural" ? `${f.hours} (${t.hoursUnit})` : `${f.mileage} (${t.km})`} hint={fe.mileage ? t.errors.mileage : undefined}>
           <Input name="mileage" inputMode="numeric" defaultValue={vehicle?.mileage ?? ""} required aria-invalid={fe.mileage} />
         </Field>
         <Field label={f.plate} optional={f.optional} hint={fe.plate ? t.errors.plate : undefined}>

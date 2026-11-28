@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fuelTypes } from "@/lib/supabase/types";
+import { fuelTypes, vehicleCategories } from "@/lib/supabase/types";
 
 const maxYear = () => new Date().getFullYear() + 1;
 
@@ -12,6 +12,7 @@ const optionalText = (max: number) =>
     .nullable();
 
 export const vehicleSchema = z.object({
+  category: z.enum(vehicleCategories as [string, ...string[]]).catch("car"),
   make: z.string().trim().min(1).max(40),
   model: z.string().trim().min(1).max(60),
   year: z.coerce.number().int().min(1950).refine((y) => y <= maxYear()),
@@ -39,4 +40,7 @@ export const commonMakes = [
   "Audi", "BMW", "BYD", "Chery", "Chevrolet", "Citroën", "Fiat", "Ford", "GWM", "Honda", "Hyundai",
   "Isuzu", "JAC", "Jeep", "Kia", "Land Rover", "Mazda", "Mercedes-Benz", "Mitsubishi", "Nissan",
   "Peugeot", "Ram", "Renault", "Suzuki", "Toyota", "Volkswagen", "Volvo",
+  // Pesados, motos e máquinas
+  "Agrale", "Case IH", "DAF", "Foton", "Iveco", "John Deere", "Marcopolo", "Massey Ferguson", "New Holland",
+  "Scania", "Shacman", "Sinotruk", "Valtra", "Volkswagen Caminhões", "Volvo Trucks", "Yamaha", "Kawasaki", "Bajaj",
 ];

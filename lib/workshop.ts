@@ -109,6 +109,7 @@ export interface ShopVehicle {
   year: number | null;
   engine: string | null;
   fuel: string | null;
+  category: string;
   mileage: number | null;
   plate: string | null;
   vin: string | null;

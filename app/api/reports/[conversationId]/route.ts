@@ -79,11 +79,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ con
     requester: (profile as { full_name?: string } | null)?.full_name ?? "",
     vehicle: vehicle
       ? {
-          makeModel: `${vehicle.make} ${vehicle.model}`,
+          makeModel: `${vehicle.category && vehicle.category !== "car" ? `${t.app.garage.categories[vehicle.category]} · ` : ""}${vehicle.make} ${vehicle.model}`,
           year: String(vehicle.year),
           engine: vehicle.engine,
           fuel: fuelLabel(vehicle.fuel),
-          mileage: `${nf(vehicle.mileage)} km`,
+          mileage: vehicle.category === "agricultural" ? `${nf(vehicle.mileage)} h` : `${nf(vehicle.mileage)} km`,
           plate: vehicle.plate,
         }
       : {

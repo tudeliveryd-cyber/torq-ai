@@ -7,7 +7,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { WsForm } from "@/components/workshop/ui";
-import { fuelTypes } from "@/lib/supabase/types";
+import { fuelTypes, vehicleCategories } from "@/lib/supabase/types";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 import type { ShopVehicle } from "@/lib/workshop";
 
@@ -75,6 +75,13 @@ export function ShopVehicleForm({ t, g, clientId, vehicle, submit }: { t: W; g: 
       <input type="hidden" name="client_id" value={clientId} />
       {vehicle && <input type="hidden" name="id" value={vehicle.id} />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Field label={g.fields.category}>
+          <Select name="category" defaultValue={vehicle?.category ?? "car"}>
+            {vehicleCategories.map((c) => (
+              <option key={c} value={c}>{g.categories[c]}</option>
+            ))}
+          </Select>
+        </Field>
         <Field label={g.fields.make}>
           <Input name="make" defaultValue={vehicle?.make} required maxLength={40} />
         </Field>
@@ -98,10 +105,10 @@ export function ShopVehicleForm({ t, g, clientId, vehicle, submit }: { t: W; g: 
             ))}
           </Select>
         </Field>
-        <Field label={f.mileage}>
+        <Field label={`${f.mileage} / ${g.fields.hours}`}>
           <Input name="mileage" type="number" inputMode="numeric" min={0} defaultValue={vehicle?.mileage ?? ""} />
         </Field>
-        <Field label={f.vin} className="sm:col-span-2">
+        <Field label={f.vin}>
           <Input name="vin" defaultValue={vehicle?.vin ?? ""} maxLength={20} className="uppercase" />
         </Field>
         <Field label={f.notes} className="sm:col-span-3">
