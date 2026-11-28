@@ -1,8 +1,27 @@
-import { ArrowRight, AudioLines, Bike, Camera, Car, Check, ChevronDown, FileText, ScanLine, Search, Tractor, Truck, Wrench, type LucideIcon } from "lucide-react";
+import {
+  ArrowRight,
+  BarChart3,
+  Bike,
+  CalendarDays,
+  Car,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  Cloud,
+  Cpu,
+  FileText,
+  History,
+  Layers,
+  Settings,
+  Tractor,
+  Truck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import clsx from "clsx";
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/ui/button";
-import { Photo } from "@/components/ui/photo";
+import { LogoV2, SpecialtyEmblem } from "@/components/brand/logo-v2";
 import { AssistantConsole } from "@/components/site/assistant-console";
 import { getDictionary } from "@/lib/i18n/server";
 import { getPublicPlans } from "@/lib/plans";
@@ -14,137 +33,165 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 const specialtyIcons: Record<string, LucideIcon> = { motos: Bike, carros: Car, caminhoes: Truck, maquinas: Tractor };
 
 const featureIcons: Record<string, LucideIcon> = {
-  search: Search,
-  code: ScanLine,
-  camera: Camera,
-  audio: AudioLines,
-  wrench: Wrench,
+  ai: Cpu,
+  layers: Layers,
+  gear: Settings,
+  calendar: CalendarDays,
+  chart: BarChart3,
+  cloud: Cloud,
+  history: History,
+  users: Users,
+  clipboard: ClipboardList,
   file: FileText,
 };
+
+/** Fundo escuro da identidade v2: preto com brilho roxo. */
+const darkBg = "bg-[#0B0414] bg-[radial-gradient(90%_60%_at_15%_0%,rgba(138,18,214,.35)_0%,transparent_60%),radial-gradient(70%_50%_at_100%_100%,rgba(138,18,214,.22)_0%,transparent_70%)]";
 
 function SectionHeading({ eyebrow, title, subtitle, tone = "dark", center }: { eyebrow: string; title: string; subtitle?: string; tone?: "dark" | "light"; center?: boolean }) {
   return (
     <div className={clsx("max-w-2xl", center && "mx-auto text-center")}>
-      <p className="eyebrow text-brand">{eyebrow}</p>
+      <p className={clsx("eyebrow", tone === "light" ? "text-accent" : "text-brand")}>{eyebrow}</p>
       <h2 className={clsx("h-display mt-3 text-3xl leading-[1.1] sm:text-4xl", tone === "light" ? "text-white" : "text-graphite")}>{title}</h2>
-      {subtitle && <p className={clsx("mt-4 text-base leading-relaxed sm:text-lg", tone === "light" ? "text-white/60" : "text-graphite-600")}>{subtitle}</p>}
+      {subtitle && <p className={clsx("mt-4 text-base leading-relaxed sm:text-lg", tone === "light" ? "text-white/70" : "text-graphite-600")}>{subtitle}</p>}
     </div>
   );
 }
 
 export default async function HomePage() {
   const [{ t, locale }, plans, pyg] = await Promise.all([getDictionary(), getPublicPlans(), getPygRate()]);
-  const levelColor = (i: number) => ["bg-brand", "bg-graphite-500", "bg-mist-300"][i] ?? "bg-mist-300";
 
   return (
     <>
-      {/* HERO + ACESSO AO ASSISTENTE */}
-      <section id="assistente" className="relative overflow-hidden bg-graphite text-white">
-        <div className="absolute inset-y-0 right-0 hidden w-[55%] lg:block">
-          {process.env.NEXT_PUBLIC_HERO_PHOTO ? (
-            <Photo src="/images/hero-engine.jpg" alt={t.hero.photoAlt} priority className="h-full w-full" sizes="55vw" />
-          ) : (
-            <div className="h-full w-full bg-[radial-gradient(120%_90%_at_85%_20%,#24093F_0%,#17191D_60%)]" aria-hidden="true" />
-          )}
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,#17191D_0%,rgba(23,25,29,.85)_35%,rgba(23,25,29,.35)_100%)]" />
-        </div>
-
-        <div className="container relative grid gap-12 py-16 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-28">
-          <div>
-            <p className="eyebrow text-white/50">{t.hero.eyebrow}</p>
-            <h1 className="h-display mt-4 text-[2.5rem] leading-[1.04] sm:text-5xl lg:text-[3.5rem]">{t.hero.title}</h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/65">{t.hero.subtitle}</p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+      {/* PRIMEIRA TELA */}
+      <section id="inicio" className={clsx("relative overflow-hidden text-white", darkBg)}>
+        <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand to-transparent" aria-hidden="true" />
+        <div className="container relative grid gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:py-24">
+          <div className="order-2 text-center lg:order-1 lg:text-left">
+            <p className="flex items-center justify-center gap-3 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 sm:text-xs sm:tracking-[0.22em] lg:justify-start" data-testid="hero-slogan">
+              <span className="hidden h-0.5 w-6 bg-accent sm:block" aria-hidden="true" />
+              {t.hero.slogan}
+              <span className="hidden h-0.5 w-6 bg-accent sm:block" aria-hidden="true" />
+            </p>
+            <h1 className="h-display mt-5 bg-gradient-to-b from-white via-[#E9E6EE] to-[#A9A3B5] bg-clip-text text-[2.4rem] leading-[1.05] text-transparent sm:text-5xl lg:text-[3.6rem]">
+              {t.hero.title}
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-white/75 lg:mx-0">{t.hero.subtitle}</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
               <ButtonLink href="/cadastro" size="lg">
                 {t.hero.primary}
                 <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </ButtonLink>
-              <ButtonLink href="#como-funciona" size="lg" variant="outline-light">
+              <ButtonLink href="#plataforma" size="lg" variant="outline-light">
                 {t.hero.secondary}
               </ButtonLink>
             </div>
             <p className="mt-4 text-sm text-white/60">{t.hero.note}</p>
           </div>
-
-          <div className="w-full max-w-md lg:ml-auto">
-            <AssistantConsole t={t.console} locale={locale} />
+          <div className="order-1 flex justify-center lg:order-2 lg:justify-end">
+            <LogoV2 size="hero" priority className="flex-col sm:flex-row" />
           </div>
+        </div>
+
+        {/* Faixa de recursos */}
+        <div className="border-t border-white/10 bg-black/30">
+          <ul className="container grid grid-cols-2 gap-x-4 gap-y-4 py-6 sm:grid-cols-3 lg:grid-cols-6" data-testid="capabilities">
+            {t.capabilities.map((c) => {
+              const Icon = featureIcons[c.icon] ?? Cpu;
+              return (
+                <li key={c.label} className="flex items-center gap-3 text-sm font-medium leading-snug text-white/90">
+                  <Icon className="h-7 w-7 shrink-0 text-accent" strokeWidth={1.5} aria-hidden="true" />
+                  {c.label}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </section>
 
-      {/* FAIXA DE CAPACIDADES */}
-      <section className="border-b border-mist-200 bg-white">
-        <ul className="container grid grid-cols-2 gap-x-6 gap-y-3 py-6 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
-          {t.capabilities.map((c) => (
-            <li key={c} className="eyebrow flex items-center gap-2 text-graphite-600">
-              <span className="h-1 w-1 rounded-full bg-brand" aria-hidden="true" />
-              {c}
-            </li>
-          ))}
-        </ul>
-      </section>
-
       {/* ESPECIALIDADES */}
-      <section id="especialidades" className="scroll-mt-20 bg-mist py-20 sm:py-28">
+      <section id="especialidades" className={clsx("scroll-mt-20 py-20 text-white sm:py-28", darkBg)}>
         <div className="container">
-          <SectionHeading eyebrow={t.specialties.eyebrow} title={t.specialties.title} subtitle={t.specialties.subtitle} />
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="specialties">
+          <SectionHeading eyebrow={t.specialties.eyebrow} title={t.specialties.title} subtitle={t.specialties.subtitle} tone="light" />
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4" data-testid="specialties">
             {t.specialties.items.map((s) => {
               const Icon = specialtyIcons[s.key] ?? Car;
               return (
-                <article key={s.key} className="flex flex-col rounded-xl border border-mist-200 bg-white p-6">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-brand-soft text-brand">
-                    <Icon className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-4 text-lg font-semibold">{s.title}</h3>
-                  <p className="mt-2 flex-1 text-[15px] leading-relaxed text-graphite-600">{s.text}</p>
-                  <p className="mt-3 text-sm text-graphite-500">{s.examples}</p>
-                  <dl className="mt-4 space-y-2 border-t border-mist-200 pt-4 text-sm">
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-graphite-500">{t.specialties.codes}</dt>
-                      <dd className="text-right font-medium">{s.codes}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-graphite-500">{t.specialties.plans}</dt>
-                      <dd className="text-right font-medium text-brand">{s.plans}</dd>
-                    </div>
-                  </dl>
+                <article key={s.key} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] ring-1 ring-inset ring-brand/20">
+                  <div className="bg-[#0B0414] px-6 pt-5">
+                    <SpecialtyEmblem specialty={s.key as "motos" | "carros" | "caminhoes" | "maquinas"} label={s.brand} />
+                  </div>
+                  <div className="flex flex-1 flex-col p-6 pt-4">
+                    <h3 className="flex items-center gap-2.5 text-lg font-semibold">
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand/25 text-accent">
+                        <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                      {s.title}
+                    </h3>
+                    <p className="mt-3 flex-1 text-[15px] leading-relaxed text-white/75">{s.text}</p>
+                    <dl className="mt-5 space-y-2 border-t border-white/10 pt-4 text-sm">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-white/60">{t.specialties.codes}</dt>
+                        <dd className="text-right font-medium text-white">{s.codes}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-white/60">{t.specialties.plans}</dt>
+                        <dd className="text-right font-semibold text-accent">{s.plans}</dd>
+                      </div>
+                    </dl>
+                  </div>
                 </article>
               );
             })}
           </div>
-          <div className="mt-8 rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
+          <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.04] p-6 sm:p-8">
             <h3 className="font-semibold">{t.specialties.combosTitle}</h3>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {t.specialties.combos.map((c) => (
-                <li key={c.label} className="flex items-center justify-between gap-4 rounded-lg bg-mist/60 px-4 py-3 text-sm">
+                <li key={c.label} className="flex items-center justify-between gap-4 rounded-lg bg-white/[0.06] px-4 py-3 text-sm">
                   <span className="font-medium">{c.label}</span>
-                  <span className="shrink-0 font-mono text-xs font-medium uppercase tracking-wider text-brand">{c.plan}</span>
+                  <span className="shrink-0 font-mono text-xs font-medium uppercase tracking-wider text-accent">{c.plan}</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-sm text-graphite-600">{t.specialties.note}</p>
+            <p className="mt-4 text-sm text-white/65">{t.specialties.note}</p>
+            <ButtonLink href="#planos" variant="outline-light" className="mt-6">
+              {t.nav.pricing}
+              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            </ButtonLink>
           </div>
         </div>
       </section>
 
-      {/* FUNCIONALIDADES */}
-      <section id="funcionalidades" className="bg-white py-20 sm:py-28">
-        <div className="container">
+      {/* A PLATAFORMA */}
+      <section id="plataforma" className="scroll-mt-20 bg-white py-20 sm:py-28">
+        <div id="funcionalidades" className="container">
           <SectionHeading eyebrow={t.features.eyebrow} title={t.features.title} subtitle={t.features.subtitle} />
-          <div className="mt-14 grid gap-px overflow-hidden rounded-xl border border-mist-200 bg-mist-200 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-12 grid gap-px overflow-hidden rounded-xl border border-mist-200 bg-mist-200 sm:grid-cols-2 lg:grid-cols-4" data-testid="platform-features">
             {t.features.items.map((f) => {
-              const Icon = featureIcons[f.icon] ?? Search;
+              const Icon = featureIcons[f.icon] ?? Cpu;
               return (
-                <article key={f.title} className="bg-white p-7 sm:p-8">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-mist-200 text-graphite">
+                <article key={f.title} className="bg-white p-6 sm:p-7">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand-deep text-accent">
                     <Icon className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
                   </span>
-                  <h3 className="mt-5 text-[17px] font-semibold">{f.title}</h3>
+                  <h3 className="mt-4 text-[16px] font-semibold">{f.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-graphite-600">{f.text}</p>
                 </article>
               );
             })}
+          </div>
+          <h3 className="mt-14 font-display text-xl font-semibold">{t.features.audienceTitle}</h3>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {t.features.audiences.map((a) => (
+              <a key={a.href} href={a.href} className="group flex items-start justify-between gap-4 rounded-xl border border-mist-200 p-6 transition-colors hover:border-brand">
+                <span>
+                  <span className="block text-[17px] font-semibold">{a.title}</span>
+                  <span className="mt-1.5 block text-[15px] leading-relaxed text-graphite-600">{a.text}</span>
+                </span>
+                <ArrowRight className="mt-1 h-5 w-5 shrink-0 text-brand transition-transform group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
+              </a>
+            ))}
           </div>
         </div>
       </section>
@@ -166,39 +213,9 @@ export default async function HomePage() {
               ))}
             </ol>
           </div>
-
-          <figure className="rounded-xl border border-mist-200 bg-white shadow-card">
-            <figcaption className="flex items-center justify-between border-b border-mist-200 px-6 py-4">
-              <span className="eyebrow text-graphite-500">{t.how.sample.label}</span>
-              <span className="font-mono text-[11px] text-graphite-500">TORQ-0001</span>
-            </figcaption>
-            <div className="space-y-6 p-6">
-              <p className="text-sm font-medium text-graphite-600">{t.how.sample.vehicle}</p>
-              <div className="flex items-start gap-4 rounded-lg bg-graphite p-4 text-white">
-                <span className="rounded bg-brand px-2 py-1 font-mono text-sm font-medium">{t.how.sample.code}</span>
-                <p className="text-sm leading-relaxed text-white/80">{t.how.sample.codeText}</p>
-              </div>
-              <div>
-                <p className="eyebrow mb-3 text-graphite-500">{t.how.sample.causesTitle}</p>
-                <ul className="divide-y divide-mist-200 rounded-lg border border-mist-200">
-                  {t.how.sample.causes.map((c, i) => (
-                    <li key={c.name} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
-                      <span>{c.name}</span>
-                      <span className="flex items-center gap-2 font-mono text-xs text-graphite-600">
-                        <span className={clsx("h-1.5 w-6 rounded-full", levelColor(i))} aria-hidden="true" />
-                        {c.level}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <p className="eyebrow mb-2 text-graphite-500">{t.how.sample.nextTitle}</p>
-                <p className="text-sm leading-relaxed text-graphite">{t.how.sample.next}</p>
-              </div>
-              <p className="border-t border-mist-200 pt-4 text-xs text-graphite-500">{t.how.sample.disclaimer}</p>
-            </div>
-          </figure>
+          <div id="assistente" className="w-full max-w-md scroll-mt-24 lg:ml-auto">
+            <AssistantConsole t={t.console} locale={locale} />
+          </div>
         </div>
       </section>
 

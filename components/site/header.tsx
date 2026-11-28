@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import { LogoV2 } from "@/components/brand/logo-v2";
 import { ButtonLink } from "@/components/ui/button";
 import { LocaleSwitch } from "./locale-switch";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
@@ -32,11 +32,11 @@ export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]
 
   return (
     <>
-    <header className="sticky top-0 z-50 bg-graphite/95 backdrop-blur supports-[backdrop-filter]:bg-graphite/85">
+    <header className="sticky top-0 z-50 bg-[#0B0414]">
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
       <div className="container flex h-16 items-center justify-between gap-6 lg:h-[72px]">
         <Link href="/" aria-label="TORQ AI" className="shrink-0" onClick={() => setOpen(false)}>
-          <Logo tone="light" />
+          <LogoV2 priority />
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Principal">
