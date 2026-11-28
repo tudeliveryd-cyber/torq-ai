@@ -436,6 +436,8 @@ async function rest(req, res, url) {
 http
   .createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${PORT}`);
+    // Contagem de chamadas por tela (medição de desempenho; só com COUNT_LOG definido)
+    if (process.env.COUNT_LOG && req.method !== "OPTIONS") fs.appendFileSync(process.env.COUNT_LOG, `REQ ${req.method} ${url.pathname}\n`);
     // CORS, como no Supabase real
     res.setHeader("Access-Control-Allow-Origin", req.headers.origin || "*");
     res.setHeader("Access-Control-Allow-Headers", req.headers["access-control-request-headers"] || "*");

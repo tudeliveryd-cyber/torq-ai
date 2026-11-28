@@ -1,6 +1,8 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { ConfirmDelete } from "@/components/app/confirm-delete";
+import { deleteAppointment } from "@/app/actions/workshop";
 import { buttonClass } from "@/components/ui/button";
 import { AppointmentForm, AppointmentStatus } from "@/components/workshop/agenda";
 import { getDictionary } from "@/lib/i18n/server";
@@ -8,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { pickerClients } from "@/lib/workshop-search";
 import { addDays, getMyWorkshop, localDay, shopTime, shopVehicleLabel, shopWeekday, weekStart, workshopTz, zonedToUtc, type ShopVehicle } from "@/lib/workshop";
 
-export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
+export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ semana?: string; editar?: string }> }) {
   const [{ t, locale }, mine, sp] = await Promise.all([getDictionary(), getMyWorkshop(), searchParams]);
   if (!mine?.workshop) return null; // o layout mostra o cadastro da oficina
   const ws = mine.workshop;
@@ -28,6 +30,20 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       .order("starts_at"),
     pickerClients(supabase, ws.id, { limit: 30 }),
   ]);
+  // Edição/remarcação de um agendamento (?editar=<id>)
+  const editId = sp.editar && /^[0-9a-f-]{36}$/i.test(sp.editar) ? sp.editar : null;
+  const { data: editing } = editId
+    ? await supabase.from("appointments").select("id, title, starts_at, ends_at, notes, client_id, vehicle_id, clients(id, name), shop_vehicles(id, client_id, make, model, year, plate)").eq("id", editId).eq("workshop_id", ws.id).maybeSingle()
+    : { data: null };
+  const pickClients = picker.map((c) => ({ id: c.id, name: c.name }));
+  const pickVehicles = picker.flatMap((c) => c.vehicles.map((v) => ({ id: v.id, client_id: c.id, label: v.label })));
+  if (editing) {
+    const ec = editing.clients as unknown as { id: string; name: string } | null;
+    const ev = editing.shop_vehicles as unknown as (Pick<ShopVehicle, "make" | "model" | "year" | "plate"> & { id: string; client_id: string }) | null;
+    if (ec && !pickClients.some((c) => c.id === ec.id)) pickClients.unshift({ id: ec.id, name: ec.name });
+    if (ev && !pickVehicles.some((v) => v.id === ev.id)) pickVehicles.unshift({ id: ev.id, client_id: ev.client_id, label: shopVehicleLabel(ev) });
+  }
+  const weekParam = `semana=${start}`;
   const byDay = new Map<string, NonNullable<typeof appts>>();
   for (const a of appts ?? []) {
     const d = localDay(a.starts_at, tz);
@@ -69,6 +85,12 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                         {(c || v) && <p className="text-xs leading-snug text-graphite-600">{[c?.name, v && shopVehicleLabel(v)].filter(Boolean).join(" · ")}</p>}
                         {a.notes && <p className="text-xs text-graphite-500">{a.notes}</p>}
                         <AppointmentStatus id={a.id} status={a.status} labels={w.agenda.status} disabled={!mine!.canWrite} />
+                        {mine!.canWrite && (
+                          <Link href={`/oficina/agenda?${weekParam}&editar=${a.id}#editar`} className="inline-flex items-center gap-1 text-xs font-medium text-brand" data-testid="appt-edit">
+                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            {w.agenda.edit}
+                          </Link>
+                        )}
                       </li>
                     );
                   })}
@@ -79,13 +101,45 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         })}
       </div>
 
+      {mine!.canWrite && editing && (
+        <section id="editar" className="scroll-mt-24 rounded-xl border border-brand bg-white p-5 sm:p-6" data-testid="appt-editor">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-semibold">{w.agenda.edit}</h2>
+            <Link href={`/oficina/agenda?${weekParam}`} className="text-sm text-graphite-600 hover:text-graphite">{t.app.common.cancel}</Link>
+          </div>
+          <AppointmentForm
+            t={w}
+            clients={pickClients}
+            vehicles={pickVehicles}
+            totalClients={totalClients}
+            defaultDate={localDay(editing.starts_at, tz)}
+            submit={t.app.common.save}
+            appointment={{
+              id: editing.id,
+              title: editing.title,
+              date: localDay(editing.starts_at, tz),
+              start: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(new Date(editing.starts_at)),
+              duration: Math.round((new Date(editing.ends_at).getTime() - new Date(editing.starts_at).getTime()) / 60000),
+              client_id: editing.client_id,
+              vehicle_id: editing.vehicle_id,
+              notes: editing.notes,
+            }}
+          />
+          {mine!.role === "owner" && (
+            <div className="mt-4 border-t border-mist-200 pt-4">
+              <ConfirmDelete action={deleteAppointment.bind(null, editing.id)} label={w.agenda.delete} warning={w.agenda.deleteWarning} confirmLabel={t.app.common.confirmDelete} cancelLabel={t.app.common.cancel} />
+            </div>
+          )}
+        </section>
+      )}
+
       {mine!.canWrite && (
         <section className="rounded-xl border border-mist-200 bg-white p-5 sm:p-6">
           <h2 className="mb-4 font-semibold">{w.agenda.new}</h2>
           <AppointmentForm
             t={w}
-            clients={picker.map((c) => ({ id: c.id, name: c.name }))}
-            vehicles={picker.flatMap((c) => c.vehicles.map((v) => ({ id: v.id, client_id: c.id, label: v.label })))}
+            clients={pickClients}
+            vehicles={pickVehicles}
             totalClients={totalClients}
             defaultDate={start <= today && today < addDays(start, 7) ? today : start}
           />

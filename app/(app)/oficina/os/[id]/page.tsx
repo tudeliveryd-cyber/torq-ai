@@ -1,16 +1,18 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { notFound } from "next/navigation";
-import { FileDown, MessageSquareText } from "lucide-react";
+import { FileDown, MessageSquareText, Pencil } from "lucide-react";
+import { ConfirmDelete } from "@/components/app/confirm-delete";
+import { deleteOrder } from "@/app/actions/workshop";
 import { BackLink } from "@/components/app/back-link";
 import { buttonClass } from "@/components/ui/button";
-import { AddItemForm, OrderEditForm, RemoveItem } from "@/components/workshop/order-forms";
+import { AddItemForm, EditItemForm, OrderEditForm, RemoveItem } from "@/components/workshop/order-forms";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { createClient, getUser } from "@/lib/supabase/server";
 import { getMyWorkshop, numTag, shopDate, shopMoney, shopVehicleLabel, workshopTz, type ShopVehicle } from "@/lib/workshop";
 
-export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ item?: string }> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [{ t, locale }, mine, user] = await Promise.all([getDictionary(), getMyWorkshop(), getUser()]);
   if (!mine?.workshop) return null; // o layout mostra o cadastro da oficina
@@ -25,6 +27,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     .eq("workshop_id", ws.id)
     .maybeSingle();
   if (!order) notFound();
+  // Quem abriu a OS (B13): nome vindo da equipe da oficina
+  const { data: team } = await supabase.rpc("workshop_team");
+  const opener = ((team ?? []) as { user_id: string; full_name: string | null; email: string }[]).find((m) => m.user_id === order.created_by);
+  const openerName = opener ? opener.full_name || opener.email : null;
   const { data: convs } = await supabase.from("conversations").select("id, title").eq("user_id", user!.id).order("updated_at", { ascending: false }).limit(30);
   const conversations = convs ?? [];
   const ownsConversation = order.conversation_id ? conversations.some((c) => c.id === order.conversation_id) || (await supabase.from("conversations").select("id").eq("id", order.conversation_id).maybeSingle()).data != null : false;
@@ -37,6 +43,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   // Ordem entregue ou cancelada: os itens ficam travados (o total faz parte do que o cliente recebeu)
   const closed = order.status === "delivered" || order.status === "canceled";
   const canEditItems = mine!.canWrite && !closed;
+  const editing = canEditItems && sp.item ? items.find((i) => i.id === sp.item) : undefined;
+  const isOwner = mine!.role === "owner";
+  const editLink = (itemId: string) => (
+    <Link href={`/oficina/os/${order.id}?item=${itemId}#editar-item`} title={w.orders.editItem} aria-label={w.orders.editItem} data-testid="item-edit" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-graphite-500 transition-colors hover:bg-mist hover:text-graphite">
+      <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+    </Link>
+  );
   const qty = (n: number) => Number(n).toLocaleString(numTag(locale), { maximumFractionDigits: 2 });
 
   return (
@@ -49,6 +62,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             {fmt(w.orders.opened, { date: shopDate(order.opened_at, locale, tz) })}
             {order.closed_at && ` · ${fmt(w.orders.closed, { date: shopDate(order.closed_at, locale, tz) })}`}
           </p>
+          {openerName && <p className="mt-0.5 text-sm text-graphite-600" data-testid="order-opener">{fmt(w.orders.openedBy, { name: openerName })}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           {order.conversation_id && ownsConversation && (
@@ -94,6 +108,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   </span>
                 </span>
                 <span className="font-mono">{money(Number(i.quantity) * Number(i.unit_price))}</span>
+                {canEditItems && editLink(i.id)}
                 {canEditItems && <RemoveItem id={i.id} label={t.app.common.delete} />}
               </li>
             ))}
@@ -107,7 +122,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <th className="px-3 py-2 text-right font-medium">{w.fields.quantity}</th>
                   <th className="px-3 py-2 text-right font-medium">{w.fields.unitPrice}</th>
                   <th className="px-3 py-2 text-right font-medium">{w.fields.subtotal}</th>
-                  {canEditItems && <th className="w-10" />}
+                  {canEditItems && <th className="w-20" />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-mist-200">
@@ -119,7 +134,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     <td className="px-3 py-2.5 text-right font-mono">{money(Number(i.unit_price))}</td>
                     <td className="px-3 py-2.5 text-right font-mono">{money(Number(i.quantity) * Number(i.unit_price))}</td>
                     {canEditItems && (
-                      <td className="pr-3 text-right">
+                      <td className="whitespace-nowrap pr-3 text-right">
+                        {editLink(i.id)}
                         <RemoveItem id={i.id} label={t.app.common.delete} />
                       </td>
                     )}
@@ -134,7 +150,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <span className="font-medium">{w.orders.total}</span>
           <span className="font-mono text-lg font-semibold" data-testid="order-total">{money(Number(order.total))}</span>
         </div>
-        {canEditItems && <AddItemForm t={w} orderId={order.id} />}
+        {editing && (
+          <div id="editar-item" className="scroll-mt-24">
+            <EditItemForm t={w} item={editing} cancelHref={`/oficina/os/${order.id}`} submit={t.app.common.save} cancel={t.app.common.cancel} />
+          </div>
+        )}
+        {canEditItems && !editing && <AddItemForm t={w} orderId={order.id} />}
         {mine!.canWrite && closed && (
           <p className="border-t border-mist-200 px-5 py-3 text-sm text-graphite-600" data-testid="order-closed-hint">
             {fmt(w.list.closedHint, { status: w.orders.status[order.status].toLowerCase() })}
@@ -151,6 +172,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           submit={t.app.common.save}
         />
       </section>
+
+      {mine!.canWrite && isOwner && (
+        <div className="border-t border-mist-200 pt-6" data-testid="order-delete">
+          {order.status === "delivered" ? (
+            <p className="text-xs text-graphite-500">{w.orders.deliveredNoDelete}</p>
+          ) : (
+            <ConfirmDelete action={deleteOrder.bind(null, order.id)} label={w.orders.deleteOrder} warning={w.orders.deleteOrderWarning} confirmLabel={t.app.common.confirmDelete} cancelLabel={t.app.common.cancel} />
+          )}
+        </div>
+      )}
     </div>
   );
 }

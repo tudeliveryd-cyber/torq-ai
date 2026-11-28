@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { ArrowLeft } from "lucide-react";
 
 export function BackLink({ href, label }: { href: string; label: string }) {

@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { Loader2, Plus, X } from "lucide-react";
-import { addOrderItem, createOrder, removeOrderItem, searchPickerClients, updateOrder } from "@/app/actions/workshop";
+import { addOrderItem, createOrder, removeOrderItem, searchPickerClients, updateOrder, updateOrderItem } from "@/app/actions/workshop";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ClientVehiclePicker, pickerLabels, WsForm } from "@/components/workshop/ui";
@@ -135,6 +135,37 @@ export function AddItemForm({ t, orderId }: { t: W; orderId: string }) {
           <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           <span className="sm:sr-only">{t.orders.addItem}</span>
         </SubmitButton>
+      </div>
+    </WsForm>
+  );
+}
+
+/** Correção de um item já lançado (descrição, tipo, quantidade e valor). */
+export function EditItemForm({ t, item, cancelHref, submit, cancel }: { t: W; item: { id: string; kind: "labor" | "part"; description: string; quantity: number; unit_price: number }; cancelHref: string; submit: string; cancel: string }) {
+  return (
+    <WsForm action={updateOrderItem} errors={t.errors} className="border-t border-brand/40 bg-brand-soft/40 p-5">
+      <input type="hidden" name="id" value={item.id} />
+      <p className="text-sm font-medium">{t.orders.editItem}</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[160px_1fr_90px_150px] sm:items-end">
+        <Field label={t.fields.kind}>
+          <Select name="kind" defaultValue={item.kind}>
+            <option value="labor">{t.orders.kinds.labor}</option>
+            <option value="part">{t.orders.kinds.part}</option>
+          </Select>
+        </Field>
+        <Field label={t.fields.description}>
+          <Input name="description" required maxLength={200} defaultValue={item.description} />
+        </Field>
+        <Field label={t.fields.quantity}>
+          <Input name="quantity" type="number" inputMode="decimal" step="0.01" min="0.01" defaultValue={String(Number(item.quantity))} required />
+        </Field>
+        <Field label={t.fields.unitPrice}>
+          <Input name="unit_price" inputMode="decimal" required defaultValue={String(Number(item.unit_price))} />
+        </Field>
+      </div>
+      <div className="flex items-center gap-3">
+        <SubmitButton size="sm">{submit}</SubmitButton>
+        <a href={cancelHref} className="text-sm text-graphite-600 hover:text-graphite">{cancel}</a>
       </div>
     </WsForm>
   );

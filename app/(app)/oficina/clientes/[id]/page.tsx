@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { notFound } from "next/navigation";
 import { FilePlus2 } from "lucide-react";
 import { BackLink } from "@/components/app/back-link";

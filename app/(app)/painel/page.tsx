@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { ArrowRight, Car, MessageSquareText, Plus, Wrench } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
@@ -107,11 +107,11 @@ export default async function DashboardPage() {
               : fmt(d.usageOf, { used: usage.used, limit: usage.limit })}
           </p>
           {usage.limit !== null && (
-            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-mist" role="progressbar" aria-valuenow={usage.used} aria-valuemin={0} aria-valuemax={usage.limit}>
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-mist" role="progressbar" aria-label={d.usageTitle} aria-valuenow={usage.used} aria-valuemin={0} aria-valuemax={usage.limit}>
               <div className={pct >= 90 ? "h-full bg-red-500" : "h-full bg-brand"} style={{ width: `${pct}%` }} />
             </div>
           )}
-          <p className="mt-3 text-xs text-graphite-500">{fmt(d.usageReset, { date: formatDate(usage.resetsAt, locale, "UTC") })}</p>
+          <p className="mt-3 text-xs text-graphite-500">{fmt(d.usageReset, { date: formatDate(usage.resetsAt, locale, "America/Asuncion") })}</p>
         </section>
       )}
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useActionState, useState, useTransition, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Alert } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
@@ -28,15 +28,16 @@ export function AdminForm({
   okHref?: string;
 }) {
   const router = useRouter();
-  const [state, formAction] = useActionState<AdminState, FormData>(async (prev, fd) => {
+  const [state, formAction] = useActionState<AdminState & { saves?: number }, FormData>(async (prev, fd) => {
     const res = await action(prev, fd);
     if (res.ok && okHref) router.replace(okHref);
     else if (res.ok) router.refresh();
-    return res;
+    return { ...res, saves: (prev.saves ?? 0) + (res.ok ? 1 : 0) };
   }, {});
   return (
     <form action={formAction} className={className ?? "space-y-4"}>
-      {children}
+      {/* Depois de salvar, o React volta os campos aos valores da montagem; remontar mostra os valores salvos */}
+      <Fragment key={state.saves ?? 0}>{children}</Fragment>
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert tone="success">{state.message ?? successText}</Alert>}
       <SubmitButton variant={variant}>{submitLabel}</SubmitButton>

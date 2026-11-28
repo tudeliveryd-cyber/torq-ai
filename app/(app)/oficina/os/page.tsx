@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import clsx from "clsx";
 import { Plus, Search } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";

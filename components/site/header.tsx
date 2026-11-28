@@ -92,7 +92,7 @@ export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]
               </Link>
             ))}
             <div className="mt-6 flex items-center justify-between">
-              <span className="eyebrow text-white/40">{t.language}</span>
+              <span className="eyebrow text-white/60">{t.language}</span>
               <LocaleSwitch locale={locale} label={t.language} tone="light" />
             </div>
             <div className="mt-8 grid gap-3">

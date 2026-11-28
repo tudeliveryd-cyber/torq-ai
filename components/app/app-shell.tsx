@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { Car, LayoutDashboard, LogOut, MessageSquareText, UserRound, ArrowUpRight, Wrench, ShieldCheck } from "lucide-react";
@@ -79,7 +79,7 @@ export function AppShell({
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold">{initials}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{userName || userEmail}</p>
-              {userName && <p className="truncate text-xs text-white/40">{userEmail}</p>}
+              {userName && <p className="truncate text-xs text-white/60">{userEmail}</p>}
             </div>
             <form action={signOut}>
               <button type="submit" className="rounded-md p-1.5 text-white/50 hover:bg-white/[0.06] hover:text-white" aria-label={t.logout} title={t.logout}>

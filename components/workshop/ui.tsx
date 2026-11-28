@@ -45,6 +45,7 @@ export function WsForm({
     <form ref={ref} action={formAction} onSubmit={onSubmit}>
       <div key={version} className={clsx("space-y-4", className)}>
         {shown.error && <Alert>{errors[shown.error] ?? errors.generic}</Alert>}
+        {state.confirm && <input type="hidden" name="confirm_duplicate" value="1" />}
         {shown.ok && saved && <Alert tone="success">{saved}</Alert>}
         {children}
       </div>

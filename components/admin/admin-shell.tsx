@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import clsx from "clsx";
@@ -69,7 +69,7 @@ export function AdminShell({ email, children }: { email: string; children: React
             <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             Voltar ao aplicativo
           </Link>
-          <p className="truncate px-3 pt-2 text-xs text-white/40">{email}</p>
+          <p className="truncate px-3 pt-2 text-xs text-white/60">{email}</p>
         </div>
       </aside>
 

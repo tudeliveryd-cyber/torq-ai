@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { FileAudio, Image as ImageIcon, Loader2, ShieldCheck, Trash2 } from "lucide-react";

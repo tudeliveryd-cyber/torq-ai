@@ -54,6 +54,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Pré-carregamento de links (prefetch) do Next: não renova a sessão nem consulta o login aqui.
+  // A página continua protegida (cada tela confere o usuário no servidor) e a navegação de verdade
+  // passa por aqui normalmente. Evita uma consulta ao serviço de login por link visível (M11).
+  if (request.headers.get("next-router-prefetch") === "1" || request.headers.get("purpose") === "prefetch") {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, key, {

@@ -46,8 +46,19 @@ export async function subscriptionLapsed(supabase: SupabaseClient, userId: strin
   return end + grace * 86_400_000 <= Date.now();
 }
 
+/**
+ * Período da cota: conta a partir do dia em que a assinatura começou (B15). Sem a função no
+ * banco (migração 14 ainda não aplicada) ou sem assinatura, vale o mês do calendário.
+ */
+export async function usagePeriod(supabase: SupabaseClient) {
+  const { data, error } = await supabase.rpc("usage_period");
+  const row = Array.isArray(data) ? (data[0] as { period_start: string; period_end: string } | undefined) : undefined;
+  if (error || !row) return currentPeriod();
+  return { periodStart: new Date(row.period_start), resetsAt: new Date(row.period_end) };
+}
+
 export async function getUsage(supabase: SupabaseClient, userId: string): Promise<Usage | null> {
-  const { periodStart, resetsAt } = currentPeriod();
+  const { periodStart, resetsAt } = await usagePeriod(supabase);
 
   const [{ data: profile }, { count }, lapsed] = await Promise.all([
     supabase.from("profiles").select("plan_id, plans(*)").eq("id", userId).maybeSingle(),

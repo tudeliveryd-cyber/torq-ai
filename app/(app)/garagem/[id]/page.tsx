@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { notFound } from "next/navigation";
 import { FileText, MessageSquareText, Pencil } from "lucide-react";
 import { BackLink } from "@/components/app/back-link";

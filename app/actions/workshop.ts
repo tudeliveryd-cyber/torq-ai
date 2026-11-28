@@ -12,6 +12,8 @@ import { pickerClients, type PickerClient } from "@/lib/workshop-search";
 export interface WsState {
   ok?: boolean;
   error?: string;
+  /** Aviso que pode ser confirmado: o próximo envio do formulário salva mesmo assim (B7). */
+  confirm?: boolean;
 }
 
 const opt = (max: number) =>
@@ -119,12 +121,21 @@ const clientSchema = z.object({
   notes: opt(1000),
 });
 
+const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+/** Segundo envio do mesmo formulário depois do aviso de duplicidade (B7). */
+const confirmed = (fd: FormData) => fd.get("confirm_duplicate") === "1";
+
 export async function saveClient(_: WsState, fd: FormData): Promise<WsState> {
   const { supabase, ws } = await ctx();
   if (!ws) return { error: "plan_required" };
   const parsed = clientSchema.safeParse(formObj(fd));
   if (!parsed.success) return { error: "invalid" };
   const { id, ...data } = parsed.data;
+  // B7: avisa quando já existe cliente com o mesmo nome e telefone
+  if (!confirmed(fd) && data.phone) {
+    const { data: same } = await supabase.from("clients").select("id, phone").eq("workshop_id", ws.id).ilike("name", data.name.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(20);
+    if ((same ?? []).some((c) => c.id !== id && digits(c.phone) !== "" && digits(c.phone) === digits(data.phone))) return { error: "duplicate_client", confirm: true };
+  }
   if (id) {
     const { error } = await supabase.from("clients").update(data).eq("id", id);
     if (error) return { error: workshopError(error.message) };
@@ -181,12 +192,31 @@ export async function saveShopVehicle(_: WsState, fd: FormData): Promise<WsState
   const parsed = vehicleSchema.safeParse(formObj(fd));
   if (!parsed.success) return { error: "invalid" };
   const { id, ...data } = parsed.data;
+  // B7: avisa quando a placa já está cadastrada na oficina
+  if (!confirmed(fd) && data.plate) {
+    const plate = data.plate.replace(/[\s-]/g, "");
+    const { data: same } = await supabase.from("shop_vehicles").select("id, plate").eq("workshop_id", ws.id).ilike("plate", `%${plate.slice(-3)}%`).limit(50);
+    if ((same ?? []).some((v) => v.id !== id && (v.plate ?? "").replace(/[\s-]/g, "").toUpperCase() === plate)) return { error: "duplicate_plate", confirm: true };
+  }
   const { error } = id
     ? await supabase.from("shop_vehicles").update(data).eq("id", id)
     : await supabase.from("shop_vehicles").insert({ ...data, workshop_id: ws.id });
   if (error) return { error: workshopError(error.message) };
   refresh();
   return { ok: true };
+}
+
+/** Exclui um veículo do cliente (só o responsável; com OS vinculada, o banco recusa). */
+export async function deleteShopVehicle(id: string): Promise<WsState> {
+  const { supabase, isOwner } = await ctx();
+  if (!uuid.safeParse(id).success) return { error: "invalid" };
+  if (!isOwner) return { error: "owner_only" };
+  const { data: v } = await supabase.from("shop_vehicles").select("client_id").eq("id", id).maybeSingle();
+  if (!v) return { error: "invalid" };
+  const { error } = await supabase.from("shop_vehicles").delete().eq("id", id);
+  if (error) return { error: workshopError(error.message) };
+  refresh();
+  redirect(`/oficina/clientes/${v.client_id}`);
 }
 
 // ---------- Ordens de serviço ----------
@@ -254,6 +284,37 @@ export async function addOrderItem(_: WsState, fd: FormData): Promise<WsState> {
   return { ok: true };
 }
 
+const itemUpdateSchema = itemSchema.omit({ order_id: true }).extend({ id: uuid });
+
+/** Corrige um item já lançado (OS entregue ou cancelada continua travada pelo banco). */
+export async function updateOrderItem(_: WsState, fd: FormData): Promise<WsState> {
+  const { supabase, ws } = await ctx();
+  if (!ws) return { error: "plan_required" };
+  const parsed = itemUpdateSchema.safeParse(formObj(fd));
+  if (!parsed.success) return { error: "invalid" };
+  const { id, ...data } = parsed.data;
+  const { data: rows, error } = await supabase.from("service_order_items").update(data).eq("id", id).select("order_id");
+  if (error) return { error: workshopError(error.message) };
+  if (!rows?.length) return { error: "plan_required" };
+  refresh();
+  redirect(`/oficina/os/${rows[0].order_id}`);
+}
+
+/** Exclui uma OS lançada por engano (só o responsável; OS entregue não pode ser excluída). */
+export async function deleteOrder(id: string): Promise<WsState> {
+  const { supabase, isOwner } = await ctx();
+  if (!uuid.safeParse(id).success) return { error: "invalid" };
+  if (!isOwner) return { error: "owner_only" };
+  const { data: o } = await supabase.from("service_orders").select("status").eq("id", id).maybeSingle();
+  if (!o) return { error: "invalid" };
+  if (o.status === "delivered") return { error: "order_delivered" };
+  const { data: rows, error } = await supabase.from("service_orders").delete().eq("id", id).select("id");
+  if (error) return { error: workshopError(error.message) };
+  if (!rows?.length) return { error: "owner_only" };
+  refresh();
+  redirect("/oficina/os");
+}
+
 export async function removeOrderItem(id: string) {
   const { supabase } = await ctx();
   if (!uuid.safeParse(id).success) return;
@@ -272,6 +333,18 @@ const apptSchema = z.object({
   notes: opt(1000),
 });
 
+/** B7: existe outro serviço (não cancelado) no mesmo horário? */
+async function overlaps(supabase: Awaited<ReturnType<typeof createClient>>, workshopId: string, starts: Date, ends: Date, exceptId?: string) {
+  const { data } = await supabase
+    .from("appointments")
+    .select("id, status")
+    .eq("workshop_id", workshopId)
+    .lt("starts_at", ends.toISOString())
+    .gt("ends_at", starts.toISOString())
+    .limit(50);
+  return (data ?? []).some((a) => a.id !== exceptId && a.status !== "canceled" && a.status !== "no_show");
+}
+
 export async function createAppointment(_: WsState, fd: FormData): Promise<WsState> {
   const { supabase, ws } = await ctx();
   if (!ws) return { error: "plan_required" };
@@ -281,6 +354,7 @@ export async function createAppointment(_: WsState, fd: FormData): Promise<WsSta
   // Data e hora informadas no fuso da oficina -> UTC
   const starts = zonedToUtc(d.date, d.start, workshopTz(ws.country));
   const ends = new Date(starts.getTime() + d.duration * 60000);
+  if (!confirmed(fd) && (await overlaps(supabase, ws.id, starts, ends))) return { error: "appointment_overlap", confirm: true };
   const { error } = await supabase.from("appointments").insert({
     workshop_id: ws.id,
     title: d.title,
@@ -290,6 +364,39 @@ export async function createAppointment(_: WsState, fd: FormData): Promise<WsSta
     starts_at: starts.toISOString(),
     ends_at: ends.toISOString(),
   });
+  if (error) return { error: workshopError(error.message) };
+  refresh();
+  return { ok: true };
+}
+
+/** Remarca ou corrige um agendamento (data, horário, duração, cliente, título, observações). */
+export async function updateAppointment(_: WsState, fd: FormData): Promise<WsState> {
+  const { supabase, ws } = await ctx();
+  if (!ws) return { error: "plan_required" };
+  const id = String(fd.get("id") ?? "");
+  const parsed = apptSchema.safeParse(formObj(fd));
+  if (!uuid.safeParse(id).success || !parsed.success) return { error: "invalid" };
+  const d = parsed.data;
+  const starts = zonedToUtc(d.date, d.start, workshopTz(ws.country));
+  const ends = new Date(starts.getTime() + d.duration * 60000);
+  if (!confirmed(fd) && (await overlaps(supabase, ws.id, starts, ends, id))) return { error: "appointment_overlap", confirm: true };
+  const { data: rows, error } = await supabase
+    .from("appointments")
+    .update({ title: d.title, client_id: d.client_id, vehicle_id: d.vehicle_id, notes: d.notes ?? null, starts_at: starts.toISOString(), ends_at: ends.toISOString() })
+    .eq("id", id)
+    .select("id");
+  if (error) return { error: workshopError(error.message) };
+  if (!rows?.length) return { error: "plan_required" };
+  refresh();
+  return { ok: true };
+}
+
+/** Exclui um agendamento (só o responsável). */
+export async function deleteAppointment(id: string): Promise<WsState> {
+  const { supabase, isOwner } = await ctx();
+  if (!uuid.safeParse(id).success) return { error: "invalid" };
+  if (!isOwner) return { error: "owner_only" };
+  const { error } = await supabase.from("appointments").delete().eq("id", id);
   if (error) return { error: workshopError(error.message) };
   refresh();
   return { ok: true };

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { date, methodLabel, money, paymentStatusLabel, requireAdmin } from "@/lib/admin";
 

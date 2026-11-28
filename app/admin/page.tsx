@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { AdminPage, Stat, Table } from "@/components/admin/ui";
 import { aiPrices, money, num, requireAdmin } from "@/lib/admin";
 

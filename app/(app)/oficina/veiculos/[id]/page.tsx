@@ -1,6 +1,8 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/app/back-link";
+import { ConfirmDelete } from "@/components/app/confirm-delete";
+import { deleteShopVehicle } from "@/app/actions/workshop";
 import { ShopVehicleForm } from "@/components/workshop/client-forms";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
@@ -72,6 +74,16 @@ export default async function ShopVehiclePage({ params }: { params: Promise<{ id
           </ol>
         )}
       </section>
+
+      {mine!.canWrite && mine!.role === "owner" && (
+        <div className="border-t border-mist-200 pt-6" data-testid="vehicle-delete">
+          {(orders ?? []).length === 0 ? (
+            <ConfirmDelete action={deleteShopVehicle.bind(null, v.id)} label={w.vehicles.delete} warning={w.vehicles.deleteWarning} confirmLabel={t.app.common.confirmDelete} cancelLabel={t.app.common.cancel} />
+          ) : (
+            <p className="text-xs text-graphite-500">{w.vehicles.hasOrders}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
