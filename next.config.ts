@@ -38,11 +38,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Fontes e logotipo dos PDFs e da imagem de compartilhamento lidos do disco pelo servidor
   outputFileTracingIncludes: {
-    "/api/reports/[conversationId]": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**"],
-    "/api/oficina/os/[id]/pdf": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**"],
+    // pdfkit carrega as fontes padrão (Helvetica etc.) por require dinâmico: sem incluir a pasta,
+    // a Vercel não as copia para o pacote e todo PDF falha com "Cannot load the standard font"
+    "/api/reports/[conversationId]": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**", "./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
+    "/api/oficina/os/[id]/pdf": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**", "./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
     "/opengraph-image": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**"],
   },
-  serverExternalPackages: ["@react-pdf/renderer"],
+  serverExternalPackages: ["@react-pdf/renderer", "pdfkit"],
   images: { formats: ["image/avif", "image/webp"] },
   env: {
     // Foto real da página inicial: só é pedida ao navegador se o arquivo existir em public/images
