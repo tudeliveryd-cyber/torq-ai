@@ -119,7 +119,7 @@ export default async function HomePage() {
               return (
                 <article key={s.key} data-reveal className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] ring-1 ring-inset ring-brand/20">
                   <div className="bg-[#0B0414] px-6 pt-5">
-                    <SpecialtyEmblem specialty={s.key as "motos" | "carros" | "caminhoes" | "maquinas"} label={s.brand} />
+                    <SpecialtyEmblem specialty={s.key as "motos" | "carros" | "caminhoes" | "maquinas"} label={s.brand} locale={locale} />
                   </div>
                   <div className="flex flex-1 flex-col p-6 pt-4">
                     <h3 className="flex items-center gap-2.5 text-lg font-semibold">

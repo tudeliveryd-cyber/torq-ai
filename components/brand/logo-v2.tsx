@@ -6,6 +6,10 @@ import motos from "@/public/brand/v2/torq-ai-v2-motos.webp";
 import carros from "@/public/brand/v2/torq-ai-v2-carros.webp";
 import heavy from "@/public/brand/v2/torq-ai-v2-heavy.webp";
 import maquinas from "@/public/brand/v2/torq-ai-v2-maquinas.webp";
+import motosEs from "@/public/brand/v2/es/torq-ai-v2-motos.webp";
+import autosEs from "@/public/brand/v2/es/torq-ai-v2-autos.webp";
+import heavyEs from "@/public/brand/v2/es/torq-ai-v2-heavy.webp";
+import maquinasEs from "@/public/brand/v2/es/torq-ai-v2-maquinas.webp";
 
 /**
  * Identidade visual v2 ("Inteligência para toda a mecânica"), recortada da arte de referência
@@ -36,12 +40,14 @@ export function LogoV2({ className, priority, size = "header" }: { className?: s
 }
 
 const SPECIALTY_ART = { motos, carros, caminhoes: heavy, maquinas } as const;
+/** Versão em espanhol (faixa "AUTOS" no lugar de "CARROS"). */
+const SPECIALTY_ART_ES = { motos: motosEs, carros: autosEs, caminhoes: heavyEs, maquinas: maquinasEs } as const;
 
 /** Emblema de cada especialidade (TORQ AI MOTOS, CARROS, HEAVY e MÁQUINAS). */
-export function SpecialtyEmblem({ specialty, label, className }: { specialty: keyof typeof SPECIALTY_ART; label: string; className?: string }) {
+export function SpecialtyEmblem({ specialty, label, className, locale = "pt" }: { specialty: keyof typeof SPECIALTY_ART; label: string; className?: string; locale?: "pt" | "es" }) {
   return (
     <Image
-      src={SPECIALTY_ART[specialty]}
+      src={(locale === "es" ? SPECIALTY_ART_ES : SPECIALTY_ART)[specialty]}
       alt={label}
       sizes="(min-width: 1024px) 260px, (min-width: 640px) 45vw, 80vw"
       className={clsx("aspect-[360/284] h-auto w-full select-none object-contain", fade, className)}

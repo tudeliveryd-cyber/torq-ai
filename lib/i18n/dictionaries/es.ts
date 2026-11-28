@@ -58,7 +58,7 @@ export const es: Dictionary = {
     plans: "Planes",
     items: [
       { key: "motos", brand: "TORQ AI MOTOS", title: "Motos", text: "Diagnóstico, mantenimiento, inyección electrónica, sistemas eléctricos y soporte técnico para motocicletas.", codes: "OBD2 y del fabricante", plans: "Todos los planes" },
-      { key: "carros", brand: "TORQ AI CARROS", title: "Autos", text: "Diagnóstico automotriz, motores, inyección electrónica, sistemas eléctricos y mantenimiento de autos y camionetas.", codes: "OBD2 (P, B, C y U)", plans: "Todos los planes" },
+      { key: "carros", brand: "TORQ AI AUTOS", title: "Autos", text: "Diagnóstico automotriz, motores, inyección electrónica, sistemas eléctricos y mantenimiento de autos y camionetas.", codes: "OBD2 (P, B, C y U)", plans: "Todos los planes" },
       { key: "caminhoes", brand: "TORQ AI HEAVY", title: "Camiones", text: "Diagnóstico diésel, motores pesados, sistemas electrónicos, frenos, transmisión y tecnología para camiones, carretas y ómnibus.", codes: "J1939 (SPN/FMI)", plans: "TORQ HEAVY" },
       { key: "maquinas", brand: "TORQ AI MÁQUINAS", title: "Maquinaria pesada", text: "Diagnóstico y mantenimiento de tractores, cosechadoras, excavadoras, máquinas agrícolas y equipos de construcción.", codes: "J1939 (SPN/FMI)", plans: "TORQ HEAVY" },
     ],

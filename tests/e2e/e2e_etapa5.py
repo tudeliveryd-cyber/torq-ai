@@ -9,6 +9,17 @@ import json, os, re, subprocess, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("BASE", "http://localhost:3100")
+
+# O site abre em espanhol sem escolha salva: os contextos de teste em pt-BR gravam a escolha "pt" (como quem tocou em PT).
+from playwright.sync_api import Browser as _Browser
+_orig_new_context = _Browser.new_context
+def _new_context(self, *a, **kw):
+    c = _orig_new_context(self, *a, **kw)
+    loc = (kw.get("locale") or "pt-BR")[:2]
+    c.add_cookies([{"name": "torq_locale", "value": "es" if loc == "es" else "pt", "url": BASE}])
+    return c
+_Browser.new_context = _new_context
+
 SHOTS = os.environ.get("SHOTS", "/tmp/torq-e2e5")
 results = []
 
