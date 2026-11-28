@@ -61,6 +61,17 @@ export async function saveWorkshop(_: WsState, fd: FormData): Promise<WsState> {
     ? await supabase.from("workshops").update(parsed.data).eq("id", ws.id)
     : await supabase.from("workshops").insert(parsed.data);
   if (error) return { error: workshopError(error.message) };
+  if (!ws) {
+    // E2: a oficina nova começa com as especialidades da conta do responsável (sem a migração 16, a função não existe e nada muda)
+    const { getProfile, getUser } = await import("@/lib/supabase/server");
+    const [profile, user] = await Promise.all([getProfile(), getUser()]);
+    const specs = (profile as { specialties?: string[] | null } | null)?.specialties;
+    const { data: created } = user ? await supabase.from("workshops").select("id").eq("owner_id", user.id).maybeSingle() : { data: null };
+    if (specs?.length && created?.id) {
+      const { error: e } = await supabase.rpc("set_workshop_specialties", { p_workshop: created.id, p_specialties: specs });
+      if (e) console.warn("[TORQ AI] especialidades da oficina nova:", e.message);
+    }
+  }
   refresh();
   return { ok: true };
 }
