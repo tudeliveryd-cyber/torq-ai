@@ -7,6 +7,7 @@ import { createClient, requireUser } from "@/lib/supabase/server";
 import { getMyWorkshop, workshopError, workshopTz, zonedToUtc } from "@/lib/workshop";
 import { fuelTypes, vehicleCategories } from "@/lib/supabase/types";
 import { parseMoney } from "@/lib/money";
+import { pickerClients, type PickerClient } from "@/lib/workshop-search";
 
 export interface WsState {
   ok?: boolean;
@@ -124,6 +125,14 @@ export async function deleteClient(id: string): Promise<WsState> {
   if (error) return { error: workshopError(error.message) };
   refresh();
   redirect("/oficina/clientes");
+}
+
+/** Busca de clientes para os seletores de Nova OS e Agenda (nome, telefone, documento ou placa). */
+export async function searchPickerClients(q: string): Promise<PickerClient[]> {
+  const { supabase, ws } = await ctx();
+  if (!ws || typeof q !== "string") return [];
+  const { clients } = await pickerClients(supabase, ws.id, { q: q.slice(0, 60), limit: 30 });
+  return clients;
 }
 
 // ---------- Veículos dos clientes ----------

@@ -34,6 +34,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const v = order.shop_vehicles as ShopVehicle;
   const items = ((order.service_order_items ?? []) as { id: string; kind: "labor" | "part"; description: string; quantity: number; unit_price: number; created_at: string }[]).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const money = (n: number) => shopMoney(n, ws.currency, locale);
+  // Ordem entregue ou cancelada: os itens ficam travados (o total faz parte do que o cliente recebeu)
+  const closed = order.status === "delivered" || order.status === "canceled";
+  const canEditItems = mine!.canWrite && !closed;
   const qty = (n: number) => Number(n).toLocaleString(numTag(locale), { maximumFractionDigits: 2 });
 
   return (
@@ -91,7 +94,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   </span>
                 </span>
                 <span className="font-mono">{money(Number(i.quantity) * Number(i.unit_price))}</span>
-                {mine!.canWrite && <RemoveItem id={i.id} label={t.app.common.delete} />}
+                {canEditItems && <RemoveItem id={i.id} label={t.app.common.delete} />}
               </li>
             ))}
           </ul>
@@ -104,7 +107,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <th className="px-3 py-2 text-right font-medium">{w.fields.quantity}</th>
                   <th className="px-3 py-2 text-right font-medium">{w.fields.unitPrice}</th>
                   <th className="px-3 py-2 text-right font-medium">{w.fields.subtotal}</th>
-                  {mine!.canWrite && <th className="w-10" />}
+                  {canEditItems && <th className="w-10" />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-mist-200">
@@ -115,7 +118,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     <td className="px-3 py-2.5 text-right font-mono">{qty(i.quantity)}</td>
                     <td className="px-3 py-2.5 text-right font-mono">{money(Number(i.unit_price))}</td>
                     <td className="px-3 py-2.5 text-right font-mono">{money(Number(i.quantity) * Number(i.unit_price))}</td>
-                    {mine!.canWrite && (
+                    {canEditItems && (
                       <td className="pr-3 text-right">
                         <RemoveItem id={i.id} label={t.app.common.delete} />
                       </td>
@@ -131,7 +134,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <span className="font-medium">{w.orders.total}</span>
           <span className="font-mono text-lg font-semibold" data-testid="order-total">{money(Number(order.total))}</span>
         </div>
-        {mine!.canWrite && <AddItemForm t={w} orderId={order.id} />}
+        {canEditItems && <AddItemForm t={w} orderId={order.id} />}
+        {mine!.canWrite && closed && (
+          <p className="border-t border-mist-200 px-5 py-3 text-sm text-graphite-600" data-testid="order-closed-hint">
+            {fmt(w.list.closedHint, { status: w.orders.status[order.status].toLowerCase() })}
+          </p>
+        )}
       </section>
 
       <section className="rounded-xl border border-mist-200 bg-white p-5 sm:p-6">

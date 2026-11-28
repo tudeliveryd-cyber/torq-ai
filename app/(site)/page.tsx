@@ -38,7 +38,11 @@ export default async function HomePage() {
       {/* HERO + ACESSO AO ASSISTENTE */}
       <section id="assistente" className="relative overflow-hidden bg-graphite text-white">
         <div className="absolute inset-y-0 right-0 hidden w-[55%] lg:block">
-          <Photo src="/images/hero-engine.jpg" alt={t.hero.photoAlt} priority className="h-full w-full" sizes="55vw" />
+          {process.env.NEXT_PUBLIC_HERO_PHOTO ? (
+            <Photo src="/images/hero-engine.jpg" alt={t.hero.photoAlt} priority className="h-full w-full" sizes="55vw" />
+          ) : (
+            <div className="h-full w-full bg-[radial-gradient(120%_90%_at_85%_20%,#24093F_0%,#17191D_60%)]" aria-hidden="true" />
+          )}
           <div className="absolute inset-0 bg-[linear-gradient(90deg,#17191D_0%,rgba(23,25,29,.85)_35%,rgba(23,25,29,.35)_100%)]" />
         </div>
 

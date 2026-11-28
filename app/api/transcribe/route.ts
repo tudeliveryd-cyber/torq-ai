@@ -5,7 +5,8 @@ import { createClient, getProfile, getUser } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getLocale } from "@/lib/i18n/server";
 import { getOpenAI, isOpenAIConfigured, TRANSCRIBE_MODEL } from "@/lib/ai/openai";
-import { classifyAiError, clientErrorCode, logAiFailure } from "@/lib/ai/errors";
+import { classifyAiError, clientErrorCode } from "@/lib/ai/errors";
+import { reportAiFailure } from "@/lib/ai/report-failure";
 import { countLastMinute, getPlanFeatures, TRANSCRIPTIONS_PER_MINUTE } from "@/lib/usage";
 import { ATTACHMENTS_BUCKET, AUDIO_MAX_BYTES, AUDIO_MAX_SECONDS, AUDIO_MIME, audioExtension, baseMime } from "@/lib/media/config";
 import { sniffAudio } from "@/lib/media/server";
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
     text = (typeof result === "string" ? result : (result as { text?: string }).text ?? "").trim();
   } catch (err) {
     const failure = classifyAiError(err);
-    logAiFailure("Falha na transcrição do ditado", failure);
+    await reportAiFailure("Falha na transcrição do ditado", failure);
     const code = clientErrorCode(failure.kind);
     return fail(code, code === "service_unavailable" ? 503 : 502);
   }

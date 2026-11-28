@@ -46,6 +46,16 @@ export default async function AdminHome() {
     );
   }
   const m = data as Metrics;
+  // Falhas de configuração da IA (crédito, chave, modelo) nas últimas 24 h: o serviço fica indisponível para os clientes
+  const { data: aiErrors } = await supabase
+    .from("app_events")
+    .select("message, created_at")
+    .eq("source", "ia")
+    .eq("level", "error")
+    .gte("created_at", new Date(Date.now() - 86400000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const aiAlert = (aiErrors ?? []) as { message: string; created_at: string }[];
   const p = aiPrices();
   const aiCost = (m.input_tokens_month / 1e6) * p.inputPerMTok + (m.output_tokens_month / 1e6) * p.outputPerMTok + (m.audio_seconds_month / 60) * p.transcribePerMinute;
   const revenueMonth = Object.entries(m.revenue_month);
@@ -53,6 +63,13 @@ export default async function AdminHome() {
 
   return (
     <AdminPage title="Visão geral" subtitle="Números reais do banco de dados. Conteúdo de conversas não é exibido aqui.">
+      {aiAlert.length > 0 && (
+        <Link href="/admin/registros" data-testid="ai-alert" className="block rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 hover:border-red-300">
+          <strong className="block">A inteligência artificial falhou {aiAlert.length === 20 ? "20 vezes ou mais" : aiAlert.length === 1 ? "1 vez" : `${aiAlert.length} vezes`} nas últimas 24 horas.</strong>
+          <span className="mt-1 block">{aiAlert[0].message}</span>
+          <span className="mt-1 block text-xs text-red-800">Enquanto isso não for resolvido, os clientes veem o assistente como indisponível. Toque para ver os registros.</span>
+        </Link>
+      )}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Usuários" value={num(m.users_total)} hint={`${num(m.users_new_30d)} nos últimos 30 dias`} />
         <Stat label="Mecânicos / oficinas" value={`${num(m.mechanics)} / ${num(m.workshop_accounts ?? 0)}`} hint={m.suspended ? `${m.suspended} suspenso(s)` : undefined} />

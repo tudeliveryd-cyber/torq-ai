@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useKeepFormValues } from "@/lib/use-keep-form-values";
 import { updateAccount, type AccountState } from "@/app/actions/account";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -21,8 +22,9 @@ export function AccountForm({
   email: string;
 }) {
   const [state, action] = useActionState<AccountState, FormData>(updateAccount, {});
+  const keep = useKeepFormValues(Boolean(state.error), state);
   return (
-    <form action={action} className="space-y-5" noValidate>
+    <form ref={keep.ref} onSubmit={keep.onSubmit} action={action} className="space-y-5" noValidate>
       {state.ok && <Alert tone="success">{t.saved}</Alert>}
       {state.error === "name" && <Alert>{auth.errors.nameRequired}</Alert>}
       {state.error === "generic" && <Alert>{auth.errors.generic}</Alert>}

@@ -3,7 +3,7 @@ export const pt = {
   meta: {
     title: "TORQ AI — Inteligência automotiva para mecânicos e oficinas",
     description:
-      "Assistente técnico automotivo para carros, caminhões, ônibus, motos e máquinas agrícolas: investigação de sintomas, códigos OBD2 e J1939, análise de fotos e áudio, relatórios técnicos e gestão de oficina.",
+      "Assistente técnico automotivo para carros, caminhões, ônibus, motos e máquinas agrícolas: investigação de sintomas, códigos OBD2 e J1939, análise de fotos, ditado por voz, relatórios técnicos e gestão de oficina.",
   },
   nav: {
     assistant: "Assistente",
@@ -34,10 +34,10 @@ export const pt = {
     symptom: "O que está acontecendo?",
     symptomPlaceholder: "Ex.: luz da injeção acesa e motor falhando em marcha lenta",
     submit: "Iniciar diagnóstico",
-    hint: "Você poderá anexar fotos, áudio do motor e códigos OBD2 na conversa.",
+    hint: "Você poderá anexar fotos, ditar por voz e informar códigos OBD2 na conversa.",
     required: "Descreva o sintoma para continuar.",
   },
-  capabilities: ["Leves e pesados", "Códigos OBD2 e J1939", "Análise de fotos", "Análise de áudio", "Relatórios técnicos", "Português e espanhol"],
+  capabilities: ["Leves e pesados", "Códigos OBD2 e J1939", "Análise de fotos", "Ditado por voz", "Relatórios técnicos", "Português e espanhol"],
   features: {
     eyebrow: "Funcionalidades",
     title: "Um assistente técnico completo, do sintoma ao relatório.",
@@ -46,7 +46,7 @@ export const pt = {
       { icon: "search", title: "Investigação de sintomas", text: "Perguntas objetivas sobre quando, como e em que condição o problema aparece, como faria um técnico experiente." },
       { icon: "code", title: "Códigos OBD2 e J1939", text: "Códigos P, B, C e U de veículos leves e SPN/FMI de caminhões, ônibus e máquinas, com significado, causas comuns e a ordem de verificação." },
       { icon: "camera", title: "Diagnóstico por imagem", text: "Envie fotos do motor, painel, peças ou vazamentos. A análise descreve o que é visível e o que não pode ser afirmado." },
-      { icon: "audio", title: "Análise de áudio", text: "Grave o ruído do motor ou da suspensão. O assistente descreve o padrão do som e orienta a investigação." },
+      { icon: "audio", title: "Ditado por voz", text: "Com as mãos ocupadas, fale em vez de digitar. A sua descrição é transcrita e enviada ao assistente." },
       { icon: "wrench", title: "Procedimentos de verificação", text: "Passo a passo de testes, ferramentas necessárias e valores de referência quando aplicáveis." },
       { icon: "file", title: "Relatórios técnicos", text: "Gere um relatório com veículo, sintomas, hipóteses e recomendações para compartilhar ou arquivar." },
     ],
@@ -56,7 +56,7 @@ export const pt = {
     title: "Método antes de resposta.",
     steps: [
       { title: "Identifique o veículo", text: "Marca, modelo, ano e motorização. Veículos já cadastrados entram com todos os dados." },
-      { title: "Descreva o que acontece", text: "Texto, fotos, áudio ou código OBD2. O assistente pergunta o que falta para reduzir as hipóteses." },
+      { title: "Descreva o que acontece", text: "Texto, fotos, ditado por voz ou código OBD2. O assistente pergunta o que falta para reduzir as hipóteses." },
       { title: "Verifique com segurança", text: "Receba causas prováveis em ordem de probabilidade e os testes para confirmar cada uma." },
     ],
     sample: {
@@ -81,7 +81,7 @@ export const pt = {
     text: "Organize a investigação de cada carro, confirme as hipóteses com os testes certos e entregue um relatório profissional.",
     items: [
       "Histórico de diagnósticos de cada veículo atendido",
-      "Fotos, áudio do motor e códigos OBD2 na mesma conversa",
+      "Fotos, ditado por voz e códigos OBD2 na mesma conversa",
       "Relatório técnico em PDF para o cliente",
       "Funciona no celular, dentro da oficina",
     ],
@@ -106,7 +106,7 @@ export const pt = {
       "Cadastro de clientes e veículos",
       "Ordens de serviço e agenda",
       "Histórico de diagnósticos por veículo",
-      "Consultas técnicas para a equipe",
+      "Equipe com acesso a clientes, ordens de serviço e agenda",
     ],
     photoAlt: "Oficina mecânica com veículo no elevador",
     preview: {
@@ -161,6 +161,7 @@ export const pt = {
       reports: "Relatórios técnicos em PDF",
       workshop: "Oficina: clientes, ordens de serviço e agenda",
       team: "Equipe de até {n} pessoas",
+      workshopAccounts: "(contas do tipo Oficina)",
     },
     footnote: "*Sujeito à política de uso justo. Valores em dólares (US$).",
   },
@@ -170,7 +171,7 @@ export const pt = {
     items: [
       { q: "O TORQ AI substitui o diagnóstico do mecânico?", a: "Não. Ele organiza a investigação e indica causas prováveis, mas a confirmação depende da inspeção e dos testes que você faz no veículo. Sempre que algo não puder ser afirmado, o assistente diz isso claramente." },
       { q: "Existe plano grátis?", a: "Não. O TORQ AI é uma ferramenta profissional paga. Você cria a conta, escolhe o plano e o acesso ao assistente é liberado assim que o pagamento é confirmado." },
-      { q: "Preciso de um scanner OBD2?", a: "Não é obrigatório. Se você tiver o código, a análise fica mais precisa. Sem ele, o diagnóstico parte dos sintomas, fotos e áudio." },
+      { q: "Preciso de um scanner OBD2?", a: "Não é obrigatório. Se você tiver o código, a análise fica mais precisa. Sem ele, o diagnóstico parte dos sintomas e das fotos." },
       { q: "Funciona em qualquer marca?", a: "Sim. O assistente trabalha com carros, caminhonetes, caminhões, ônibus, motos e máquinas agrícolas de todas as marcas comercializadas no Brasil e no Paraguai." },
       { q: "Serve para oficina de caminhão e máquinas?", a: "Sim. O assistente conhece diesel pesado (common rail, turbo VGT, EGR, DPF, SCR com Arla 32), freio a ar, câmbios automatizados e elétrica 24V, e interpreta códigos J1939 (SPN/FMI). Caminhões, ônibus e máquinas agrícolas estão no plano TORQ HEAVY, que também inclui os veículos leves. Dados muito específicos de cada fabricante devem ser confirmados no manual ou no software da marca." },
       { q: "Posso usar no celular?", a: "Sim. O TORQ AI funciona no navegador e pode ser instalado na tela inicial do iPhone e do Android." },

@@ -89,13 +89,20 @@ const pillStyle: Record<Likelihood, { backgroundColor: string; color: string }> 
   low: { backgroundColor: C.mist, color: C.g600 },
 };
 
-// Logotipo oficial (gerado por scripts/marca/gerar-marca.py; proporção 360 x 282)
-const LOGO_FILE = path.join(process.cwd(), "lib", "pdf", "brand", "torq-ai-logo-pdf.png");
-const LOGO_RATIO = 360 / 282;
+// Logotipos oficiais v2 (gerados por scripts/marca/gerar-derivados-v2.py a partir de public/brand)
+const BRAND_DIR = path.join(process.cwd(), "lib", "pdf", "brand");
+const LOGOS = {
+  horizontal: { file: path.join(BRAND_DIR, "torq-ai-logo-pdf.png"), ratio: 720 / 169 },
+  horizontalHeavy: { file: path.join(BRAND_DIR, "torq-ai-heavy-pdf.png"), ratio: 720 / 187 },
+  symbol: { file: path.join(BRAND_DIR, "torq-ai-simbolo-pdf.png"), ratio: 192 / 156 },
+  symbolHeavy: { file: path.join(BRAND_DIR, "torq-ai-heavy-simbolo-pdf.png"), ratio: 192 / 161 },
+};
 
-function LogoMark({ size = 26 }: { size?: number }) {
+/** Logo no cabeçalho dos PDFs. "size" é a altura; contas do segmento de pesados usam a marca TORQ AI HEAVY. */
+function LogoMark({ size = 26, heavy = false, symbol = false }: { size?: number; heavy?: boolean; symbol?: boolean }) {
+  const logo = symbol ? (heavy ? LOGOS.symbolHeavy : LOGOS.symbol) : heavy ? LOGOS.horizontalHeavy : LOGOS.horizontal;
   // eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf não tem atributo alt
-  return <Image src={LOGO_FILE} style={{ width: size * LOGO_RATIO, height: size }} />;
+  return <Image src={logo.file} style={{ width: size * logo.ratio, height: size }} />;
 }
 
 function Bullets({ items }: { items: string[] }) {
@@ -113,6 +120,8 @@ function Bullets({ items }: { items: string[] }) {
 
 export interface ReportData {
   lang: "pt" | "es";
+  /** Conta do segmento de pesados: usa a marca TORQ AI HEAVY. */
+  heavy?: boolean;
   number: string;
   date: string;
   requester: string;
@@ -141,7 +150,7 @@ export function ReportDocument({ t, data }: { t: PdfStrings; data: ReportData })
         {/* Cabeçalho */}
         <View style={s.header} fixed>
           <View style={s.brandRow}>
-            <LogoMark size={58} />
+            <LogoMark size={34} heavy={data.heavy} />
           </View>
           <View style={s.headerRight}>
             <Text style={s.headerTitle}>{t.docTitle}</Text>
@@ -361,6 +370,8 @@ export interface OrderPdfStrings {
 
 export interface OrderPdfData {
   lang: "pt" | "es";
+  /** Conta do segmento de pesados: usa a marca TORQ AI HEAVY. */
+  heavy?: boolean;
   number: string;
   issued: string;
   workshop: { name: string; lines: string[] };
@@ -410,8 +421,8 @@ export function OrderDocument({ t, data }: { t: OrderPdfStrings; data: OrderPdfD
           <View>
             <Text style={[s.wordmark, { marginLeft: 0, fontSize: 14, letterSpacing: 0.4 }]}>{data.workshop.name}</Text>
             <View style={[s.brandRow, { marginTop: 4 }]}>
-              <LogoMark size={16} />
-              <Text style={{ color: "#A9AEB8", fontSize: 7, marginLeft: 4 }}>TORQ AI</Text>
+              <LogoMark size={16} symbol heavy={data.heavy} />
+              <Text style={{ color: "#A9AEB8", fontSize: 7, marginLeft: 4 }}>{data.heavy ? "TORQ AI HEAVY" : "TORQ AI"}</Text>
             </View>
           </View>
           <View style={s.headerRight}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useKeepFormValues } from "@/lib/use-keep-form-values";
 import { submitContact, type ContactState } from "@/app/actions/contact";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -9,9 +10,10 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
 export function ContactForm({ t, defaults }: { t: Dictionary["contact"]; defaults: { name?: string; email?: string; topic?: string } }) {
   const [state, action] = useActionState<ContactState, FormData>(submitContact, {});
+  const keep = useKeepFormValues(Boolean(state.error), state);
   if (state.ok) return <Alert tone="success">{fmt(t.sent, { email: state.email ?? "" })}</Alert>;
   return (
-    <form action={action} className="space-y-5">
+    <form ref={keep.ref} onSubmit={keep.onSubmit} action={action} className="space-y-5">
       {state.error && <Alert>{t.errors[state.error] ?? t.errors.generic}</Alert>}
       <div className="hidden" aria-hidden="true">
         <label>

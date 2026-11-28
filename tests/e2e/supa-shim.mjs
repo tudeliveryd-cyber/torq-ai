@@ -267,6 +267,16 @@ async function fkBetween(table, other) {
 }
 
 // ---------- RPC (funções do banco) ----------
+// Igual ao Supabase: a API devolve no máximo 1000 linhas por requisição ("Max rows"), mesmo que
+// a consulta peça mais. Somas e exportações precisam ler página por página.
+const MAX_ROWS = Number(process.env.SHIM_MAX_ROWS ?? 1000);
+function capRows(limit) {
+  const asked = / limit (\d+)/.exec(limit);
+  const offset = / offset (\d+)/.exec(limit);
+  const n = asked ? Math.min(Number(asked[1]), MAX_ROWS) : MAX_ROWS;
+  return ` limit ${n}${offset ? ` offset ${offset[1]}` : ""}`;
+}
+
 async function rpc(req, res, url) {
   const fn = url.pathname.replace("/rest/v1/rpc/", "");
   ident(fn);
@@ -284,7 +294,7 @@ async function rpc(req, res, url) {
     await client.query(`set local role ${role}`);
     await client.query("select set_config('request.jwt.claim.sub', $1, true)", [claims?.sub ?? ""]);
     let out;
-    if (meta.proretset) out = (await client.query(`select * from public.${ident(fn)}(${args})`, vals)).rows;
+    if (meta.proretset) out = (await client.query(`select * from public.${ident(fn)}(${args})`, vals)).rows.slice(0, MAX_ROWS);
     else {
       const r = (await client.query(`select public.${ident(fn)}(${args}) as r`, vals)).rows[0].r;
       out = meta.rt === "void" ? null : r;
@@ -336,8 +346,9 @@ async function rest(req, res, url) {
     if (k === "select") select = v;
     else if (k === "order") {
       order = " order by " + v.split(",").map((o) => { const [c, dir] = o.split("."); return `${ident(c)} ${dir === "desc" ? "desc" : "asc"}`; }).join(", ");
-    } else if (k === "limit") limit = ` limit ${parseInt(v, 10)}`;
-    else if (k === "columns" || k === "offset") continue;
+    } else if (k === "limit") limit = ` limit ${parseInt(v, 10)}${limit.includes(" offset ") ? limit.slice(limit.indexOf(" offset ")) : ""}`;
+    else if (k === "offset") limit = `${limit.split(" offset ")[0]} offset ${parseInt(v, 10)}`;
+    else if (k === "columns") continue;
     else if (k === "or") {
       const conds = splitTop(v.replace(/^\(|\)$/g, "")).map((c) => {
         const [col, op, ...r] = c.split(".");
@@ -361,6 +372,9 @@ async function rest(req, res, url) {
   const projection = [cols.includes("*") || cols.length === 0 ? "t.*" : cols.map((c) => `t.${ident(c)}`).join(", "), ...embedSql].join(", ");
   const prefer = req.headers.prefer || "";
   const wantsObject = (req.headers.accept || "").includes("vnd.pgrst.object");
+  // Igual ao PostgREST: sem "return=representation" a escrita usa "RETURNING 1" e, por isso,
+  // não exige permissão de leitura da linha gravada (só a regra de inserção/alteração).
+  const wantsRows = wantsObject || /return=representation/.test(prefer);
 
   const client = await pool.connect();
   try {
@@ -373,7 +387,7 @@ async function rest(req, res, url) {
       if (/count=exact/.test(prefer)) {
         count = Number((await client.query(`select count(*) from public.${ident(table)} t${whereSql}`, params)).rows[0].count);
       }
-      if (req.method === "GET") rows = (await client.query(`select ${projection} from public.${ident(table)} t${whereSql}${order}${limit}`, params)).rows;
+      if (req.method === "GET") rows = (await client.query(`select ${projection} from public.${ident(table)} t${whereSql}${order}${capRows(limit)}`, params)).rows;
     } else if (req.method === "POST") {
       const body = await readBody(req);
       const items = Array.isArray(body) ? body : [body];
@@ -381,16 +395,23 @@ async function rest(req, res, url) {
       for (const item of items) {
         const keys = Object.keys(item);
         const vals = keys.map((k) => item[k]);
-        const sql = `with t as (insert into public.${ident(table)} (${keys.map(ident).join(",")}) values (${keys.map((_, i) => `$${i + 1}`).join(",")}) returning *) select ${projection} from t`;
-        rows.push(...(await client.query(sql, vals)).rows);
+        const insert = `insert into public.${ident(table)} (${keys.map(ident).join(",")}) values (${keys.map((_, i) => `$${i + 1}`).join(",")})`;
+        if (wantsRows) rows.push(...(await client.query(`with t as (${insert} returning *) select ${projection} from t`, vals)).rows);
+        else rows.push(...(await client.query(`${insert} returning 1 as ok`, vals)).rows);
       }
     } else if (req.method === "PATCH") {
       const body = await readBody(req);
       const keys = Object.keys(body);
       const sets = keys.map((k, i) => `${ident(k)} = $${params.length + i + 1}`).join(", ");
-      rows = (await client.query(`with t as (update public.${ident(table)} t set ${sets}${whereSql} returning *) select ${projection} from t`, [...params, ...keys.map((k) => body[k])])).rows;
+      const update = `update public.${ident(table)} t set ${sets}${whereSql}`;
+      const values = [...params, ...keys.map((k) => body[k])];
+      rows = wantsRows
+        ? (await client.query(`with t as (${update} returning *) select ${projection} from t`, values)).rows
+        : (await client.query(`${update} returning 1 as ok`, values)).rows;
     } else if (req.method === "DELETE") {
-      rows = (await client.query(`with t as (delete from public.${ident(table)} t${whereSql} returning *) select ${projection} from t`, params)).rows;
+      rows = wantsRows
+        ? (await client.query(`with t as (delete from public.${ident(table)} t${whereSql} returning *) select ${projection} from t`, params)).rows
+        : (await client.query(`delete from public.${ident(table)} t${whereSql} returning 1 as ok`, params)).rows;
     }
     await client.query("commit");
     log(req.method, table, url.search, rows?.length);

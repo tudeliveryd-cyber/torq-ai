@@ -116,6 +116,7 @@ export function Chat({
   const conversationId = useRef<string | null>(conversation?.id ?? null);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(initialDiagnosis);
   const [diagnosisAt, setDiagnosisAt] = useState<string | null>(initialDiagnosisAt);
+  const latestDiagnosisAt = useRef<string | null>(initialDiagnosisAt);
   const [diagState, setDiagState] = useState<DiagnosisState>("idle");
   const [drawer, setDrawer] = useState(false);
 
@@ -129,10 +130,21 @@ export function Chat({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ conversationId: id }),
       });
-      if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as { diagnosis: Diagnosis; updatedAt: string };
-      setDiagnosis(data.diagnosis);
-      setDiagnosisAt(data.updatedAt);
+      if (!res.ok) {
+        // Lê o corpo para liberar a conexão. 400 e 402 significam que não há ficha a gerar
+        // (nenhuma resposta nova, ou conta sem plano): não é uma falha para mostrar ao usuário.
+        await res.text().catch(() => "");
+        setDiagState(res.status === 400 || res.status === 402 ? "idle" : "error");
+        return;
+      }
+      const data = (await res.json()) as { diagnosis: Diagnosis | null; updatedAt: string | null };
+      // diagnosis nulo: nenhuma resposta nova desde a última ficha (mantém a que está na tela).
+      // Duas atualizações podem se cruzar: vale sempre a ficha mais recente.
+      if (data.diagnosis && data.updatedAt && (!latestDiagnosisAt.current || new Date(data.updatedAt) >= new Date(latestDiagnosisAt.current))) {
+        latestDiagnosisAt.current = data.updatedAt;
+        setDiagnosis(data.diagnosis);
+        setDiagnosisAt(data.updatedAt);
+      }
       setDiagState("idle");
     } catch {
       setDiagState("error");
@@ -280,7 +292,10 @@ export function Chat({
     setReportState("loading");
     try {
       const res = await fetch(`/api/reports/${id}`);
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) {
+        await res.text().catch(() => "");
+        throw new Error(String(res.status));
+      }
       const blob = await res.blob();
       const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "relatorio-torq-ai.pdf";
       const url = URL.createObjectURL(blob);

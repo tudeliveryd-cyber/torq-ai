@@ -24,7 +24,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ con
   if (!isSupabaseConfigured) return fail("not_configured", 503);
   const user = await getUser();
   if (!user) return fail("unauthorized", 401);
-  if ((await getProfile())?.suspended) return fail("account_suspended", 403);
+  const account = await getProfile();
+  if (account?.suspended) return fail("account_suspended", 403);
   const { conversationId } = await params;
   if (!isUuid(conversationId)) return fail("not_found", 404);
 
@@ -74,6 +75,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ con
   const fuelLabel = (f: string | null) => (f && f in t.app.garage.fuels ? t.app.garage.fuels[f as keyof typeof t.app.garage.fuels] : f);
   const data: ReportData = {
     lang: locale,
+    heavy: account?.segment === "heavy",
     number,
     date: new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "es-PY", { dateStyle: "long", timeStyle: "short", timeZone: "America/Asuncion" }).format(now),
     requester: (profile as { full_name?: string } | null)?.full_name ?? "",

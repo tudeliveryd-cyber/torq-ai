@@ -8,7 +8,7 @@ import { EditClient, ShopVehicleForm, type ShopClient } from "@/components/works
 import { deleteClient } from "@/app/actions/workshop";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import { getMyWorkshop, shopDate, shopMoney, shopVehicleLabel, workshopTz, type ShopVehicle } from "@/lib/workshop";
+import { getMyWorkshop, shopDate, shopMoney, shopVehicleLabel, usageUnit, workshopTz, type ShopVehicle } from "@/lib/workshop";
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -57,7 +57,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <li key={v.id}>
                 <Link href={`/oficina/veiculos/${v.id}`} className="block rounded-xl border border-mist-200 bg-white p-4 hover:border-graphite-500">
                   <p className="font-medium">{v.make} {v.model} {v.year ?? ""}</p>
-                  <p className="mt-0.5 text-sm text-graphite-500">{[v.plate, v.engine, v.mileage != null ? `${v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} km` : null].filter(Boolean).join(" · ") || "—"}</p>
+                  <p className="mt-0.5 text-sm text-graphite-500">{[t.app.garage.categories[v.category as keyof typeof t.app.garage.categories] ?? null, v.plate, v.engine, v.mileage != null ? `${v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} ${usageUnit(v.category)}` : null].filter(Boolean).join(" · ") || "—"}</p>
                 </Link>
               </li>
             ))}

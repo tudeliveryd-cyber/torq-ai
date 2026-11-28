@@ -5,23 +5,37 @@ import { Input } from "@/components/ui/field";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getMyWorkshop, shopVehicleLabel } from "@/lib/workshop";
+import { cleanQuery, clientSearchFilters, PAGE_SIZE, pageFrom } from "@/lib/workshop-search";
+import { Pager } from "@/components/workshop/pager";
 
-export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; p?: string }> }) {
   const [{ t }, mine, sp] = await Promise.all([getDictionary(), getMyWorkshop(), searchParams]);
   if (!mine?.workshop) return null; // o layout mostra o cadastro da oficina
   const ws = mine.workshop;
   const w = t.app.workshop;
-  const q = (sp.q ?? "").replace(/[,()%*\\]/g, " ").trim().slice(0, 60);
+  const q = cleanQuery(sp.q);
+  const page = pageFrom(sp.p);
   const supabase = await createClient();
 
-  let query = supabase.from("clients").select("id, name, phone, shop_vehicles(make, model, year, plate)").eq("workshop_id", ws.id).order("name").limit(200);
+  // Lista paginada, com o total, para que nenhum cliente fique fora da tela sem aviso
+  const base = () =>
+    supabase
+      .from("clients")
+      .select("id, name, phone, shop_vehicles(make, model, year, plate)", { count: "exact" })
+      .eq("workshop_id", ws.id)
+      .order("name")
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  let res;
   if (q) {
-    const { data: byPlate } = await supabase.from("shop_vehicles").select("client_id").eq("workshop_id", ws.id).ilike("plate", `%${q}%`).limit(50);
-    const ids = [...new Set((byPlate ?? []).map((v) => v.client_id))];
-    query = query.or([`name.ilike.%${q}%`, `phone.ilike.%${q}%`, ids.length ? `id.in.(${ids.join(",")})` : ""].filter(Boolean).join(","));
+    const f = await clientSearchFilters(supabase, ws.id, q);
+    res = await base().or(f.normalized);
+    if (res.error) res = await base().or(f.legacy); // coluna de busca sem acentos ainda não criada
+  } else {
+    res = await base();
   }
-  const { data } = await query;
-  const clients = data ?? [];
+  const clients = res.data ?? [];
+  const total = res.count ?? clients.length;
+  const hrefFor = (n: number) => `/oficina/clientes?${new URLSearchParams({ ...(q ? { q } : {}), ...(n > 1 ? { p: String(n) } : {}) }).toString()}`;
 
   return (
     <div className="space-y-6">
@@ -42,7 +56,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       </div>
 
       {clients.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-mist-300 bg-white px-6 py-12 text-center text-sm text-graphite-600">{w.clients.empty}</p>
+        <p className="rounded-xl border border-dashed border-mist-300 bg-white px-6 py-12 text-center text-sm text-graphite-600">{q ? w.list.noResults : w.clients.empty}</p>
       ) : (
         <ul className="divide-y divide-mist-200 overflow-hidden rounded-xl border border-mist-200 bg-white">
           {clients.map((c) => {
@@ -59,6 +73,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           })}
         </ul>
       )}
+      <Pager page={page} pageSize={PAGE_SIZE} total={total} hrefFor={hrefFor} labels={w.list} />
     </div>
   );
 }

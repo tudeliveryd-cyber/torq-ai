@@ -1,5 +1,5 @@
 import Image from "next/image";
-import simbolo from "@/public/brand/torq-ai-logo-fundo-escuro.png";
+import logo from "@/public/brand/torq-ai-logo-horizontal.png";
 
 /**
  * Tela de carregamento com a marca. Aparece ao abrir o aplicativo instalado (PWA)
@@ -9,7 +9,7 @@ import simbolo from "@/public/brand/torq-ai-logo-fundo-escuro.png";
 export function SplashScreen() {
   return (
     <div className="torq-splash" aria-hidden="true">
-      <Image src={simbolo} alt="" priority sizes="180px" className="torq-splash-logo" />
+      <Image src={logo} alt="" sizes="240px" className="torq-splash-logo" />
       <span className="torq-splash-bar">
         <span />
       </span>

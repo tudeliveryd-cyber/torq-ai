@@ -1,32 +1,63 @@
 import Link from "next/link";
 import clsx from "clsx";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getMyWorkshop, shopDate, shopMoney, shopVehicleLabel, workshopTz } from "@/lib/workshop";
+import { cleanQuery, clientSearchFilters, PAGE_SIZE, pageFrom } from "@/lib/workshop-search";
+import { Pager } from "@/components/workshop/pager";
+import { Input } from "@/components/ui/field";
 
 const ACTIVE = ["open", "in_progress", "waiting_parts", "ready"];
 const STATUSES = ["open", "in_progress", "waiting_parts", "ready", "delivered", "canceled"];
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ s?: string; q?: string; p?: string }> }) {
   const [{ t, locale }, mine, sp] = await Promise.all([getDictionary(), getMyWorkshop(), searchParams]);
   if (!mine?.workshop) return null; // o layout mostra o cadastro da oficina
   const ws = mine.workshop;
   const w = t.app.workshop;
   const tz = workshopTz(ws.country);
-  const filter = sp.s && (STATUSES.includes(sp.s) || sp.s === "all") ? sp.s : "active";
+  const q = cleanQuery(sp.q);
+  // Com busca, o padrão é procurar em todas as situações
+  const filter = sp.s && (STATUSES.includes(sp.s) || sp.s === "all" || sp.s === "active") ? sp.s : q ? "all" : "active";
+  const page = pageFrom(sp.p);
   const supabase = await createClient();
-  let q = supabase
+
+  // Busca por número da OS, nome do cliente ou placa
+  let match: string | null = null;
+  let noMatch = false;
+  if (q) {
+    const parts: string[] = [];
+    const digits = q.replace(/^#/, "");
+    if (/^\d{1,9}$/.test(digits)) parts.push(`number.eq.${Number(digits)}`);
+    const f = await clientSearchFilters(supabase, ws.id, q);
+    const byClient = () => supabase.from("clients").select("id").eq("workshop_id", ws.id).limit(200);
+    let cres = await byClient().or(f.normalized);
+    if (cres.error) cres = await byClient().or(f.legacy);
+    const clientIds = ((cres.data ?? []) as { id: string }[]).map((c) => c.id);
+    if (clientIds.length) parts.push(`client_id.in.(${clientIds.join(",")})`);
+    const { data: vs } = await supabase.from("shop_vehicles").select("id").eq("workshop_id", ws.id).ilike("plate", `%${q}%`).limit(200);
+    const vehicleIds = ((vs ?? []) as { id: string }[]).map((v) => v.id);
+    if (vehicleIds.length) parts.push(`vehicle_id.in.(${vehicleIds.join(",")})`);
+    if (parts.length) match = parts.join(",");
+    else noMatch = true;
+  }
+
+  let query = supabase
     .from("service_orders")
-    .select("id, number, status, total, opened_at, clients(name), shop_vehicles(make, model, year, plate)")
+    .select("id, number, status, total, opened_at, clients(name), shop_vehicles(make, model, year, plate)", { count: "exact" })
     .eq("workshop_id", ws.id)
     .order("opened_at", { ascending: false })
-    .limit(300);
-  if (filter === "active") q = q.in("status", ACTIVE);
-  else if (filter !== "all") q = q.eq("status", filter);
-  const { data } = await q;
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  if (filter === "active") query = query.in("status", ACTIVE);
+  else if (filter !== "all") query = query.eq("status", filter);
+  if (match) query = query.or(match);
+  const { data, count } = noMatch ? { data: [], count: 0 } : await query;
   const orders = data ?? [];
+  const total = count ?? orders.length;
+  const hrefFor = (n: number, status = filter) =>
+    `/oficina/os?${new URLSearchParams({ s: status, ...(q ? { q } : {}), ...(n > 1 ? { p: String(n) } : {}) }).toString()}`;
   const tabs = [
     { k: "active", label: w.orders.filterActive },
     ...STATUSES.map((s) => ({ k: s, label: w.orders.status[s] })),
@@ -44,11 +75,15 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </ButtonLink>
         )}
       </div>
+      <form className="relative" role="search" action="/oficina/os">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
+        <Input name="q" defaultValue={sp.q ?? ""} placeholder={w.list.searchOrders} aria-label={w.list.searchOrders} className="h-10 w-full pl-9 sm:w-96" />
+      </form>
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {tabs.map((x) => (
           <Link
             key={x.k}
-            href={`/oficina/os?s=${x.k}`}
+            href={hrefFor(1, x.k)}
             aria-current={filter === x.k ? "true" : undefined}
             className={clsx("shrink-0 rounded-full border px-3 py-1.5 text-sm", filter === x.k ? "border-graphite bg-graphite text-white" : "border-mist-200 bg-white text-graphite-600 hover:border-graphite-500")}
           >
@@ -58,7 +93,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </div>
 
       {orders.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-mist-300 bg-white px-6 py-12 text-center text-sm text-graphite-600">{w.orders.empty}</p>
+        <p className="rounded-xl border border-dashed border-mist-300 bg-white px-6 py-12 text-center text-sm text-graphite-600">{q ? w.list.noResults : w.orders.empty}</p>
       ) : (
         <ul className="divide-y divide-mist-200 overflow-hidden rounded-xl border border-mist-200 bg-white">
           {orders.map((o) => {
@@ -83,6 +118,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           })}
         </ul>
       )}
+      <Pager page={page} pageSize={PAGE_SIZE} total={total} hrefFor={(n) => hrefFor(n)} labels={w.list} />
     </div>
   );
 }

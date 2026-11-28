@@ -187,10 +187,11 @@ Modelo completo em `.env.example`.
    9. `supabase/migrations/20261128000009_novos_precos.sql`
    10. `supabase/migrations/20261128000010_tipos_de_veiculo.sql`
    11. `supabase/migrations/20261128000011_plano_heavy.sql`
+   12. `supabase/migrations/20261128000012_correcoes_auditoria.sql` (correções da auditoria: vencimento da assinatura na hora, reserva de uso contra chamadas pagas sem plano e excesso de cota, limite de anexos, OS entregue travada, busca sem acento, índices). Pode ser rodada mais de uma vez. Publique o código antes: ele funciona com e sem esta migração.
 3. Rode `scripts/auditoria-banco.sql` e confira cada bloco com o "esperado".
 4. **Authentication > URL Configuration:** Site URL = `https://app.SEUDOMINIO`; Redirect URLs = `https://app.SEUDOMINIO/**` (e `http://localhost:3000/**` para testes).
 5. **Authentication > Providers > Email:** "Confirm email" ligado.
-6. **Authentication > Emails > Templates:** cole `supabase/templates/confirmar-cadastro.html` (Confirm signup) e `redefinir-senha.html` (Reset password); assuntos em `supabase/templates/README.md`.
+6. **Authentication > Emails > Templates:** cole `supabase/templates/confirmar-cadastro.html` (Confirm signup) e `redefinir-senha.html` (Reset password); assuntos em `supabase/templates/README.md`. Os modelos foram atualizados com o logo oficial v2: se já tinham sido colados antes, cole de novo.
 7. **Authentication > Emails > SMTP Settings:** SMTP próprio (o envio padrão tem limite baixo).
 8. **Storage:** confira o bucket `attachments` como *Private*.
 9. **Primeiro administrador:** cadastre-se pelo sistema publicado, confirme o e-mail e rode no SQL Editor:

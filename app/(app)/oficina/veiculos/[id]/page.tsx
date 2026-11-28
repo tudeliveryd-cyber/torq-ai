@@ -4,7 +4,7 @@ import { BackLink } from "@/components/app/back-link";
 import { ShopVehicleForm } from "@/components/workshop/client-forms";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import { getMyWorkshop, shopDate, shopMoney, workshopTz, type ShopVehicle } from "@/lib/workshop";
+import { getMyWorkshop, shopDate, shopMoney, usageUnit, workshopTz, type ShopVehicle } from "@/lib/workshop";
 
 export default async function ShopVehiclePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,7 +31,9 @@ export default async function ShopVehiclePage({ params }: { params: Promise<{ id
       <div>
         <p className="eyebrow text-[11px] text-graphite-500">{w.vehicles.title}</p>
         <h1 className="h-display mt-1 text-2xl">{v.make} {v.model} {v.year ?? ""}</h1>
-        <p className="mt-1 text-sm text-graphite-600">{[v.plate, v.vin, v.engine].filter(Boolean).join(" · ") || "—"}</p>
+        <p className="mt-1 text-sm text-graphite-600">
+          {[t.app.garage.categories[v.category as keyof typeof t.app.garage.categories] ?? null, v.plate, v.vin, v.engine, v.mileage != null ? `${v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} ${usageUnit(v.category)}` : null].filter(Boolean).join(" · ") || "—"}
+        </p>
       </div>
 
       {mine!.canWrite && (
@@ -58,7 +60,7 @@ export default async function ShopVehiclePage({ params }: { params: Promise<{ id
                       {w.orders.status[o.status]} · <span className="font-mono">{shopMoney(Number(o.total), ws.currency, locale)}</span>
                     </span>
                   </div>
-                  {o.mileage != null && <p className="mt-1 text-xs text-graphite-500">{o.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} km</p>}
+                  {o.mileage != null && <p className="mt-1 text-xs text-graphite-500">{o.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {usageUnit(v.category)}</p>}
                   {o.complaint && <p className="mt-2 text-sm"><span className="text-graphite-500">{w.fields.complaint}: </span>{o.complaint}</p>}
                   {o.diagnosis && <p className="mt-1 text-sm"><span className="text-graphite-500">{w.fields.diagnosis}: </span>{o.diagnosis}</p>}
                   {(o.service_order_items ?? []).length > 0 && (

@@ -3,6 +3,7 @@ import { CalendarPlus, FilePlus2, UserPlus } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { addDays, getMyWorkshop, localDay, monthRange, shopMoney, shopTime, shopVehicleLabel, workshopTz, zonedToUtc } from "@/lib/workshop";
 
 export default async function WorkshopHome() {
@@ -15,7 +16,7 @@ export default async function WorkshopHome() {
   const range = monthRange(today.slice(0, 7), tz);
   const supabase = await createClient();
 
-  const [{ data: appts }, { count: openCount }, { data: delivered }, { count: clientCount }, { data: recent }] = await Promise.all([
+  const [{ data: appts }, { count: openCount }, delivered, { count: clientCount }, { data: recent }] = await Promise.all([
     supabase
       .from("appointments")
       .select("id, title, starts_at, status, clients(name), shop_vehicles(make, model, year, plate)")
@@ -24,7 +25,10 @@ export default async function WorkshopHome() {
       .lt("starts_at", zonedToUtc(addDays(today, 1), "00:00", tz).toISOString())
       .order("starts_at"),
     supabase.from("service_orders").select("id", { count: "exact", head: true }).eq("workshop_id", ws.id).in("status", ["open", "in_progress", "waiting_parts", "ready"]),
-    supabase.from("service_orders").select("total").eq("workshop_id", ws.id).eq("status", "delivered").gte("closed_at", range.from).lt("closed_at", range.to),
+    // Página por página: a API devolve no máximo 1000 linhas por consulta
+    fetchAll((a, b) =>
+      supabase.from("service_orders").select("total", { count: "exact" }).eq("workshop_id", ws.id).eq("status", "delivered").gte("closed_at", range.from).lt("closed_at", range.to).order("id").range(a, b),
+    ),
     supabase.from("clients").select("id", { count: "exact", head: true }).eq("workshop_id", ws.id),
     supabase
       .from("service_orders")
@@ -33,16 +37,18 @@ export default async function WorkshopHome() {
       .order("opened_at", { ascending: false })
       .limit(6),
   ]);
-  const revenue = (delivered ?? []).reduce((s, o) => s + Number(o.total), 0);
+  // Leitura incompleta: mostra um traço em vez de um faturamento menor que o real
+  const revenue = delivered.complete ? delivered.rows.reduce((s, o) => s + Number(o.total), 0) : null;
 
   const stats = [
     { label: w.home.openOrders, value: String(openCount ?? 0) },
-    { label: w.home.monthRevenue, value: shopMoney(revenue, ws.currency, locale) },
+    { label: w.home.monthRevenue, value: revenue === null ? "—" : shopMoney(revenue, ws.currency, locale) },
     { label: w.home.clients, value: String(clientCount ?? 0) },
   ];
 
   return (
     <div className="space-y-8">
+      <h1 className="sr-only">{ws.name}</h1>
       {mine!.canWrite && (
         <div className="flex flex-wrap gap-2">
           <ButtonLink href="/oficina/os/nova" size="sm"><FilePlus2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{w.home.newOrder}</ButtonLink>

@@ -101,7 +101,7 @@ export function AppShell({
         </Link>
       </header>
 
-      <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-64">{children}</div>
+      <main className="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-64">{children}</main>
 
       {/* Navegação inferior (celular) */}
       <nav

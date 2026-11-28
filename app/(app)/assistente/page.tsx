@@ -4,6 +4,8 @@ import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient, requireUser } from "@/lib/supabase/server";
 import { getUsage } from "@/lib/usage";
+import { getMyWorkshop } from "@/lib/workshop";
+import { fmt } from "@/lib/i18n/format";
 import { vehicleLabel, type Vehicle } from "@/lib/supabase/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,6 +27,20 @@ export default async function NewChatPage({ searchParams }: { searchParams: Prom
 
   if (usage?.plan.id === "free") {
     const d = t.app.dashboard;
+    const mine = await getMyWorkshop();
+    if (mine?.workshop && mine.role === "staff") {
+      // Integrante da equipe de uma oficina: a área da oficina está liberada; a IA é individual
+      return (
+        <section className="mx-auto max-w-xl rounded-xl border border-mist-200 bg-white p-8 text-center" data-testid="team-notice">
+          <h1 className="h-display text-2xl">{fmt(d.teamTitle, { name: mine.workshop.name })}</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-graphite-600">{d.teamText}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <ButtonLink href="/oficina">{d.teamCta}</ButtonLink>
+            <ButtonLink href="/conta/assinatura" variant="secondary">{d.teamPlans}</ButtonLink>
+          </div>
+        </section>
+      );
+    }
     return (
       <section className="mx-auto max-w-xl rounded-xl border border-mist-200 bg-white p-8 text-center">
         <h1 className="h-display text-2xl">{d.noPlanTitle}</h1>

@@ -6,8 +6,10 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { getLocale } from "@/lib/i18n/server";
 import { getOpenAI, isOpenAIConfigured, OPENAI_MODEL } from "@/lib/ai/openai";
 import { buildChatRequest } from "@/lib/ai/chat";
-import { classifyAiError, clientErrorCode, logAiFailure } from "@/lib/ai/errors";
-import { countLastMinute, FAIR_USE_MONTHLY, getUsage, PER_MINUTE_LIMIT } from "@/lib/usage";
+import { classifyAiError, clientErrorCode } from "@/lib/ai/errors";
+import { reportAiFailure } from "@/lib/ai/report-failure";
+import { extractJ1939 } from "@/lib/obd/j1939";
+import { beginUsage, countLastMinute, FAIR_USE_MONTHLY, finishUsage, getUsage, PER_MINUTE_LIMIT } from "@/lib/usage";
 import { MAX_IMAGES_PER_MESSAGE } from "@/lib/media/config";
 import { downloadBytes, sniffImage, type AttachmentRow } from "@/lib/media/server";
 import { isHeavy, type Conversation, type Message, type Profile, type Vehicle } from "@/lib/supabase/types";
@@ -181,7 +183,16 @@ export async function POST(request: NextRequest) {
   // Grava a mensagem do usuário
   const { data: userMessage, error: insertError } = await supabase
     .from("messages")
-    .insert({ conversation_id: conversation.id, role: "user", content: messageText, obd_codes: codes.map((c) => c.code) })
+    .insert({
+      conversation_id: conversation.id,
+      role: "user",
+      content: messageText,
+      // Códigos OBD2 e, para o plano de pesados, códigos J1939 (SPN/FMI) citados na mensagem
+      obd_codes: [
+        ...codes.map((c) => c.code),
+        ...(usage.plan.allow_heavy === true ? extractJ1939(messageText, locale).map((c) => (c.fmi != null ? `SPN ${c.spn} FMI ${c.fmi}` : `SPN ${c.spn}`)) : []),
+      ],
+    })
     .select("id")
     .single();
   if (insertError || !userMessage) {
@@ -202,7 +213,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const rollback = async () => {
+  const rollbackMessage = async () => {
     // Os anexos voltam a ficar pendentes (o usuário pode tentar de novo)
     if (attachments.length) {
       await supabase.from("attachments").update({ message_id: null, conversation_id: null }).in("id", attachments.map((a) => a.id));
@@ -211,12 +222,27 @@ export async function POST(request: NextRequest) {
     if (createdConversation) await supabase.from("conversations").delete().eq("id", conversation.id);
   };
 
+  // Reserva a consulta no banco, sob trava por usuário: pedidos simultâneos não ultrapassam
+  // a cota do plano nem o limite por minuto. Se a resposta falhar, a reserva é devolvida.
+  const reservation = await beginUsage(supabase);
+  if (!reservation.ok) {
+    await rollbackMessage();
+    const denied = reservation.error === "busy" || reservation.error === "no_new_reply" ? "rate_limited" : reservation.error;
+    return fail(denied, { rate_limited: 429, account_suspended: 403, unauthorized: 401, no_plan: 402, limit_reached: 402 }[denied]);
+  }
+  const ticket = reservation.ticket;
+
+  const rollback = async () => {
+    await finishUsage(supabase, ticket, { success: false });
+    await rollbackMessage();
+  };
+
   let stream: AsyncIterable<ResponseStreamEvent>;
   try {
     stream = await getOpenAI().responses.create(params, { signal: request.signal });
   } catch (err) {
     const failure = classifyAiError(err);
-    logAiFailure("Falha ao iniciar a resposta do assistente", failure);
+    await reportAiFailure("Falha ao iniciar a resposta do assistente", failure);
     await rollback();
     const code = clientErrorCode(failure.kind);
     return fail(code, code === "service_unavailable" ? 503 : 502);
@@ -235,11 +261,11 @@ export async function POST(request: NextRequest) {
             controller.enqueue(encoder.encode(event.delta));
           } else if (event.type === "response.failed" || event.type === "error") {
             failed = true;
-            logAiFailure("A OpenAI encerrou a resposta com erro", { kind: "server", message: JSON.stringify(event).slice(0, 500) });
+            await reportAiFailure("A OpenAI encerrou a resposta com erro", { kind: "server", message: JSON.stringify(event).slice(0, 500) });
           } else if (event.type === "response.completed" && event.response?.usage) {
             tokens = { input: event.response.usage.input_tokens ?? 0, output: event.response.usage.output_tokens ?? 0 };
           } else if (event.type === "response.incomplete") {
-            logAiFailure("Resposta incompleta (limite de tokens ou filtro)", {
+            await reportAiFailure("Resposta incompleta (limite de tokens ou filtro)", {
               kind: "invalid_output",
               message: JSON.stringify(event.response?.incomplete_details ?? {}),
             });
@@ -247,19 +273,19 @@ export async function POST(request: NextRequest) {
         }
       } catch (err) {
         // Interrompido pelo usuário ou falha no meio da resposta: guarda o que já chegou.
-        if (!request.signal.aborted) logAiFailure("Falha durante o streaming", classifyAiError(err));
+        if (!request.signal.aborted) await reportAiFailure("Falha durante o streaming", classifyAiError(err));
       } finally {
         const content = text.trim();
         if (content && !(failed && content.length < 20)) {
           await supabase
             .from("messages")
             .insert({ conversation_id: conversation.id, role: "assistant", content, model: OPENAI_MODEL });
-          await supabase.from("usage_events").insert({
-            kind: "assistant_reply",
-            conversation_id: conversation.id,
+          await finishUsage(supabase, ticket, {
+            success: true,
+            conversationId: conversation.id,
             model: OPENAI_MODEL,
-            input_tokens: tokens?.input ?? null,
-            output_tokens: tokens?.output ?? null,
+            inputTokens: tokens?.input ?? null,
+            outputTokens: tokens?.output ?? null,
           });
         } else {
           await rollback();

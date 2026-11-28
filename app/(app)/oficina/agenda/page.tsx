@@ -5,6 +5,7 @@ import { buttonClass } from "@/components/ui/button";
 import { AppointmentForm, AppointmentStatus } from "@/components/workshop/agenda";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
+import { pickerClients } from "@/lib/workshop-search";
 import { addDays, getMyWorkshop, localDay, shopTime, shopVehicleLabel, shopWeekday, weekStart, workshopTz, zonedToUtc, type ShopVehicle } from "@/lib/workshop";
 
 export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
@@ -17,7 +18,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const start = weekStart(sp.semana && /^\d{4}-\d{2}-\d{2}$/.test(sp.semana) ? sp.semana : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const supabase = await createClient();
-  const [{ data: appts }, { data: clients }, { data: vehicles }] = await Promise.all([
+  const [{ data: appts }, { clients: picker, total: totalClients }] = await Promise.all([
     supabase
       .from("appointments")
       .select("id, title, starts_at, ends_at, status, notes, clients(name), shop_vehicles(make, model, year, plate)")
@@ -25,8 +26,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       .gte("starts_at", zonedToUtc(start, "00:00", tz).toISOString())
       .lt("starts_at", zonedToUtc(addDays(start, 7), "00:00", tz).toISOString())
       .order("starts_at"),
-    supabase.from("clients").select("id, name").eq("workshop_id", ws.id).order("name").limit(1000),
-    supabase.from("shop_vehicles").select("id, client_id, make, model, year, plate").eq("workshop_id", ws.id).limit(3000),
+    pickerClients(supabase, ws.id, { limit: 30 }),
   ]);
   const byDay = new Map<string, NonNullable<typeof appts>>();
   for (const a of appts ?? []) {
@@ -84,8 +84,9 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           <h2 className="mb-4 font-semibold">{w.agenda.new}</h2>
           <AppointmentForm
             t={w}
-            clients={clients ?? []}
-            vehicles={(vehicles ?? []).map((v) => ({ id: v.id, client_id: v.client_id, label: shopVehicleLabel(v) }))}
+            clients={picker.map((c) => ({ id: c.id, name: c.name }))}
+            vehicles={picker.flatMap((c) => c.vehicles.map((v) => ({ id: v.id, client_id: c.id, label: v.label })))}
+            totalClients={totalClients}
             defaultDate={start <= today && today < addDays(start, 7) ? today : start}
           />
         </section>

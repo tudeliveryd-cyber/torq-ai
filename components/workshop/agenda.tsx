@@ -1,9 +1,9 @@
 "use client";
 
-import { createAppointment, setAppointmentStatus } from "@/app/actions/workshop";
+import { createAppointment, searchPickerClients, setAppointmentStatus } from "@/app/actions/workshop";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { ClientVehiclePicker, WsForm } from "@/components/workshop/ui";
+import { ClientVehiclePicker, pickerLabels, WsForm } from "@/components/workshop/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 import { useTransition } from "react";
 
@@ -14,11 +14,13 @@ export function AppointmentForm({
   clients,
   vehicles,
   defaultDate,
+  totalClients,
 }: {
   t: W;
   clients: { id: string; name: string }[];
   vehicles: { id: string; client_id: string; label: string }[];
   defaultDate: string;
+  totalClients?: number;
 }) {
   const f = t.fields;
   return (
@@ -41,7 +43,7 @@ export function AppointmentForm({
           </Select>
         </Field>
       </div>
-      <ClientVehiclePicker clients={clients} vehicles={vehicles} labels={{ client: f.client, vehicle: f.vehicle, none: f.none }} required={false} />
+      <ClientVehiclePicker clients={clients} vehicles={vehicles} labels={pickerLabels(t, clients.length, totalClients)} required={false} total={totalClients} search={searchPickerClients} />
       <Field label={f.notes}>
         <Input name="notes" maxLength={1000} />
       </Field>

@@ -2,6 +2,7 @@ import "server-only";
 import { DIAGNOSIS_MODEL, getOpenAI, safetyId } from "./openai";
 import { vehicleContext } from "./system-prompt";
 import { extractCodes } from "@/lib/obd/codes";
+import { extractJ1939 } from "@/lib/obd/j1939";
 import type { Diagnosis } from "./diagnosis-types";
 import type { Locale } from "@/lib/i18n/config";
 import type { Vehicle } from "@/lib/supabase/types";
@@ -142,11 +143,30 @@ Regras:
   // Garante a definição SAE de referência para os códigos conhecidos
   const allText = transcript.map((m) => m.content).join("\n");
   const known = new Map(extractCodes(allText, locale).map((c) => [c.code, c]));
+  // Códigos J1939 (SPN/FMI) de veículos pesados citados na conversa, com a referência do TORQ AI
+  const j1939Label = (spn: number, fmi: number | null) => (fmi != null ? `SPN ${spn} FMI ${fmi}` : `SPN ${spn}`);
+  const heavyKnown = new Map(
+    extractJ1939(allText, locale).map((c) => [
+      j1939Label(c.spn, c.fmi),
+      [c.spnDef, c.fmi != null && c.fmiDef ? `FMI ${c.fmi}: ${c.fmiDef}` : null].filter(Boolean).join(" · ") || null,
+    ]),
+  );
   parsed.codes = parsed.codes.map((c) => {
+    const heavy = /SPN\s*[:#nº°.]*\s*(\d{1,6})(?:\D{0,6}FMI\s*[:#nº°.]*\s*(\d{1,2}))?/i.exec(c.code);
+    if (heavy) {
+      const label = j1939Label(Number(heavy[1]), heavy[2] != null ? Number(heavy[2]) : null);
+      // Sem FMI no código devolvido pela IA: usa a referência do mesmo SPN citado na conversa, se houver
+      const ref = heavyKnown.get(label) ?? [...heavyKnown.entries()].find(([k]) => k.startsWith(`SPN ${heavy[1]} `) || k === `SPN ${heavy[1]}`)?.[1] ?? null;
+      return { code: label, meaning: c.meaning, reference: ref, scope: undefined };
+    }
     const code = c.code.toUpperCase().replace(/\s/g, "");
     const ref = known.get(code);
     return { code, meaning: c.meaning, reference: ref?.definition ?? null, scope: ref?.scope };
   });
+  // Um código SPN/FMI citado pelo usuário nunca fica fora da ficha, mesmo que a IA não o liste
+  for (const [label, reference] of heavyKnown) {
+    if (!parsed.codes.some((c) => c.code === label)) parsed.codes.push({ code: label, meaning: "", reference, scope: undefined });
+  }
   (parsed as Diagnosis & { _usage?: { input: number; output: number } })._usage = {
     input: response.usage?.input_tokens ?? 0,
     output: response.usage?.output_tokens ?? 0,

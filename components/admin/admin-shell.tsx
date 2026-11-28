@@ -90,7 +90,7 @@ export function AdminShell({ email, children }: { email: string; children: React
         </div>
       )}
 
-      <div className="lg:pl-64">{children}</div>
+      <main className="lg:pl-64">{children}</main>
     </div>
   );
 }

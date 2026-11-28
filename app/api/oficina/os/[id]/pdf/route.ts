@@ -5,7 +5,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { isUuid } from "@/lib/validations/common";
 import { orderPdfStrings } from "@/lib/pdf/strings";
 import { renderOrder, type OrderPdfData } from "@/lib/pdf/report-document";
-import { getMyWorkshop, numTag, shopDate, shopMoney, workshopTz, type ShopVehicle } from "@/lib/workshop";
+import { getMyWorkshop, numTag, shopDate, shopMoney, usageUnit, workshopTz, type ShopVehicle } from "@/lib/workshop";
 import { logEvent } from "@/lib/log";
 
 export const runtime = "nodejs";
@@ -19,7 +19,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!isSupabaseConfigured) return fail("not_configured", 503);
   const user = await getUser();
   if (!user) return fail("unauthorized", 401);
-  if ((await getProfile())?.suspended) return fail("account_suspended", 403);
+  const account = await getProfile();
+  if (account?.suspended) return fail("account_suspended", 403);
   const { id } = await params;
   if (!isUuid(id)) return fail("not_found", 404);
 
@@ -50,13 +51,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const data: OrderPdfData = {
     lang: locale,
+    heavy: account?.segment === "heavy",
     number: String(order.number).padStart(5, "0"),
     issued: new Intl.DateTimeFormat(numTag(locale), { dateStyle: "long", timeStyle: "short", timeZone: tz }).format(new Date()),
     workshop: { name: ws.name, lines: [ws.legal_id, ws.phone, ws.email, [ws.address, ws.city].filter(Boolean).join(" · ")].filter(Boolean) as string[] },
     client: { name: c.name, lines: [c.document, c.phone, c.email].filter(Boolean) as string[] },
     vehicle: {
       title: `${v.make} ${v.model}${v.year ? ` ${v.year}` : ""}`,
-      lines: [v.plate, v.vin && `VIN ${v.vin}`, [v.engine, fuel].filter(Boolean).join(" · "), km != null ? `${nf(km)} km` : null].filter(Boolean) as string[],
+      lines: [v.plate, v.vin && `VIN ${v.vin}`, [v.engine, fuel].filter(Boolean).join(" · "), km != null ? `${nf(km)} ${usageUnit(v.category)}` : null].filter(Boolean) as string[],
     },
     status: w.orders.status[order.status],
     opened: shopDate(order.opened_at, locale, tz),

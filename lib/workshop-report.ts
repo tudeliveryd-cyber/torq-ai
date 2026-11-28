@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { monthRange } from "@/lib/workshop";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 export interface MonthReport {
   opened: number;
@@ -19,19 +20,33 @@ export interface MonthReport {
 /** Indicadores reais do mês (no fuso da oficina) calculados a partir das ordens e da agenda. */
 export async function monthReport(supabase: SupabaseClient, workshopId: string, month: string, tz: string): Promise<MonthReport> {
   const { from, to } = monthRange(month, tz);
-  const [{ data: opened }, { data: delivered }, { data: appts }] = await Promise.all([
-    supabase.from("service_orders").select("status").eq("workshop_id", workshopId).gte("opened_at", from).lt("opened_at", to).limit(10000),
-    supabase
-      .from("service_orders")
-      .select("id, number, closed_at, total, clients(name), shop_vehicles(make, model, year, plate), service_order_items(kind, description, quantity, unit_price)")
-      .eq("workshop_id", workshopId)
-      .eq("status", "delivered")
-      .gte("closed_at", from)
-      .lt("closed_at", to)
-      .order("closed_at")
-      .limit(10000),
-    supabase.from("appointments").select("status").eq("workshop_id", workshopId).gte("starts_at", from).lt("starts_at", to).limit(10000),
+  // Lê página por página: a API devolve no máximo 1000 linhas por consulta, e um mês movimentado
+  // pode ter mais ordens do que isso. Com leitura incompleta o relatório não é exibido (melhor um
+  // erro visível do que um faturamento errado).
+  const [openedAll, deliveredAll, apptsAll] = await Promise.all([
+    fetchAll((a, b) =>
+      supabase.from("service_orders").select("status", { count: "exact" }).eq("workshop_id", workshopId).gte("opened_at", from).lt("opened_at", to).order("id").range(a, b),
+    ),
+    fetchAll((a, b) =>
+      supabase
+        .from("service_orders")
+        .select("id, number, closed_at, total, clients(name), shop_vehicles(make, model, year, plate), service_order_items(kind, description, quantity, unit_price)", { count: "exact" })
+        .eq("workshop_id", workshopId)
+        .eq("status", "delivered")
+        .gte("closed_at", from)
+        .lt("closed_at", to)
+        .order("closed_at")
+        .order("id")
+        .range(a, b),
+    ),
+    fetchAll((a, b) =>
+      supabase.from("appointments").select("status", { count: "exact" }).eq("workshop_id", workshopId).gte("starts_at", from).lt("starts_at", to).order("id").range(a, b),
+    ),
   ]);
+  if (!openedAll.complete || !deliveredAll.complete || !apptsAll.complete) throw new Error("report_incomplete");
+  const opened = openedAll.rows;
+  const delivered = deliveredAll.rows;
+  const appts = apptsAll.rows;
 
   const byStatus: Record<string, number> = {};
   for (const o of opened ?? []) byStatus[o.status] = (byStatus[o.status] ?? 0) + 1;

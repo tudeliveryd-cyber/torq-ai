@@ -10,9 +10,17 @@ import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 import type { AccountType, Plan, Segment } from "@/lib/supabase/types";
 
-export function planFeatures(plan: Plan, f: Dictionary["pricing"]["features"]) {
+/**
+ * Recursos listados no cartão do plano. A área da oficina e a equipe só valem para contas do tipo
+ * Oficina: para uma conta Mecânico essas linhas não aparecem; no site público (tipo ainda não
+ * escolhido), aparecem com a indicação de que são para contas Oficina.
+ */
+export function planFeatures(plan: Plan, f: Dictionary["pricing"]["features"], accountType?: AccountType) {
+  const forMechanic = accountType === "mechanic";
+  const shared = !accountType && (plan.account_types ?? []).includes("mechanic") && (plan.account_types ?? []).includes("workshop");
+  const workshop = plan.allow_workshop && !forMechanic;
   return [
-    ...(plan.allow_heavy ? [f.allBusiness] : []),
+    ...(plan.allow_heavy && !forMechanic ? [f.allBusiness] : []),
     plan.monthly_queries === null ? f.unlimitedQueries : fmt(f.queries, { n: plan.monthly_queries }),
     plan.max_vehicles === null ? f.unlimitedVehicles : fmt(f.vehicles, { n: plan.max_vehicles }),
     f.obd,
@@ -20,8 +28,8 @@ export function planFeatures(plan: Plan, f: Dictionary["pricing"]["features"]) {
     f.history,
     ...(plan.allow_media ? [f.media] : []),
     ...(plan.allow_reports ? [f.reports] : []),
-    ...(plan.allow_workshop ? [f.workshop] : []),
-    ...(plan.allow_workshop && plan.max_team_members > 1 ? [fmt(f.team, { n: plan.max_team_members })] : []),
+    ...(workshop ? [shared ? `${f.workshop} ${f.workshopAccounts}` : f.workshop] : []),
+    ...(workshop && plan.max_team_members > 1 ? [shared ? `${fmt(f.team, { n: plan.max_team_members })} ${f.workshopAccounts}` : fmt(f.team, { n: plan.max_team_members })] : []),
   ];
 }
 
@@ -143,7 +151,7 @@ export function Pricing({
                 <span className="text-sm text-graphite-500">{interval === "year" ? t.perYear : t.perMonth}</span>
               </p>
               <ul className="mt-6 flex-1 space-y-3 border-t border-mist-200 pt-6">
-                {planFeatures(p, t.features).map((f) => (
+                {planFeatures(p, t.features, accountType).map((f) => (
                   <li key={f} className="flex items-start gap-2.5 text-sm">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />
                     {f}

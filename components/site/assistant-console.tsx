@@ -44,10 +44,7 @@ export function AssistantConsole({ t, locale }: { t: Dictionary["console"]; loca
     >
       <div className="flex items-center justify-between border-b border-mist-200 px-5 py-3">
         <span className="eyebrow text-graphite-600">{t.label}</span>
-        <span className="flex items-center gap-1.5 font-mono text-[11px] text-graphite-500">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-          online
-        </span>
+        <span className="font-mono text-[11px] text-graphite-500">OBD2 · J1939</span>
       </div>
 
       <div className="space-y-4 p-5">

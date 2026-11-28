@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useKeepFormValues } from "@/lib/use-keep-form-values";
 import { createVehicle, updateVehicle, type VehicleState } from "@/app/actions/vehicles";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -28,13 +29,14 @@ export function VehicleForm({
 }) {
   const action = vehicle ? updateVehicle.bind(null, vehicle.id) : createVehicle;
   const [state, formAction] = useActionState<VehicleState, FormData>(action, {});
+  const keep = useKeepFormValues(Boolean(state.error || state.fieldErrors), state);
   const fe = state.fieldErrors ?? {};
   const f = t.fields;
   const maxYear = new Date().getFullYear() + 1;
   const [category, setCategory] = useState<string>(vehicle?.category ?? "car");
 
   return (
-    <form action={formAction} className="space-y-6" noValidate>
+    <form ref={keep.ref} onSubmit={keep.onSubmit} action={formAction} className="space-y-6" noValidate>
       {conversationId && <input type="hidden" name="conversationId" value={conversationId} />}
       {state.error === "limit" && <Alert>{fmt(t.limitReached, { max: state.limit ?? 1 })}</Alert>}
       {state.error === "generic" && <Alert>{t.errors.generic}</Alert>}

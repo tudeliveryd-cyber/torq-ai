@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -42,6 +44,12 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ["@react-pdf/renderer"],
   images: { formats: ["image/avif", "image/webp"] },
+  env: {
+    // Foto real da página inicial: só é pedida ao navegador se o arquivo existir em public/images
+    NEXT_PUBLIC_HERO_PHOTO: existsSync(path.join(process.cwd(), "public", "images", "hero-engine.jpg")) ? "1" : "",
+  },
+  // Título e descrição da página sempre no <head>, antes do conteúdo (sem envio em etapas)
+  htmlLimitedBots: /.*/,
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

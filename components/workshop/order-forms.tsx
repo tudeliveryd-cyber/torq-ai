@@ -2,10 +2,10 @@
 
 import { useTransition } from "react";
 import { Loader2, Plus, X } from "lucide-react";
-import { addOrderItem, createOrder, removeOrderItem, updateOrder } from "@/app/actions/workshop";
+import { addOrderItem, createOrder, removeOrderItem, searchPickerClients, updateOrder } from "@/app/actions/workshop";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { ClientVehiclePicker, WsForm } from "@/components/workshop/ui";
+import { ClientVehiclePicker, pickerLabels, WsForm } from "@/components/workshop/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
 type W = Dictionary["app"]["workshop"];
@@ -31,6 +31,7 @@ export function NewOrderForm({
   vehicles,
   conversations,
   defaultClient,
+  totalClients,
   submit,
 }: {
   t: W;
@@ -38,11 +39,19 @@ export function NewOrderForm({
   vehicles: { id: string; client_id: string; label: string }[];
   conversations: Conv[];
   defaultClient?: string;
+  totalClients?: number;
   submit: string;
 }) {
   return (
     <WsForm action={createOrder} errors={t.errors}>
-      <ClientVehiclePicker clients={clients} vehicles={vehicles} labels={{ client: t.fields.client, vehicle: t.fields.vehicle, none: t.fields.none }} defaultClient={defaultClient} />
+      <ClientVehiclePicker
+        clients={clients}
+        vehicles={vehicles}
+        labels={pickerLabels(t, clients.length, totalClients)}
+        defaultClient={defaultClient}
+        total={totalClients}
+        search={searchPickerClients}
+      />
       <Field label={t.fields.complaint}>
         <textarea name="complaint" rows={3} maxLength={2000} className={textarea} />
       </Field>

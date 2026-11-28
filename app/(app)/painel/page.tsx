@@ -6,6 +6,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 import { getUsage } from "@/lib/usage";
+import { getMyWorkshop } from "@/lib/workshop";
 import { vehicleLabel, type Conversation, type Vehicle } from "@/lib/supabase/types";
 import { formatDate, formatRelative } from "@/lib/format";
 
@@ -17,14 +18,17 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DashboardPage() {
   const user = await requireUser("/painel");
   const supabase = await createClient();
-  const [{ t, locale }, profile, usage, { data: vehicles }, { data: conversations }] = await Promise.all([
+  const [{ t, locale }, profile, usage, mine, { data: vehicles }, { data: conversations }] = await Promise.all([
     getDictionary(),
     getProfile(),
     getUsage(supabase, user.id),
+    getMyWorkshop(),
     supabase.from("vehicles").select("*").order("created_at", { ascending: false }).limit(4),
     supabase.from("conversations").select("*").order("updated_at", { ascending: false }).limit(5),
   ]);
   const d = t.app.dashboard;
+  // Integrante da equipe de uma oficina (não é o responsável): a tela explica o que está liberado
+  const staffOf = mine?.workshop && mine.role === "staff" ? mine.workshop.name : null;
   const firstName = profile?.full_name?.split(" ")[0];
   const isWorkshop = profile?.account_type === "workshop";
   const pct = usage?.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
@@ -54,13 +58,26 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      {usage?.plan.id === "free" && (
+      {usage?.plan.id === "free" && !staffOf && (
         <section className="flex flex-col gap-4 rounded-xl border border-accent/60 bg-accent/10 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold">{d.noPlanTitle}</h2>
             <p className="mt-1 text-[15px] text-graphite-600">{d.noPlanText}</p>
           </div>
           <ButtonLink href="/conta/assinatura" className="shrink-0 self-start sm:self-center">{d.noPlanCta}</ButtonLink>
+        </section>
+      )}
+
+      {usage?.plan.id === "free" && staffOf && (
+        <section className="flex flex-col gap-4 rounded-xl border border-mist-200 bg-white p-6 sm:flex-row sm:items-center sm:justify-between" data-testid="team-notice">
+          <div>
+            <h2 className="font-semibold">{fmt(d.teamTitle, { name: staffOf })}</h2>
+            <p className="mt-1 text-[15px] text-graphite-600">{d.teamText}</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2 self-start sm:self-center">
+            <ButtonLink href="/oficina">{d.teamCta}</ButtonLink>
+            <ButtonLink href="/conta/assinatura" variant="secondary">{d.teamPlans}</ButtonLink>
+          </div>
         </section>
       )}
 

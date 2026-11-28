@@ -9,7 +9,7 @@ import { safeNext } from "@/lib/validations/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
-  return { title: t.auth.login.submit, robots: { index: false } };
+  return { title: t.auth.login.submit, robots: { index: false }, alternates: { canonical: "/entrar" } };
 }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string }> }) {

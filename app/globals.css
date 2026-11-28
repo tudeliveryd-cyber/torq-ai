@@ -68,7 +68,7 @@
   }
   html.torq-ready .torq-splash { animation: torq-splash-out 0.35s ease forwards; }
 }
-.torq-splash-logo { width: 168px; height: auto; animation: torq-pulse 1.6s ease-in-out infinite; }
+.torq-splash-logo { width: 240px; max-width: 70vw; height: auto; animation: torq-pulse 1.6s ease-in-out infinite; }
 .torq-splash-bar { position: relative; width: 128px; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
 .torq-splash-bar > span { position: absolute; inset: 0 auto 0 0; width: 33%; border-radius: 999px; background: #FFC21A; animation: torq-bar 1.1s ease-in-out infinite; }
 @keyframes torq-splash-out { to { opacity: 0; visibility: hidden; } }

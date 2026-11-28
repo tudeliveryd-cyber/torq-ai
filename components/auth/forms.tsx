@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { useKeepFormValues } from "@/lib/use-keep-form-values";
 import clsx from "clsx";
 import { Building2, Car, MailCheck, Truck, Wrench } from "lucide-react";
 import { requestPasswordReset, signIn, signUp, updatePassword, type AuthState } from "@/app/actions/auth";
@@ -92,6 +93,7 @@ export function SignupForm({
   defaultSegment?: "light" | "heavy";
 }) {
   const [state, action] = useActionState<AuthState, FormData>(signUp, {});
+  const keep = useKeepFormValues(Boolean(state.error), state);
   const [type, setType] = useState<"mechanic" | "workshop">(defaultType);
   const [segment, setSegment] = useState<"light" | "heavy">(defaultSegment);
 
@@ -110,7 +112,7 @@ export function SignupForm({
   return (
     <>
       {google && <GoogleButton t={t} next={next} />}
-      <form action={action} className="space-y-5" noValidate>
+      <form ref={keep.ref} onSubmit={keep.onSubmit} action={action} className="space-y-5" noValidate>
         <input type="hidden" name="next" value={next} />
         {state.error && <Alert>{t.errors[state.error]}</Alert>}
         <fieldset>

@@ -1,9 +1,11 @@
 /* TORQ AI — service worker.
- * Guarda apenas arquivos estáticos (scripts, estilos, fontes, ícones) e uma página offline.
- * Nunca guarda páginas com dados do usuário nem respostas da API. */
-const VERSION = "torq-v3";
+ * Faz uma única coisa: mostrar a página "sem conexão" quando o aparelho está sem internet.
+ * Com internet, não intercepta nada: páginas, scripts, estilos e imagens são carregados
+ * direto pelo navegador. Nunca guarda páginas com dados do usuário nem respostas da API. */
+const VERSION = "torq-v4";
 const OFFLINE = "/offline.html";
-const PRECACHE = [OFFLINE, "/brand/torq-ai-logo-fundo-escuro.png", "/icons/icon-192.png", "/icons/icon-512.png"];
+/* Arquivos da página offline (logo oficial e ícones do aplicativo). */
+const PRECACHE = [OFFLINE, "/brand/torq-ai-logo-horizontal.webp", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -15,31 +17,20 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-const isStatic = (url) =>
-  url.origin === self.location.origin && (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/brand/") || /\.(woff2?|png|svg|ico)$/.test(url.pathname));
-
 self.addEventListener("fetch", (event) => {
+  // Aparelho com internet: deixa o navegador trabalhar sozinho
+  if (!self.navigator || self.navigator.onLine !== false) return;
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
+  // Sem internet: a navegação mostra a página offline
   if (req.mode === "navigate") {
     event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
     return;
   }
-  if (isStatic(url)) {
-    event.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ||
-          fetch(req).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(VERSION).then((c) => c.put(req, copy));
-            }
-            return res;
-          }),
-      ),
-    );
+  // Sem internet: arquivos da página offline vêm da cópia guardada
+  if (url.origin === self.location.origin && PRECACHE.includes(url.pathname)) {
+    event.respondWith(caches.match(url.pathname).then((hit) => hit || fetch(req)));
   }
 });

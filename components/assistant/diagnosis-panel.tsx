@@ -288,7 +288,7 @@ export function DiagnosisDrawer({
                 {t.updating}
               </span>
             ) : updatedAt ? (
-              <span className="text-xs text-graphite-500">{fmt(t.updated, { time: formatRelative(updatedAt, locale) })}</span>
+              <span className="text-xs text-graphite-500" suppressHydrationWarning>{fmt(t.updated, { time: formatRelative(updatedAt, locale) })}</span>
             ) : null}
           </div>
 

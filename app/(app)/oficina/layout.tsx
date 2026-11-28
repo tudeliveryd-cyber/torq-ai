@@ -43,7 +43,7 @@ export default async function WorkshopLayout({ children }: { children: React.Rea
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-mist-200">
               <Wrench className="h-6 w-6 text-graphite-600" strokeWidth={1.5} aria-hidden="true" />
             </span>
-            <p className="mx-auto mt-4 max-w-sm text-graphite-600">{w.planRequired}</p>
+            <p className="mx-auto mt-4 max-w-sm text-graphite-600">{profile?.segment === "heavy" ? w.planRequiredHeavy : w.planRequired}</p>
             <ButtonLink href="/conta/assinatura" className="mt-6">{w.seePlans}</ButtonLink>
           </section>
         )}

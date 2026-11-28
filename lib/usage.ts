@@ -22,10 +22,34 @@ export function currentPeriod(now = new Date()) {
   return { periodStart, resetsAt };
 }
 
+/**
+ * Assinatura que deixou de valer: o período pago terminou e a carência passou, ou foi
+ * cancelada e chegou ao fim do período. Conferido na hora, para que o plano não continue
+ * liberado enquanto a rotina diária não atualiza o cadastro.
+ */
+export async function subscriptionLapsed(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  const { data: sub } = await supabase
+    .from("subscriptions")
+    .select("status, current_period_end, cancel_at_period_end")
+    .eq("user_id", userId)
+    .in("status", ["active", "past_due"])
+    .order("current_period_end", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const row = sub as { current_period_end: string | null; cancel_at_period_end: boolean | null } | null;
+  if (!row?.current_period_end) return false;
+  const end = new Date(row.current_period_end).getTime();
+  if (end > Date.now()) return false;
+  if (row.cancel_at_period_end) return true;
+  const { data: settings } = await supabase.from("billing_settings").select("grace_days").eq("id", 1).maybeSingle();
+  const grace = Number((settings as { grace_days: number | null } | null)?.grace_days ?? 7);
+  return end + grace * 86_400_000 <= Date.now();
+}
+
 export async function getUsage(supabase: SupabaseClient, userId: string): Promise<Usage | null> {
   const { periodStart, resetsAt } = currentPeriod();
 
-  const [{ data: profile }, { count }] = await Promise.all([
+  const [{ data: profile }, { count }, lapsed] = await Promise.all([
     supabase.from("profiles").select("plan_id, plans(*)").eq("id", userId).maybeSingle(),
     supabase
       .from("usage_events")
@@ -33,10 +57,16 @@ export async function getUsage(supabase: SupabaseClient, userId: string): Promis
       .eq("user_id", userId)
       .eq("kind", "assistant_reply")
       .gte("created_at", periodStart.toISOString()),
+    subscriptionLapsed(supabase, userId),
   ]);
 
-  const plan = (profile as { plans: Plan | null } | null)?.plans;
+  let plan = (profile as { plans: Plan | null } | null)?.plans;
   if (!plan) return null;
+  if (lapsed && plan.id !== "free") {
+    // Assinatura vencida: vale a conta sem plano, mesmo que o cadastro ainda mostre o plano antigo
+    const { data: free } = await supabase.from("plans").select("*").eq("id", "free").maybeSingle();
+    plan = (free as Plan | null) ?? { ...plan, id: "free", monthly_queries: 0, allow_media: false, allow_reports: false, allow_workshop: false, allow_heavy: false };
+  }
 
   const used = count ?? 0;
   const limit = plan.monthly_queries;
@@ -63,9 +93,69 @@ export async function countLastMinute(supabase: SupabaseClient, userId: string, 
 
 /** Máximo de transcrições por minuto por usuário. */
 export const TRANSCRIPTIONS_PER_MINUTE = 6;
+/** Máximo de fichas de diagnóstico geradas por minuto por usuário. */
+export const DIAGNOSES_PER_MINUTE = 6;
 
 export async function getPlanFeatures(supabase: SupabaseClient, userId: string) {
-  const { data } = await supabase.from("profiles").select("plan_id, plans(allow_media, allow_reports, allow_heavy)").eq("id", userId).maybeSingle();
-  const plan = (data as { plans: Pick<Plan, "allow_media" | "allow_reports" | "allow_heavy"> | null } | null)?.plans;
+  const [{ data }, lapsed] = await Promise.all([
+    supabase.from("profiles").select("plan_id, plans(allow_media, allow_reports, allow_heavy)").eq("id", userId).maybeSingle(),
+    subscriptionLapsed(supabase, userId),
+  ]);
+  const plan = lapsed ? null : (data as { plans: Pick<Plan, "allow_media" | "allow_reports" | "allow_heavy"> | null } | null)?.plans;
   return { allowMedia: !!plan?.allow_media, allowReports: !!plan?.allow_reports, allowHeavy: !!plan?.allow_heavy };
+}
+
+export type UsageKind = "assistant_reply" | "diagnosis";
+export type UsageDenied = "unauthorized" | "account_suspended" | "no_plan" | "limit_reached" | "rate_limited" | "busy" | "no_new_reply";
+export type UsageReservation = { ok: true; ticket: number | null } | { ok: false; error: UsageDenied };
+
+/**
+ * Reserva uma chamada paga à IA no banco, antes de fazê-la. A reserva é feita sob trava por usuário,
+ * então pedidos simultâneos não ultrapassam a cota do plano, o limite por minuto nem geram duas
+ * fichas para a mesma resposta. Enquanto o banco não tiver a função (migração 12), devolve
+ * ticket nulo e vale a conferência feita pelo próprio servidor.
+ */
+export async function beginUsage(supabase: SupabaseClient, kind: UsageKind = "assistant_reply", conversationId: string | null = null): Promise<UsageReservation> {
+  const { data, error } = await supabase.rpc("usage_begin", { p_kind: kind, p_conversation: conversationId });
+  if (error || !data) return { ok: true, ticket: null };
+  const r = data as { ok: boolean; id?: number; error?: UsageDenied };
+  if (r.ok && typeof r.id === "number") return { ok: true, ticket: r.id };
+  if (!r.ok && r.error) return { ok: false, error: r.error };
+  return { ok: true, ticket: null };
+}
+
+/** Confirma a chamada reservada (com o consumo) ou a devolve quando a IA falhou. */
+export async function finishUsage(
+  supabase: SupabaseClient,
+  ticket: number | null,
+  outcome:
+    | { success: true; kind?: UsageKind; conversationId: string; model: string; inputTokens: number | null; outputTokens: number | null }
+    | { success: false },
+) {
+  if (ticket === null) {
+    // Sem a função no banco: a chamada é registrada só quando deu certo (comportamento anterior)
+    if (outcome.success) {
+      await supabase.from("usage_events").insert({
+        kind: outcome.kind ?? "assistant_reply",
+        conversation_id: outcome.conversationId,
+        model: outcome.model,
+        input_tokens: outcome.inputTokens,
+        output_tokens: outcome.outputTokens,
+      });
+    }
+    return;
+  }
+  if (outcome.success) {
+    await supabase.rpc("usage_finish", {
+      p_id: ticket,
+      p_success: true,
+      p_kind: outcome.kind ?? "assistant_reply",
+      p_conversation: outcome.conversationId,
+      p_model: outcome.model,
+      p_input_tokens: outcome.inputTokens,
+      p_output_tokens: outcome.outputTokens,
+    });
+  } else {
+    await supabase.rpc("usage_finish", { p_id: ticket, p_success: false });
+  }
 }

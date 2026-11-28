@@ -412,7 +412,7 @@ with sync_playwright() as p:
     pg.goto(BASE + "/oficina/clientes?q=ABC", wait_until="networkidle")
     check("busca de cliente pela placa", "João Cliente" in main_text(pg))
     pg.goto(BASE + "/oficina/clientes?q=inexistente", wait_until="networkidle")
-    check("busca sem resultado", "Nenhum cliente" in main_text(pg))
+    check("busca sem resultado", "Nenhum resultado para a busca" in main_text(pg))
 
     pg.goto(client_url, wait_until="networkidle")
     pg.click("a:has-text('Nova OS')")
