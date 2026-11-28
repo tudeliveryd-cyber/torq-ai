@@ -125,7 +125,8 @@ export async function updatePlan(_: AdminState, fd: FormData): Promise<AdminStat
       allow_media: fd.get("allow_media") === "on",
       allow_reports: fd.get("allow_reports") === "on",
       allow_workshop: fd.get("allow_workshop") === "on",
-      active: d.id === "free" ? true : fd.get("active") === "on",
+      // "free" é o estado de conta sem plano: nunca aparece para venda
+      active: d.id === "free" ? false : fd.get("active") === "on",
     })
     .eq("id", d.id);
   if (error) return fail("Não foi possível salvar o plano.");

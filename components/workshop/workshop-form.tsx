@@ -11,7 +11,7 @@ export function WorkshopForm({ t, workshop, submit, disabled }: { t: Dictionary[
   const f = t.fields;
   return (
     <WsForm action={saveWorkshop} errors={t.errors} saved={t.saved}>
-      <fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2">
+      <fieldset disabled={disabled} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={f.name} className="sm:col-span-2">
           <Input name="name" defaultValue={workshop?.name} required minLength={2} maxLength={120} />
         </Field>

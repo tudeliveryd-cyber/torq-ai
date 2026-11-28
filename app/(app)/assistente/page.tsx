@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Chat } from "@/components/assistant/chat";
+import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient, requireUser } from "@/lib/supabase/server";
 import { getUsage } from "@/lib/usage";
@@ -21,6 +22,17 @@ export default async function NewChatPage({ searchParams }: { searchParams: Prom
   ]);
   const vehicles = (data ?? []) as Vehicle[];
   const preselected = vehicles.find((v) => v.id === sp.veiculo)?.id ?? (vehicles.length === 1 ? vehicles[0].id : null);
+
+  if (usage?.plan.id === "free") {
+    const d = t.app.dashboard;
+    return (
+      <section className="mx-auto max-w-xl rounded-xl border border-mist-200 bg-white p-8 text-center">
+        <h1 className="h-display text-2xl">{d.noPlanTitle}</h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-graphite-600">{t.app.assistant.errors.no_plan}</p>
+        <ButtonLink href="/conta/assinatura" className="mt-6">{d.noPlanCta}</ButtonLink>
+      </section>
+    );
+  }
 
   return (
     <Chat

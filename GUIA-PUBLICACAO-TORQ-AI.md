@@ -42,7 +42,7 @@ vercel.json      região São Paulo e rotina diária
 | Contas | Cadastro, confirmação de e-mail, login, recuperação de senha, Google opcional, idioma, exportação e exclusão da conta |
 | Painel | Consultas do mês, veículos, consultas recentes, avisos de cobrança |
 | Assistente técnico | Conversa com método de diagnóstico, OBD2 (103 códigos), ficha estruturada, fotos (sem GPS), ditado por voz, relatório PDF, histórico |
-| Garagem | Veículos do motorista com histórico de consultas |
+| Veículos | Veículos atendidos, com histórico de consultas |
 | Oficina (PRO/BUSINESS) | Clientes, veículos, ordens de serviço com itens e PDF, agenda, relatórios com CSV, equipe |
 | Assinaturas | Pedido, cobrança, confirmação manual, renovação, carência, bloqueio, cancelamento, histórico |
 | Administração | Métricas, consumo e custo estimado da IA, usuários, suspensão, cortesias, planos, cobranças, suporte, registros de erro |
@@ -54,7 +54,7 @@ vercel.json      região São Paulo e rotina diária
 ## 2. Site institucional e acesso ao painel
 
 - `https://SEUDOMINIO` mostra o site (apresentação, planos, termos, privacidade, contato).
-- Os botões **Entrar**, **Começar grátis** e **Assinar PLANO** levam a `https://app.SEUDOMINIO/...` automaticamente
+- Os botões **Entrar**, **Assinar** e **Assinar PLANO** levam a `https://app.SEUDOMINIO/...` automaticamente
   (o `middleware.ts` redireciona; o plano escolhido acompanha o cadastro).
 - `https://app.SEUDOMINIO` abre o painel (ou o login, se a pessoa não estiver conectada).
 - O painel administrativo fica em `https://app.SEUDOMINIO/admin` e só abre para administradores (para os demais, página 404).
@@ -65,7 +65,7 @@ vercel.json      região São Paulo e rotina diária
 
 ## 3. Cadastro, login, recuperação de senha e permissões
 
-- **Cadastro:** nome, e-mail, senha (mín. 8 caracteres) e tipo de conta (motorista ou mecânico). O Supabase envia o e-mail
+- **Cadastro:** nome, e-mail, senha (mín. 8 caracteres) (toda conta é profissional: mecânico ou oficina). O Supabase envia o e-mail
   de confirmação; o link (modelo próprio em `supabase/templates/`) funciona mesmo se aberto em outro aparelho.
 - **Login:** e-mail e senha (Google opcional com `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=true`, depois de configurado no Supabase).
 - **Recuperação de senha:** e-mail com link → tela "Redefinir senha".
@@ -107,10 +107,12 @@ vercel.json      região São Paulo e rotina diária
 
 | Plano | Mensal / anual (US$) | Consultas/mês | Veículos | Fotos, voz e PDF | Oficina | Equipe |
 |---|---|---|---|---|---|---|
-| TORQ FREE | grátis | 10 | 1 | — | — | — |
-| TORQ PLUS | 7,90 / 79 | 150 | 5 | sim | — | — |
+| TORQ START | 9,90 / 99 | 150 | ilimitados | sim | — | — |
 | TORQ PRO | 19,90 / 199 | 600 | ilimitados | sim | sim | só o responsável |
 | TORQ BUSINESS | 49,90 / 499 | uso justo | ilimitados | sim | sim | até 5 pessoas |
+
+Não há plano grátis. Quem cria conta fica **sem plano ativo** (aguardando pagamento): entra no sistema, escolhe o plano e vê as instruções de pagamento, mas o assistente só é liberado depois que o administrador confirma o pagamento ou concede o plano.
+O TORQ AI é vendido para **mecânicos e oficinas** (o cadastro não pergunta mais o tipo de conta).
 
 Preços, limites e recursos são editáveis em **Admin > Planos** e aparecem no site automaticamente.
 
@@ -120,7 +122,7 @@ Preços, limites e recursos são editáveis em **Admin > Planos** e aparecem no 
 
 - **Pronto:** cobrança **manual** completa. O cliente pede o plano → vê as instruções de pagamento (Admin > Configurações) →
   paga por transferência/QR/Pix → o administrador confirma em **Admin > Usuários > cliente > Confirmar pagamento** → plano ativo.
-  Renovação gerada antes do vencimento (padrão 5 dias), aviso no topo do sistema, carência (padrão 7 dias), volta ao FREE, cancelamento no fim do período, histórico.
+  Renovação gerada antes do vencimento (padrão 5 dias), aviso no topo do sistema, carência (padrão 7 dias), bloqueio do assistente (conta volta a "sem plano"), cancelamento no fim do período, histórico.
 - **Não integrado:** cobrança automática por cartão. Depende da escolha do provedor e da conta de comerciante
   (recomendação em `docs/PAGAMENTOS.md`: Pagopar para o Paraguai; Paddle ou Polar para Brasil e outros países).
 - **Fatura fiscal:** emitida fora do sistema (combinar com o contador).
@@ -177,6 +179,7 @@ Modelo completo em `.env.example`.
    2. `supabase/migrations/20261127000002_diagnosis.sql`
    3. `supabase/migrations/20261127000003_media.sql`
    4. `supabase/migrations/20261127000004_commerce.sql`
+   5. `supabase/migrations/20261128000005_planos_pagos.sql`
 3. Rode `scripts/auditoria-banco.sql` e confira cada bloco com o "esperado".
 4. **Authentication > URL Configuration:** Site URL = `https://app.SEUDOMINIO`; Redirect URLs = `https://app.SEUDOMINIO/**` (e `http://localhost:3000/**` para testes).
 5. **Authentication > Providers > Email:** "Confirm email" ligado.

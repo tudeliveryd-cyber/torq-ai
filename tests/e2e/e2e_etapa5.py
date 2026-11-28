@@ -70,7 +70,7 @@ with sync_playwright() as p:
     csp_errors, page_errors = [], []
 
     def watch(page):
-        page.on("pageerror", lambda e: page_errors.append(str(e)))
+        page.on("pageerror", lambda e: page_errors.append(page.url + " :: " + str(e)[:80]))
         page.on("console", lambda m: csp_errors.append(m.text) if m.type == "error" and "Content Security Policy" in m.text else None)
         return page
 
@@ -108,10 +108,11 @@ with sync_playwright() as p:
     vis = watch(b.new_context(viewport={"width": 1366, "height": 860}, locale="pt-BR").new_page())
     vis.goto(BASE + "/", wait_until="networkidle")
     txt = main_text(vis)
-    check("planos do banco na página inicial", all(n in txt for n in ["TORQ FREE", "TORQ PLUS", "TORQ PRO", "TORQ BUSINESS"]))
-    check("preço mensal do PLUS", "7,90" in txt)
+    check("planos do banco na página inicial (só pagos)", all(n in txt for n in ["TORQ START", "TORQ PRO", "TORQ BUSINESS"]) and "TORQ FREE" not in txt and "Sem plano" not in txt)
+    check("site sem oferta grátis nem seção de motoristas", "começar grátis" not in txt.lower() and "conta gratuita" not in txt.lower() and "Para motoristas" not in txt)
+    check("preço mensal do START", "9,90" in txt)
     vis.click("button:has-text('Anual')")
-    check("alternar para anual mostra preço anual", "79" in vis.inner_text("#planos"))
+    check("alternar para anual mostra preço anual", "99" in vis.inner_text("#planos"))
     vis.screenshot(path=f"{SHOTS}/home-planos.png", full_page=False)
 
     vis.goto(BASE + "/termos", wait_until="networkidle")
@@ -155,7 +156,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 1366, "height": 860}, locale="pt-BR")
     pg = watch(ctx.new_page())
     pg.goto(BASE + "/", wait_until="networkidle")
-    pg.click("#planos a:has-text('Assinar PLUS')")
+    pg.click("#planos a:has-text('Assinar START')")
     pg.wait_for_url("**/cadastro?*")
     check("botão do plano leva ao cadastro com o plano", "plano=plus" in pg.url and "periodo=mensal" in pg.url)
     pg.fill("input[name=fullName]", "Cliente Assinante")
@@ -163,14 +164,14 @@ with sync_playwright() as p:
     pg.fill("input[name=password]", "senhaforte123")
     pg.click("button[type=submit]:not([aria-label])")
     pg.wait_for_url("**/conta/assinatura?*")
-    check("após cadastro abre a confirmação do pedido", "Confirmar pedido" in main_text(pg) and "7.90" in main_text(pg) or "7,90" in main_text(pg))
+    check("após cadastro abre a confirmação do pedido", "Confirmar pedido" in main_text(pg) and ("9.90" in main_text(pg) or "9,90" in main_text(pg)))
     pg.click("button:has-text('Confirmar pedido')")
     pg.wait_for_url(re.compile(r".*/conta/assinatura$"))
     pg.wait_for_selector("text=Pedido aguardando pagamento")
     check("sem instruções configuradas, avisa para falar com suporte", "ainda não foram configuradas" in main_text(pg))
     uid = sql("select id from auth.users where email='cliente@teste.com'")
-    check("pedido gravado: assinatura pendente + cobrança pendente", sql(f"select s.status||'|'||s.plan_id||'|'||p.status||'|'||p.amount from subscriptions s join payments p on p.subscription_id=s.id where s.user_id='{uid}'") == "pending|plus|pending|7.90")
-    check("plano ainda gratuito antes do pagamento", sql(f"select plan_id from profiles where id='{uid}'") == "free")
+    check("pedido gravado: assinatura pendente + cobrança pendente", sql(f"select s.status||'|'||s.plan_id||'|'||p.status||'|'||p.amount from subscriptions s join payments p on p.subscription_id=s.id where s.user_id='{uid}'") == "pending|plus|pending|9.90")
+    check("sem plano ativo antes do pagamento", sql(f"select plan_id from profiles where id='{uid}'") == "free")
     pg.screenshot(path=f"{SHOTS}/assinatura-pendente.png", full_page=True)
 
     # Área de administração protegida
@@ -181,7 +182,7 @@ with sync_playwright() as p:
     actx = b.new_context(viewport={"width": 1366, "height": 860}, locale="pt-BR")
     ad = watch(actx.new_page())
     signup(ad, "Admin TORQ", "admin@teste.com")
-    ad.wait_for_url("**/painel")
+    ad.wait_for_url("**/conta/assinatura")
     sql("insert into admins (user_id) select id from auth.users where email='admin@teste.com'")
     ad.goto(BASE + "/admin", wait_until="networkidle")
     t = main_text(ad)
@@ -236,7 +237,7 @@ with sync_playwright() as p:
     pg.goto(BASE + "/conta/assinatura", wait_until="networkidle")
     check("usuário vê a renovação a pagar", "Renovação" in main_text(pg))
     pg.goto(BASE + "/garagem", wait_until="networkidle")
-    check("aviso de renovação aparece em todo o sistema", "A renovação do plano TORQ PLUS vence em" in main_text(pg) and pg.locator("a:has-text('Ver como pagar')").count() == 1)
+    check("aviso de renovação aparece em todo o sistema", "A renovação do plano TORQ START vence em" in main_text(pg) and pg.locator("a:has-text('Ver como pagar')").count() == 1)
     ad.goto(BASE + f"/admin/usuarios/{uid}", wait_until="networkidle")
     ad.click("button:has-text('Confirmar pagamento')")
     ad.wait_for_selector("text=Pagamento confirmado")
@@ -256,7 +257,7 @@ with sync_playwright() as p:
     ad.wait_for_selector("[data-alert=success]")
     check("aviso de renovação some depois do pagamento", (pg.goto(BASE + "/painel", wait_until="networkidle") and "A renovação do plano" not in main_text(pg)))
     check("sem pagamento após a carência: assinatura vencida", sql(f"select status from subscriptions where user_id='{uid}' order by created_at desc limit 1") == "expired")
-    check("plano volta ao TORQ FREE", sql(f"select plan_id from profiles where id='{uid}'") == "free")
+    check("plano volta a sem plano", sql(f"select plan_id from profiles where id='{uid}'") == "free")
 
     # Suspensão
     ad.goto(BASE + f"/admin/usuarios/{uid}", wait_until="networkidle")
@@ -281,7 +282,7 @@ with sync_playwright() as p:
     check("admin altera preço do plano", sql("select price_monthly_usd from plans where id='plus'") == "8.90")
     vis.goto(BASE + "/", wait_until="networkidle")
     check("novo preço aparece no site", "8,90" in vis.inner_text("#planos"))
-    sql("update plans set price_monthly_usd=7.90 where id='plus'")
+    sql("update plans set price_monthly_usd=9.90 where id='plus'")
 
     # Suporte
     ad.goto(BASE + "/admin/suporte", wait_until="networkidle")
@@ -413,7 +414,7 @@ with sync_playwright() as p:
     octx = b.new_context(viewport={"width": 1366, "height": 860}, locale="pt-BR")
     other = watch(octx.new_page())
     signup(other, "Outro Usuario", "outro@teste.com")
-    other.wait_for_url("**/painel")
+    other.wait_for_url("**/conta/assinatura")
     r = other.request.get(BASE + f"/api/oficina/os/{order_id}/pdf")
     check("outra conta não baixa o PDF da OS (404)", r.status == 404)
     r = other.request.get(BASE + "/api/oficina/relatorios")

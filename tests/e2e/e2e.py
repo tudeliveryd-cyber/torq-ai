@@ -52,7 +52,7 @@ with sync_playwright() as p:
     check("visitante é levado ao login ao abrir o assistente", "/entrar" in pg.url)
 
     # 2. Cadastro
-    pg.click("text=Criar conta grátis")
+    pg.click("text=Criar conta")
     pg.wait_for_url("**/cadastro")
     pg.screenshot(path=f"{SHOTS}/cadastro.png", full_page=True)
     pg.click("button[type=submit]:not([aria-label])")  # vazio
@@ -68,9 +68,18 @@ with sync_playwright() as p:
     pg.fill("input[name=email]", "jean@teste.com")
     pg.fill("input[name=password]", "senhaforte123")
     pg.click("button[type=submit]:not([aria-label])")
-    pg.wait_for_url("**/painel")
-    check("cadastro cria conta e abre o painel", "/painel" in pg.url)
-    check("perfil criado no banco com nome e tipo", sql("select full_name||'|'||account_type||'|'||plan_id from profiles") == "Jean Teste|driver|free")
+    pg.wait_for_url("**/conta/assinatura")
+    check("cadastro cria conta e abre a escolha de plano", "/conta/assinatura" in pg.url)
+    check("perfil criado no banco: mecânico, sem plano", sql("select full_name||'|'||account_type||'|'||plan_id from profiles") == "Jean Teste|mechanic|free")
+    check("assinatura não oferece plano grátis", "Grátis" not in pg.content() and "TORQ START" in pg.content() and "Nenhum plano ativo" in pg.content())
+    pg.goto(BASE + "/painel")
+    check("painel avisa conta aguardando ativação", "Conta aguardando ativação" in pg.content())
+    pg.goto(BASE + "/assistente")
+    check("assistente bloqueado sem plano", "ainda não tem um plano ativo" in pg.content() and pg.locator("textarea").count() == 0)
+    # Plano de teste (10 consultas, 1 veículo, sem fotos) para os testes seguintes
+    sql("insert into plans (id,name,price_monthly_usd,price_yearly_usd,monthly_queries,max_vehicles,allow_media,allow_reports,allow_workshop,max_team_members,active,sort_order,description) values ('teste','TORQ TESTE',1,10,10,1,false,false,false,1,false,9,'teste') on conflict (id) do update set monthly_queries=10, max_vehicles=1, allow_media=false")
+    sql("update profiles set plan_id='teste'")
+    pg.goto(BASE + "/painel")
     check("painel saúda pelo nome", "Olá, Jean" in pg.inner_text("h1"))
     check("painel mostra 0 de 10 consultas", "0 de 10" in pg.inner_text("main") if pg.locator("main").count() else "0 de 10" in pg.content())
     pg.screenshot(path=f"{SHOTS}/painel-vazio.png", full_page=True)
@@ -81,7 +90,7 @@ with sync_playwright() as p:
 
     # 4. Garagem: validação, cadastro, limite, edição
     pg.goto(BASE + "/garagem")
-    check("garagem vazia", "Sua garagem está vazia" in pg.content())
+    check("garagem vazia", "Nenhum veículo cadastrado" in pg.content())
     pg.goto(BASE + "/garagem/novo")
     pg.click("button[type=submit]:not([aria-label])")
     pg.wait_for_timeout(800)
@@ -104,7 +113,7 @@ with sync_playwright() as p:
     pg.select_option("select[name=fuel]", "flex"); pg.fill("input[name=mileage]", "1000")
     pg.click("button[type=submit]:not([aria-label])")
     pg.wait_for_selector("[data-alert=error]")
-    check("plano gratuito bloqueia 2º veículo", "até 1 veículo" in pg.inner_text("[data-alert=error]"), pg.inner_text("[data-alert=error]"))
+    check("plano com limite bloqueia 2º veículo", "até 1 veículo" in pg.inner_text("[data-alert=error]"), pg.inner_text("[data-alert=error]"))
     check("banco continua com 1 veículo", sql("select count(*) from vehicles") == "1")
 
     pg.goto(f"{BASE}/garagem/{vid}/editar")
@@ -169,7 +178,7 @@ with sync_playwright() as p:
     dlg = pg.inner_text("[role=dialog]")
     check("painel mostra definição SAE do código", "definição sae" in dlg.lower() and "cilindro 1" in dlg)
     check("painel mostra causas e testes", "[TESTE] Causa 1" in dlg and "como confirmar" in dlg.lower(), dlg[dlg.find("POSS"):][:900] if "POSS" in dlg else dlg[-900:])
-    check("veículo da garagem tem prioridade no painel", "Volkswagen Gol 1.6 MSI 2018" in dlg and "Salvar na garagem" not in dlg)
+    check("veículo da garagem tem prioridade no painel", "Volkswagen Gol 1.6 MSI 2018" in dlg and "Salvar veículo" not in dlg)
     pg.screenshot(path=f"{SHOTS}/diagnostico.png")
     pg.keyboard.press("Escape")
 
@@ -233,7 +242,8 @@ with sync_playwright() as p:
     p2.goto(BASE + "/cadastro")
     p2.fill("input[name=fullName]", "Maria Outra"); p2.fill("input[name=email]", "maria@teste.com"); p2.fill("input[name=password]", "outrasenha123")
     p2.click("button[type=submit]:not([aria-label])")
-    p2.wait_for_url("**/painel")
+    p2.wait_for_url("**/conta/assinatura")
+    sql("update profiles set plan_id='teste' where plan_id='free'")
     r = p2.goto(f"{BASE}/assistente/{cid}")
     check("outro usuário recebe 404 na conversa alheia", r.status == 404)
     r = p2.goto(f"{BASE}/garagem/{vid}")
@@ -281,7 +291,6 @@ with sync_playwright() as p:
     ctx3 = b.new_context(locale="pt-BR")
     p3 = ctx3.new_page()
     p3.goto(BASE + "/cadastro")
-    p3.click("text=Mecânico ou oficina")
     p3.fill("input[name=fullName]", "Oficina Teste"); p3.fill("input[name=email]", "oficina+confirm@teste.com"); p3.fill("input[name=password]", "oficina12345")
     p3.click("button[type=submit]:not([aria-label])")
     p3.wait_for_selector("text=Confirme seu e-mail", timeout=10000)
@@ -289,6 +298,7 @@ with sync_playwright() as p:
     check("tipo de conta mecânico salvo", sql("select account_type from profiles where full_name='Oficina Teste'") == "mechanic")
 
     # 18. Veículo identificado na conversa e salvo na garagem
+    sql("update profiles set plan_id='teste' where plan_id='free'")
     sql("delete from usage_events")
     p2.goto(BASE + "/assistente", wait_until="networkidle")
     p2.fill("textarea", "Minha Hilux 2.8 2015 está com P0401")
@@ -297,9 +307,9 @@ with sync_playwright() as p:
     cid2 = p2.url.rsplit("/", 1)[1]
     wait_js(p2, "document.body.innerText.includes('Hipóteses em análise')", timeout=15000)
     p2.click("button:has(svg.lucide-clipboard-list)")
-    p2.wait_for_selector("text=Salvar na garagem")
+    p2.wait_for_selector("text=Salvar veículo")
     p2.screenshot(path=f"{SHOTS}/mobile-diagnostico.png")
-    p2.click("text=Salvar na garagem")
+    p2.click("text=Salvar veículo")
     p2.wait_for_url("**/garagem/novo?*")
     check("formulário vem preenchido com o veículo identificado", p2.input_value("input[name=make]") == "Toyota" and p2.input_value("input[name=year]") == "2015")
     p2.select_option("select[name=fuel]", "diesel"); p2.fill("input[name=mileage]", "150000")

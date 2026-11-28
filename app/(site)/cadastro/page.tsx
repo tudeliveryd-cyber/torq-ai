@@ -14,9 +14,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ perfil?: string; plano?: string; periodo?: string }> }) {
   const { t } = await getDictionary();
   const sp = await searchParams;
-  const defaultType = sp.perfil === "oficina" || sp.plano === "pro" || sp.plano === "business" ? "mechanic" : "driver";
+  // Sem plano gratuito: depois do cadastro a pessoa vai direto escolher (ou concluir) o plano
   const paid = ["plus", "pro", "business"].includes(sp.plano ?? "");
-  const next = paid ? `/conta/assinatura?plano=${sp.plano}&periodo=${sp.periodo === "anual" ? "anual" : "mensal"}` : "/painel";
+  const next = paid ? `/conta/assinatura?plano=${sp.plano}&periodo=${sp.periodo === "anual" ? "anual" : "mensal"}` : "/conta/assinatura";
   return (
     <AuthCard
       title={t.auth.signup.title}
@@ -29,7 +29,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       }
     >
       {isSupabaseConfigured ? (
-        <SignupForm t={t.auth} google={googleAuthEnabled} defaultType={defaultType} next={next} />
+        <SignupForm t={t.auth} google={googleAuthEnabled} next={next} />
       ) : (
         <NotConfigured t={t.auth} />
       )}

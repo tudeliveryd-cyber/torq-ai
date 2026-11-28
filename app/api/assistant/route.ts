@@ -35,6 +35,7 @@ type ErrorCode =
   | "too_long"
   | "not_found"
   | "limit_reached"
+  | "no_plan"
   | "rate_limited"
   | "plan_required"
   | "account_suspended"
@@ -75,6 +76,8 @@ export async function POST(request: NextRequest) {
   // Limites do plano e limite por minuto
   const usage = await getUsage(supabase, user.id);
   if (!usage) return fail("unauthorized", 401);
+  // Sem plano gratuito: conta sem plano ativo não usa o assistente
+  if (usage.plan.id === "free") return fail("no_plan", 402);
   const monthlyCap = usage.limit ?? FAIR_USE_MONTHLY;
   if (usage.used >= monthlyCap) return fail("limit_reached", 402);
   if ((await countLastMinute(supabase, user.id)) >= PER_MINUTE_LIMIT) return fail("rate_limited", 429);
@@ -166,7 +169,7 @@ export async function POST(request: NextRequest) {
     images,
     locale,
     vehicle,
-    accountType: (profile as Pick<Profile, "account_type"> | null)?.account_type ?? "driver",
+    accountType: (profile as Pick<Profile, "account_type"> | null)?.account_type ?? "mechanic",
     userId: user.id,
   });
 

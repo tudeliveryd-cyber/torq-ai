@@ -66,8 +66,8 @@ export function Pricing({
         </div>
       </div>
 
-      <div className="mx-auto mt-10 grid max-w-6xl gap-5 md:grid-cols-2 xl:grid-cols-4">
-        {plans.map((p) => {
+      <div className="mx-auto mt-10 grid max-w-5xl gap-5 md:grid-cols-3">
+        {plans.filter((p) => p.id !== "free" && p.price_monthly_usd > 0).map((p) => {
           const featured = p.id === FEATURED_PLAN;
           const price = interval === "year" ? p.price_yearly_usd : p.price_monthly_usd;
           return (

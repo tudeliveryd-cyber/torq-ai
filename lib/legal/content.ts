@@ -77,7 +77,7 @@ export function termsOfUse(locale: Locale): LegalDoc {
           p: [
             "Los planes, límites y precios vigentes se muestran en el sitio. Los precios se expresan en dólares estadounidenses (US$) y pueden cobrarse en la moneda local equivalente según el medio de pago.",
             "El plan pago se activa cuando se confirma el pago. Los planes mensuales y anuales se renuevan por el mismo período: el cargo de renovación se genera algunos días antes del vencimiento y debe pagarse para mantener el plan.",
-            "Si el pago de renovación no se confirma dentro del plazo de tolerancia informado en su cuenta, el plan vuelve a TORQ FREE. Sus datos se conservan; las funciones del plan pago quedan bloqueadas hasta una nueva contratación.",
+            "Si el pago de renovación no se confirma dentro del plazo de tolerancia informado en su cuenta, el acceso al asistente queda bloqueado. Sus datos se conservan; las funciones del plan quedan bloqueadas hasta una nueva contratación.",
             "Puede cancelar la renovación en cualquier momento en Cuenta > Suscripción y pagos. El acceso continúa hasta el final del período ya pagado y no se generan nuevos cargos.",
             "En la primera contratación de un plan, puede solicitar el reembolso integral dentro de los 7 días siguientes al pago. Se respetan además los derechos previstos en la legislación de defensa del consumidor aplicable (Ley 1334/1998 en Paraguay y Código de Defensa del Consumidor en Brasil).",
             "Los precios pueden cambiar; los cambios se avisarán con antelación y se aplican a partir de la siguiente renovación.",
@@ -169,7 +169,7 @@ export function termsOfUse(locale: Locale): LegalDoc {
         p: [
           "Os planos, limites e preços vigentes são exibidos no site. Os preços são expressos em dólares americanos (US$) e podem ser cobrados no valor equivalente em moeda local, conforme o meio de pagamento.",
           "O plano pago é ativado quando o pagamento é confirmado. Planos mensais e anuais são renovados pelo mesmo período: a cobrança de renovação é gerada alguns dias antes do vencimento e precisa ser paga para manter o plano.",
-          "Se o pagamento da renovação não for confirmado dentro do prazo de tolerância informado na sua conta, o plano volta para o TORQ FREE. Seus dados são mantidos; os recursos do plano pago ficam bloqueados até uma nova contratação.",
+          "Se o pagamento da renovação não for confirmado dentro do prazo de tolerância informado na sua conta, o acesso ao assistente fica bloqueado. Seus dados são mantidos; os recursos do plano ficam bloqueados até uma nova contratação.",
           "Você pode cancelar a renovação a qualquer momento em Conta > Assinatura e pagamentos. O acesso continua até o fim do período já pago e nenhuma nova cobrança é gerada.",
           "Na primeira contratação de um plano, você pode pedir o reembolso integral em até 7 dias após o pagamento. Também são respeitados os direitos previstos na legislação de defesa do consumidor aplicável (Código de Defesa do Consumidor, no Brasil, e Ley 1334/1998, no Paraguai).",
           "Os preços podem mudar; as mudanças serão avisadas com antecedência e valem a partir da renovação seguinte.",

@@ -152,9 +152,36 @@ export default async function HomePage() {
       </section>
 
       {/* MOTORISTAS */}
-      <section id="motoristas" className="bg-white py-20 sm:py-28">
+      <section id="mecanicos" className="bg-white py-20 sm:py-28">
         <div className="container grid gap-12 lg:grid-cols-2 lg:items-center">
-          <Photo src="/images/driver.jpg" alt={t.drivers.photoAlt} className="aspect-[4/3] rounded-xl" />
+          <figure className="rounded-xl border border-mist-200 bg-white shadow-card">
+            <figcaption className="flex items-center justify-between border-b border-mist-200 px-6 py-4">
+              <span className="eyebrow text-graphite-500">{t.drivers.preview.label}</span>
+              <span className="rounded bg-mist px-2 py-0.5 text-[11px] font-medium text-graphite-500">{t.drivers.preview.sample}</span>
+            </figcaption>
+            <div className="space-y-5 p-6">
+              <p className="text-sm font-medium text-graphite-600">{t.drivers.preview.vehicle}</p>
+              <div>
+                <p className="eyebrow mb-1.5 text-graphite-500">{t.drivers.preview.symptomTitle}</p>
+                <p className="text-sm leading-relaxed">{t.drivers.preview.symptom}</p>
+              </div>
+              <div>
+                <p className="eyebrow mb-2 text-graphite-500">{t.drivers.preview.findingsTitle}</p>
+                <ul className="divide-y divide-mist-200 rounded-lg border border-mist-200">
+                  {t.drivers.preview.findings.map((f) => (
+                    <li key={f} className="flex items-start gap-2.5 px-4 py-2.5 text-sm">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-lg bg-brand-soft/60 p-4">
+                <p className="eyebrow mb-1.5 text-brand">{t.drivers.preview.recTitle}</p>
+                <p className="text-sm leading-relaxed text-graphite">{t.drivers.preview.rec}</p>
+              </div>
+            </div>
+          </figure>
           <div className="lg:pl-6">
             <SectionHeading eyebrow={t.drivers.eyebrow} title={t.drivers.title} subtitle={t.drivers.text} />
             <ul className="mt-8 space-y-3.5">
@@ -187,7 +214,35 @@ export default async function HomePage() {
               <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </ButtonLink>
           </div>
-          <Photo src="/images/workshop.jpg" alt={t.workshops.photoAlt} className="aspect-[4/3] rounded-xl lg:order-2" />
+          <figure className="rounded-xl border border-white/10 bg-graphite-800 lg:order-2">
+            <figcaption className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+              <span className="eyebrow text-white/50">{t.workshops.preview.label}</span>
+              <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/60">{t.workshops.preview.sample}</span>
+            </figcaption>
+            <div className="space-y-5 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="font-mono text-lg font-medium text-white">{t.workshops.preview.number}</span>
+                <span className="rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">{t.workshops.preview.status}</span>
+              </div>
+              <div className="space-y-1 text-sm">
+                <p className="font-medium text-white">{t.workshops.preview.client}</p>
+                <p className="text-white/60">{t.workshops.preview.vehicle}</p>
+              </div>
+              <ul className="divide-y divide-white/10 rounded-lg border border-white/10">
+                {t.workshops.preview.items.map((it) => (
+                  <li key={it.name} className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm text-white/80">
+                    <span>{it.name}</span>
+                    <span className="whitespace-nowrap font-mono text-xs text-white/70">{it.value}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center justify-between border-t border-white/10 pt-4">
+                <span className="text-sm text-white/60">{t.workshops.preview.totalLabel}</span>
+                <span className="whitespace-nowrap font-mono text-base font-medium text-white">{t.workshops.preview.total}</span>
+              </div>
+              <p className="text-xs text-white/50">{t.workshops.preview.schedule}</p>
+            </div>
+          </figure>
         </div>
       </section>
 

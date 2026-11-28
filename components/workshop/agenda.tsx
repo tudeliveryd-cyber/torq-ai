@@ -23,7 +23,7 @@ export function AppointmentForm({
   const f = t.fields;
   return (
     <WsForm action={createAppointment} errors={t.errors} saved={t.saved} resetOnSuccess>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Field label={f.title} className="sm:col-span-4">
           <Input name="title" required maxLength={120} />
         </Field>

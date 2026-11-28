@@ -162,6 +162,8 @@ export function Chat({
   }, [conversation]);
 
   useEffect(() => {
+    // Na conversa vazia mantém o topo (título e escolha do veículo) visível no celular
+    if (messages.length === 0) return;
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
@@ -590,7 +592,7 @@ export function Chat({
                       id="vehicle-select"
                       value={vehicleId}
                       onChange={(e) => setVehicleId(e.target.value)}
-                      className="h-11 w-full min-w-0 flex-1 rounded-lg border border-mist-200 bg-white px-3 text-[15px] outline-none focus:border-brand"
+                      className="h-11 w-full min-w-0 appearance-none sm:flex-1 rounded-lg border border-mist-200 bg-white bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22 fill=%22none%22 stroke=%22%236B717C%22 stroke-width=%221.75%22><path d=%22m6 8 4 4 4-4%22/></svg>')] bg-[length:18px] bg-[right_0.75rem_center] bg-no-repeat px-3 pr-10 text-[15px] outline-none focus:border-brand"
                     >
                       <option value="">{t.noVehicle}</option>
                       {vehicles.map((v) => (

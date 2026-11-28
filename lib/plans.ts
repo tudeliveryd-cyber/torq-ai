@@ -4,13 +4,12 @@ import { isSupabaseConfigured, supabasePublicKey, supabaseUrl } from "@/lib/env"
 import type { Plan } from "@/lib/supabase/types";
 
 /**
- * Valores iniciais da migração 0004, usados apenas se o banco ainda não estiver conectado
+ * Valores iniciais das migrações 0004 e 0005, usados apenas se o banco ainda não estiver conectado
  * (ex.: site institucional publicado antes do Supabase). Com o banco conectado, valem os
  * preços e limites definidos pelo administrador.
  */
 const INITIAL_PLANS: Plan[] = [
-  { id: "free", name: "TORQ FREE", price_monthly_usd: 0, price_yearly_usd: 0, monthly_queries: 10, max_vehicles: 1, allow_media: false, allow_reports: false, allow_workshop: false, max_team_members: 1, description: "", active: true, sort_order: 1 },
-  { id: "plus", name: "TORQ PLUS", price_monthly_usd: 7.9, price_yearly_usd: 79, monthly_queries: 150, max_vehicles: 5, allow_media: true, allow_reports: true, allow_workshop: false, max_team_members: 1, description: "", active: true, sort_order: 2 },
+  { id: "plus", name: "TORQ START", price_monthly_usd: 9.9, price_yearly_usd: 99, monthly_queries: 150, max_vehicles: null, allow_media: true, allow_reports: true, allow_workshop: false, max_team_members: 1, description: "", active: true, sort_order: 2 },
   { id: "pro", name: "TORQ PRO", price_monthly_usd: 19.9, price_yearly_usd: 199, monthly_queries: 600, max_vehicles: null, allow_media: true, allow_reports: true, allow_workshop: true, max_team_members: 1, description: "", active: true, sort_order: 3 },
   { id: "business", name: "TORQ BUSINESS", price_monthly_usd: 49.9, price_yearly_usd: 499, monthly_queries: null, max_vehicles: null, allow_media: true, allow_reports: true, allow_workshop: true, max_team_members: 5, description: "", active: true, sort_order: 4 },
 ];

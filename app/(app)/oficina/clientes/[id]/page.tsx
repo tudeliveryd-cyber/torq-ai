@@ -52,7 +52,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         {vs.length === 0 ? (
           <p className="text-sm text-graphite-600">{w.clients.noVehicles}</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {vs.map((v) => (
               <li key={v.id}>
                 <Link href={`/oficina/veiculos/${v.id}`} className="block rounded-xl border border-mist-200 bg-white p-4 hover:border-graphite-500">

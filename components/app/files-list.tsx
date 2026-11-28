@@ -88,7 +88,7 @@ export function FilesList({
             />
           </div>
 
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => (
               <li key={item.id} className="overflow-hidden rounded-xl border border-mist-200 bg-white">
                 {item.kind === "image" ? (

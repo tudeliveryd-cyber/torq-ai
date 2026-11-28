@@ -48,7 +48,7 @@ export default async function GaragePage() {
           </ButtonLink>
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {vehicles.map((v) => (
             <li key={v.id}>
               <Link href={`/garagem/${v.id}`} className="block h-full rounded-xl border border-mist-200 bg-white p-6 transition-colors hover:border-graphite-500">

@@ -46,7 +46,7 @@ export function NewOrderForm({
       <Field label={t.fields.complaint}>
         <textarea name="complaint" rows={3} maxLength={2000} className={textarea} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t.fields.mileage}>
           <Input name="mileage" type="number" inputMode="numeric" min={0} />
         </Field>
@@ -74,7 +74,7 @@ export function OrderEditForm({
     <WsForm action={updateOrder} errors={t.errors} saved={t.saved}>
       <input type="hidden" name="id" value={order.id} />
       <fieldset disabled={!canWrite} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t.fields.status}>
             <Select name="status" defaultValue={order.status}>
               {Object.entries(t.orders.status).map(([k, v]) => (
@@ -106,7 +106,7 @@ export function AddItemForm({ t, orderId }: { t: W; orderId: string }) {
   return (
     <WsForm action={addOrderItem} errors={t.errors} resetOnSuccess className="border-t border-mist-200 p-5">
       <input type="hidden" name="order_id" value={orderId} />
-      <div className="grid gap-3 sm:grid-cols-[160px_1fr_90px_150px_auto] sm:items-end">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[160px_1fr_90px_150px_auto] sm:items-end">
         <Field label={t.fields.kind}>
           <Select name="kind" defaultValue="labor">
             <option value="labor">{t.orders.kinds.labor}</option>

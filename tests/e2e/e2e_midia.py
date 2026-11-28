@@ -57,7 +57,7 @@ def signup(page, name, email, pwd):
     page.fill("input[name=email]", email)
     page.fill("input[name=password]", pwd)
     page.click("button[type=submit]:not([aria-label])")
-    page.wait_for_url("**/painel")
+    page.wait_for_url("**/conta/assinatura")
 
 
 with sync_playwright() as p:
@@ -72,15 +72,18 @@ with sync_playwright() as p:
 
     signup(pg, "Carlos Mídia", "carlos@midia.com", "midia12345")
     uid = sql("select id from auth.users where email='carlos@midia.com'")
+    # Plano de teste sem fotos/áudio (todos os planos à venda incluem esses recursos)
+    sql("insert into plans (id,name,price_monthly_usd,price_yearly_usd,monthly_queries,max_vehicles,allow_media,allow_reports,allow_workshop,max_team_members,active,sort_order,description) values ('teste','TORQ TESTE',1,10,10,1,false,false,false,1,false,9,'teste') on conflict (id) do update set monthly_queries=10, max_vehicles=1, allow_media=false, allow_reports=false")
+    sql(f"update profiles set plan_id='teste' where id='{uid}'")
 
-    # 1. Plano gratuito: recursos bloqueados
+    # 1. Plano sem mídia: recursos bloqueados
     pg.goto(BASE + "/assistente", wait_until="networkidle")
     pg.click("button[aria-label='Anexar fotos']")
-    check("plano gratuito: anexar foto mostra aviso de plano", pg.locator("text=disponíveis a partir do plano TORQ PLUS").count() > 0)
+    check("plano sem mídia: anexar foto mostra aviso de plano", pg.locator("text=assim que o seu plano for ativado").count() > 0)
     resp = pg.request.post(BASE + "/api/transcribe", multipart={"audio": {"name": "a.webm", "mimeType": "audio/webm", "buffer": b"\x1a\x45\xdf\xa3" + b"0" * 100}, "durationMs": "1000"})
-    check("plano gratuito: API de transcrição recusa (403)", resp.status == 403, resp.status)
+    check("plano sem mídia: API de transcrição recusa (403)", resp.status == 403, resp.status)
 
-    # Cliente passa para o plano Motorista (alteração feita pelo administrador)
+    # Cliente passa para o plano TORQ START (alteração feita pelo administrador)
     sql(f"update profiles set plan_id='plus' where id='{uid}'")
 
     # 2. Cadastra veículo para o relatório

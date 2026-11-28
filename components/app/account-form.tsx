@@ -26,18 +26,13 @@ export function AccountForm({
       {state.ok && <Alert tone="success">{t.saved}</Alert>}
       {state.error === "name" && <Alert>{auth.errors.nameRequired}</Alert>}
       {state.error === "generic" && <Alert>{auth.errors.generic}</Alert>}
-      <div className="grid gap-5 sm:grid-cols-2">
+      <input type="hidden" name="accountType" value="mechanic" />
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label={t.fullName}>
           <Input name="fullName" defaultValue={profile.full_name} maxLength={120} autoComplete="name" required />
         </Field>
         <Field label={t.email}>
           <Input value={email} disabled readOnly />
-        </Field>
-        <Field label={t.accountType}>
-          <Select name="accountType" defaultValue={profile.account_type}>
-            <option value="driver">{auth.signup.driver}</option>
-            <option value="mechanic">{auth.signup.mechanic}</option>
-          </Select>
         </Field>
         <Field label={t.language}>
           <Select name="locale" defaultValue={profile.locale}>

@@ -61,7 +61,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Link href={`/oficina/clientes/${c.id}`} className="rounded-xl border border-mist-200 bg-white p-5 hover:border-graphite-500">
           <p className="eyebrow text-[10px] text-graphite-500">{w.fields.client}</p>
           <p className="mt-1 font-medium">{c.name}</p>

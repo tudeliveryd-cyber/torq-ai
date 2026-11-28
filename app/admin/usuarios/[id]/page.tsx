@@ -128,12 +128,12 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
 
       <section className="rounded-xl border border-mist-200 bg-white p-6">
         <h2 className="font-semibold">Alterar plano (cortesia ou acordo)</h2>
-        <p className="mt-1 text-sm text-graphite-600">Encerra a assinatura atual e concede o plano sem cobrança pelo período escolhido. Escolha TORQ FREE para remover o plano pago.</p>
+        <p className="mt-1 text-sm text-graphite-600">Encerra a assinatura atual e concede o plano sem cobrança pelo período escolhido. Escolha Sem plano para remover o acesso.</p>
         <AdminForm action={grantPlan} submitLabel="Aplicar plano" className="mt-4 grid gap-3 sm:grid-cols-5 sm:items-end">
           <input type="hidden" name="user" value={u.id} />
           <Field label="Plano">
             <Select name="plan" defaultValue={u.plan_id}>
-              {["free", "plus", "pro", "business"].map((p) => <option key={p} value={p}>TORQ {p.toUpperCase()}</option>)}
+              {([["plus", "TORQ START"], ["pro", "TORQ PRO"], ["business", "TORQ BUSINESS"], ["free", "Sem plano (remover acesso)"]] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           </Field>
           <Field label="Período">

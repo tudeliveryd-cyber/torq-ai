@@ -51,7 +51,7 @@ export default async function WorkshopHome() {
         </div>
       )}
 
-      <dl className="grid gap-4 sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl border border-mist-200 bg-white p-5">
             <dt className="eyebrow text-[10px] text-graphite-500">{s.label}</dt>
@@ -60,7 +60,7 @@ export default async function WorkshopHome() {
         ))}
       </dl>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-mist-200 bg-white">
           <h2 className="border-b border-mist-200 px-5 py-4 font-semibold">{w.home.today}</h2>
           {(appts ?? []).length === 0 ? (

@@ -49,7 +49,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         </div>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-7">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-7">
         {days.map((d) => {
           const list = byDay.get(d) ?? [];
           return (

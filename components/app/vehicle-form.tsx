@@ -36,7 +36,7 @@ export function VehicleForm({
       {state.error === "generic" && <Alert>{t.errors.generic}</Alert>}
       {state.error === "notFound" && <Alert>{t.errors.notFound}</Alert>}
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label={f.make} hint={fe.make ? t.errors.make : undefined}>
           <Input name="make" list="makes" placeholder={f.makePh} defaultValue={vehicle?.make ?? prefill?.make} maxLength={40} required aria-invalid={fe.make} autoComplete="off" />
           <datalist id="makes">

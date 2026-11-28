@@ -14,7 +14,7 @@ export default async function PlansPage() {
   return (
     <AdminPage title="Planos" subtitle="Preços em dólares (US$). Limites vazios significam ilimitado (uso justo). As mudanças valem na hora para todos.">
       <div className="grid gap-5 lg:grid-cols-2">
-        {plans.map((p) => (
+        {plans.filter((p) => p.id !== "free").map((p) => (
           <section key={p.id} className="rounded-xl border border-mist-200 bg-white p-6">
             <h2 className="font-display text-lg font-bold tracking-wide">{p.name}</h2>
             <AdminForm action={updatePlan} submitLabel="Salvar plano" className="mt-4 space-y-4">

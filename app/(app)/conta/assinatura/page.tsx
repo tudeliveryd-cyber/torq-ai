@@ -90,7 +90,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <section className="rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
         <p className="eyebrow text-graphite-500">{b.currentPlan}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h2 className="font-display text-2xl font-bold tracking-wide">{currentPlan?.name ?? "TORQ FREE"}</h2>
+          <h2 className="font-display text-2xl font-bold tracking-wide">{currentPlan?.name ?? b.noPlan}</h2>
           {current && <span className={clsx("rounded-full border px-2.5 py-0.5 text-xs font-medium", statusTone[current.status])}>{b.status[current.status]}</span>}
         </div>
         {current ? (

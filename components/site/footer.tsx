@@ -22,7 +22,7 @@ export function SiteFooter({ t }: { t: Dictionary }) {
         <div>
           <h3 className="eyebrow mb-4 text-white/40">{t.footer.company}</h3>
           <ul className="space-y-2.5 text-sm">
-            <li><Link href="/#motoristas" className="hover:text-white">{t.nav.drivers}</Link></li>
+            <li><Link href="/#mecanicos" className="hover:text-white">{t.nav.drivers}</Link></li>
             <li><Link href="/#oficinas" className="hover:text-white">{t.nav.workshops}</Link></li>
           </ul>
         </div>

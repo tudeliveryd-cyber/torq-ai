@@ -20,7 +20,7 @@ export default async function WorkshopSettings() {
   const maxTeam = (plan as { max_team_members: number | null } | null)?.max_team_members ?? 0;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr_1fr]">
       <section className="rounded-xl border border-mist-200 bg-white p-5 sm:p-6">
         <h1 className="mb-5 font-semibold">{w.settings.data}</h1>
         <WorkshopForm t={w} workshop={ws} submit={t.app.common.save} disabled={!isOwner} />

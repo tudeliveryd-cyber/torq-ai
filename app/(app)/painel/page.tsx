@@ -47,7 +47,17 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      {usage && (
+      {usage?.plan.id === "free" && (
+        <section className="flex flex-col gap-4 rounded-xl border border-accent/60 bg-accent/10 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold">{d.noPlanTitle}</h2>
+            <p className="mt-1 text-[15px] text-graphite-600">{d.noPlanText}</p>
+          </div>
+          <ButtonLink href="/conta/assinatura" className="shrink-0 self-start sm:self-center">{d.noPlanCta}</ButtonLink>
+        </section>
+      )}
+
+      {usage && usage.plan.id !== "free" && (
         <section className="rounded-xl border border-mist-200 bg-white p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="eyebrow text-graphite-500">{d.usageTitle}</p>
@@ -67,7 +77,7 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-mist-200 bg-white">
           <div className="flex items-center justify-between border-b border-mist-200 px-6 py-4">
             <h2 className="font-semibold">{d.vehiclesTitle}</h2>

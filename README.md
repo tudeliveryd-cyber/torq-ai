@@ -1,6 +1,6 @@
 # TORQ AI
 
-Plataforma de inteligência automotiva para motoristas e oficinas.
+Plataforma de inteligência automotiva para mecânicos e oficinas.
 Next.js 15 · TypeScript · Tailwind CSS · Supabase (PostgreSQL + Auth) · OpenAI (Responses API).
 
 > **Publicar no domínio próprio:** siga o [GUIA-PUBLICACAO-TORQ-AI.md](GUIA-PUBLICACAO-TORQ-AI.md).
@@ -38,6 +38,7 @@ Banco de dados: no Supabase, **SQL Editor**, rode na ordem os arquivos de `supab
 2. `20261127000002_diagnosis.sql` (ficha de diagnóstico)
 3. `20261127000003_media.sql` (fotos, gravações, relatórios e armazenamento privado)
 4. `20261127000004_commerce.sql` (planos, assinaturas, administração, oficina, suporte, exclusão de conta)
+5. `20261128000005_planos_pagos.sql` (somente planos pagos: START, PRO e BUSINESS; foco em mecânicos e oficinas)
 
 Depois, rode `scripts/auditoria-banco.sql` (só leitura) e crie o primeiro administrador (veja `docs/PUBLICACAO.md`).
 
@@ -92,7 +93,7 @@ Em **Authentication > Emails**, use os modelos de `supabase/templates/`.
 - **Ditado por voz**: grava até 2 minutos, transcreve com `gpt-transcribe` (vocabulário automotivo, PT/ES) e coloca o texto no campo para o usuário conferir antes de enviar.
 - **Relatório PDF**: gerado a partir da ficha, com logotipo TORQ AI, dados do veículo, sintomas, códigos OBD2, causas, testes recomendados, fotos, pendências e observações de segurança.
 - **Fotos e gravações**: armazenamento privado, prazo de guarda de 12 meses, exclusão a qualquer momento (individual ou total) em Conta > Fotos e gravações; limpeza diária automática.
-- **Planos**: TORQ FREE, PLUS, PRO e BUSINESS, lidos do banco (preços mensal e anual, limites de consultas, veículos e equipe, recursos). Limites aplicados no servidor e no banco.
+- **Planos**: TORQ START, PRO e BUSINESS (sem plano grátis; conta nova fica aguardando pagamento), lidos do banco (preços mensal e anual, limites de consultas, veículos e equipe, recursos). Limites aplicados no servidor e no banco.
 - **Assinaturas**: pedido mensal ou anual, cobrança, confirmação de pagamento, renovação automática da cobrança, carência, bloqueio e reativação, cancelamento no fim do período, histórico. Pagamento manual (transferência/QR/Pix) pronto; integração com provedor depende da escolha (veja `docs/PAGAMENTOS.md`).
 - **Painel administrativo** (`/admin`): usuários (motoristas e mecânicos), oficinas, diagnósticos, consumo e custo estimado da IA, assinaturas, faturamento, cobranças, planos, suspensão de contas, cortesias, chamados de suporte e registros de erro. O administrador não vê o conteúdo das conversas.
 - **Oficina** (TORQ PRO e BUSINESS): clientes, veículos dos clientes com histórico, ordens de serviço com mão de obra e peças, total automático, situação, vínculo com a consulta do TORQ AI, OS em PDF, agenda semanal no fuso da oficina, relatórios do mês com exportação CSV, equipe (BUSINESS) e modo somente leitura quando o plano vence.

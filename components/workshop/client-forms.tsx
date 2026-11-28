@@ -28,7 +28,7 @@ export function ClientForm({ t, client, submit }: { t: W; client?: ShopClient; s
   return (
     <WsForm action={saveClient} errors={t.errors} saved={t.saved}>
       {client && <input type="hidden" name="id" value={client.id} />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={f.clientName} className="sm:col-span-2">
           <Input name="name" defaultValue={client?.name} required minLength={2} maxLength={120} />
         </Field>
@@ -74,7 +74,7 @@ export function ShopVehicleForm({ t, g, clientId, vehicle, submit }: { t: W; g: 
     <WsForm action={saveShopVehicle} errors={t.errors} saved={t.saved} resetOnSuccess={!vehicle}>
       <input type="hidden" name="client_id" value={clientId} />
       {vehicle && <input type="hidden" name="id" value={vehicle.id} />}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label={g.fields.make}>
           <Input name="make" defaultValue={vehicle?.make} required maxLength={40} />
         </Field>

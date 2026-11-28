@@ -15,7 +15,7 @@ export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]
   const links = [
     { href: "/#assistente", label: t.assistant },
     { href: "/#funcionalidades", label: t.features },
-    { href: "/#motoristas", label: t.drivers },
+    { href: "/#mecanicos", label: t.drivers },
     { href: "/#oficinas", label: t.workshops },
     { href: "/#planos", label: t.pricing },
   ];
