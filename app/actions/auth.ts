@@ -41,7 +41,7 @@ const signUpSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   email: emailSchema,
   password: passwordSchema,
-  accountType: z.enum(["driver", "mechanic"]),
+  accountType: z.enum(["mechanic", "workshop"]).catch("mechanic"),
 });
 
 export async function signUp(_: AuthState, formData: FormData): Promise<AuthState> {

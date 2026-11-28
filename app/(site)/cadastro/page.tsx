@@ -16,6 +16,8 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   // Sem plano gratuito: depois do cadastro a pessoa vai direto escolher (ou concluir) o plano
   const paid = ["plus", "pro", "business"].includes(sp.plano ?? "");
+  // Tipo sugerido: ?perfil=oficina|mecanico, ou pelo plano escolhido (BUSINESS é para oficinas)
+  const defaultType = sp.perfil === "oficina" || (sp.perfil !== "mecanico" && sp.plano === "business") ? "workshop" : "mechanic";
   const next = paid ? `/conta/assinatura?plano=${sp.plano}&periodo=${sp.periodo === "anual" ? "anual" : "mensal"}` : "/conta/assinatura";
   return (
     <AuthCard
@@ -29,7 +31,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       }
     >
       {isSupabaseConfigured ? (
-        <SignupForm t={t.auth} google={googleAuthEnabled} next={next} />
+        <SignupForm t={t.auth} google={googleAuthEnabled} next={next} defaultType={defaultType} />
       ) : (
         <NotConfigured t={t.auth} />
       )}

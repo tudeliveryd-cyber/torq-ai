@@ -136,11 +136,13 @@ export const pt = {
     perMonth: "/mês",
     perYear: "/ano",
     popular: "Mais escolhido",
+    audience: { mechanic: "Para mecânicos", workshop: "Para oficinas", both: "Para mecânicos e oficinas" },
+    notForType: "Os planos abaixo são os disponíveis para o seu tipo de conta.",
     ctaFree: "Assinar",
     ctaPaid: "Assinar {plan}",
     descriptions: {
       plus: "Para o mecânico que está começando.",
-      pro: "Para mecânicos autônomos com mais movimento.",
+      pro: "Para mecânicos com mais movimento e oficinas pequenas.",
       business: "Para oficinas com equipe.",
     } as Record<string, string>,
     features: {

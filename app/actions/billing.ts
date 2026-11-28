@@ -13,7 +13,7 @@ const requestSchema = z.object({ plan: z.enum(["plus", "pro", "business"]), inte
 
 function errorCode(message?: string) {
   if (!message) return "generic";
-  for (const code of ["already_subscribed", "invalid_plan"]) if (message.includes(code)) return code;
+  for (const code of ["already_subscribed", "plan_not_for_account", "invalid_plan"]) if (message.includes(code)) return code;
   return "generic";
 }
 

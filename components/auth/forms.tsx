@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { MailCheck } from "lucide-react";
+import clsx from "clsx";
+import { Building2, MailCheck, Wrench } from "lucide-react";
 import { requestPasswordReset, signIn, signUp, updatePassword, type AuthState } from "@/app/actions/auth";
 import { Alert, Field, Input } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -77,8 +78,9 @@ export function LoginForm({ t, next, google, linkError }: { t: T; next: string; 
   );
 }
 
-export function SignupForm({ t, google, next = "/painel" }: { t: T; google: boolean; next?: string }) {
+export function SignupForm({ t, google, next = "/painel", defaultType = "mechanic" }: { t: T; google: boolean; next?: string; defaultType?: "mechanic" | "workshop" }) {
   const [state, action] = useActionState<AuthState, FormData>(signUp, {});
+  const [type, setType] = useState<"mechanic" | "workshop">(defaultType);
 
   if (state.ok) {
     return (
@@ -98,8 +100,30 @@ export function SignupForm({ t, google, next = "/painel" }: { t: T; google: bool
       <form action={action} className="space-y-5" noValidate>
         <input type="hidden" name="next" value={next} />
         {state.error && <Alert>{t.errors[state.error]}</Alert>}
-        {/* O TORQ AI é voltado a mecânicos e oficinas: toda conta nova é profissional */}
-        <input type="hidden" name="accountType" value="mechanic" />
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">{t.signup.accountType}</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {(
+              [
+                { value: "mechanic", label: t.signup.mechanic, hint: t.signup.mechanicHint, Icon: Wrench },
+                { value: "workshop", label: t.signup.workshop, hint: t.signup.workshopHint, Icon: Building2 },
+              ] as const
+            ).map(({ value, label, hint, Icon }) => (
+              <label
+                key={value}
+                className={clsx(
+                  "cursor-pointer rounded-lg border p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40",
+                  type === value ? "border-brand bg-brand-soft/60" : "border-mist-200 hover:border-graphite-500",
+                )}
+              >
+                <input type="radio" name="accountType" value={value} checked={type === value} onChange={() => setType(value)} className="sr-only" />
+                <Icon className={clsx("h-5 w-5", type === value ? "text-brand" : "text-graphite-600")} strokeWidth={1.75} aria-hidden="true" />
+                <span className="mt-2 block text-sm font-semibold">{label}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-graphite-500">{hint}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <Field label={t.signup.fullName}>
           <Input name="fullName" autoComplete="name" required maxLength={120} />
         </Field>

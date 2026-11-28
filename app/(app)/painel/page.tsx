@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Car, MessageSquareText, Plus } from "lucide-react";
+import { ArrowRight, Car, MessageSquareText, Plus, Wrench } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
@@ -26,6 +26,7 @@ export default async function DashboardPage() {
   ]);
   const d = t.app.dashboard;
   const firstName = profile?.full_name?.split(" ")[0];
+  const isWorkshop = profile?.account_type === "workshop";
   const pct = usage?.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
   const vehicleMap = new Map(((vehicles ?? []) as Vehicle[]).map((v) => [v.id, v]));
 
@@ -36,12 +37,20 @@ export default async function DashboardPage() {
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <h1 className="h-display text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
-            <p className="mt-1.5 text-[15px] text-white/70">{d.subtitle}</p>
+            <p className="mt-1.5 text-[15px] text-white/70">{isWorkshop ? d.subtitleWorkshop : d.subtitle}</p>
           </div>
-          <ButtonLink href="/assistente" className="self-start sm:self-center">
-            <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            {d.newConsult}
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2 self-start sm:self-center">
+            {isWorkshop && (
+              <ButtonLink href="/oficina" variant="outline-light">
+                <Wrench className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                {d.workshopArea}
+              </ButtonLink>
+            )}
+            <ButtonLink href="/assistente">
+              <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              {d.newConsult}
+            </ButtonLink>
+          </div>
         </div>
       </section>
 

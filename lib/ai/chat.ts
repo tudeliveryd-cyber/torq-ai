@@ -1,3 +1,4 @@
+import type { AccountType } from "@/lib/supabase/types";
 import type { ResponseCreateParamsStreaming, ResponseInputItem } from "openai/resources/responses/responses";
 import { OPENAI_MODEL, REASONING_EFFORT, safetyId } from "./openai";
 import { buildInstructions } from "./system-prompt";
@@ -32,7 +33,7 @@ export function buildChatRequest({
   message: string;
   locale: Locale;
   vehicle: Vehicle | null;
-  accountType: "driver" | "mechanic";
+  accountType: AccountType;
   userId: string;
 }): { params: ResponseCreateParamsStreaming; codes: ParsedCode[] } {
   const codes = extractCodes(message, locale);

@@ -5,7 +5,7 @@ import { aiPrices, money, num, requireAdmin } from "@/lib/admin";
 interface Metrics {
   users_total: number;
   users_new_30d: number;
-  drivers: number;
+  workshop_accounts?: number;
   mechanics: number;
   suspended: number;
   workshops: number;
@@ -55,7 +55,7 @@ export default async function AdminHome() {
     <AdminPage title="Visão geral" subtitle="Números reais do banco de dados. Conteúdo de conversas não é exibido aqui.">
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Usuários" value={num(m.users_total)} hint={`${num(m.users_new_30d)} nos últimos 30 dias`} />
-        <Stat label="Motoristas / mecânicos" value={`${num(m.drivers)} / ${num(m.mechanics)}`} hint={m.suspended ? `${m.suspended} suspenso(s)` : undefined} />
+        <Stat label="Mecânicos / oficinas" value={`${num(m.mechanics)} / ${num(m.workshop_accounts ?? 0)}`} hint={m.suspended ? `${m.suspended} suspenso(s)` : undefined} />
         <Stat label="Oficinas" value={num(m.workshops)} hint={`${num(m.service_orders_month)} OS no mês`} />
         <Stat label="Diagnósticos" value={num(m.diagnoses_total)} hint={`${num(m.diagnoses_month)} no mês · ${num(m.conversations_total)} conversas`} />
       </section>

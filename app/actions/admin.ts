@@ -96,6 +96,16 @@ export async function setSuspended(_: AdminState, fd: FormData): Promise<AdminSt
   return done([`/admin/usuarios/${user}`, "/admin/usuarios"]);
 }
 
+export async function setAccountType(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const user = String(fd.get("user") ?? "");
+  const type = z.enum(["mechanic", "workshop"]).safeParse(fd.get("type"));
+  if (!uuid.safeParse(user).success || !type.success) return fail("Dados inválidos.");
+  const { error } = await supabase.rpc("admin_set_account_type", { p_user: user, p_type: type.data });
+  if (error) return fail("Não foi possível alterar o tipo de conta.");
+  return done([`/admin/usuarios/${user}`, "/admin/usuarios", "/admin"]);
+}
+
 const planSchema = z.object({
   id: z.enum(["free", "plus", "pro", "business"]),
   name: z.string().trim().min(2).max(40),
@@ -112,6 +122,7 @@ export async function updatePlan(_: AdminState, fd: FormData): Promise<AdminStat
   if (!parsed.success) return fail("Verifique os valores do plano.");
   const d = parsed.data;
   const limit = (v: string) => (v === "" ? null : Math.max(0, Math.round(Number(v))));
+  if (d.id !== "free" && !["mechanic", "workshop"].some((k) => fd.get(`type_${k}`) === "on")) return fail("Marque pelo menos um tipo de conta (Mecânico ou Oficina).");
   if ([d.monthly_queries, d.max_vehicles].some((v) => v !== "" && Number.isNaN(Number(v)))) return fail("Limites devem ser números ou ficar vazios (ilimitado).");
   const { error } = await supabase
     .from("plans")
@@ -125,6 +136,8 @@ export async function updatePlan(_: AdminState, fd: FormData): Promise<AdminStat
       allow_media: fd.get("allow_media") === "on",
       allow_reports: fd.get("allow_reports") === "on",
       allow_workshop: fd.get("allow_workshop") === "on",
+      // Para quem o plano é vendido (pelo menos um tipo)
+      account_types: (["mechanic", "workshop"] as const).filter((k) => fd.get(`type_${k}`) === "on"),
       // "free" é o estado de conta sem plano: nunca aparece para venda
       active: d.id === "free" ? false : fd.get("active") === "on",
     })

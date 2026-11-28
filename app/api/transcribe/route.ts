@@ -66,8 +66,8 @@ export async function POST(request: NextRequest) {
       file: await toFile(bytes, `ditado.${ext}`, { type: mime }),
       prompt:
         locale === "es"
-          ? "Conductor o mecánico describe un problema de un vehículo en español o portugués."
-          : "Motorista ou mecânico descrevendo um problema de veículo, em português ou espanhol.",
+          ? "Mecánico o taller describe un problema de un vehículo en español o portugués."
+          : "Mecânico ou oficina descrevendo um problema de veículo, em português ou espanhol.",
     };
     const result = await getOpenAI().audio.transcriptions.create(request, {
       body: { ...request, keywords: KEYWORDS, languages: ["pt", "es"] },

@@ -1,3 +1,5 @@
+import type { AccountType, Plan } from "@/lib/supabase/types";
+
 /**
  * Planos comerciais. Preços e limites vêm da tabela `plans` do banco (editáveis no
  * painel administrativo). Este arquivo só define a ordem e o plano em destaque.
@@ -6,6 +8,13 @@ export type PlanId = "free" | "plus" | "pro" | "business";
 /** "free" = conta sem plano ativo (aguardando pagamento); não aparece para venda. */
 export const PLAN_ORDER: PlanId[] = ["free", "plus", "pro", "business"];
 export const FEATURED_PLAN: PlanId = "pro";
+/** Plano em destaque para cada tipo de conta. */
+export const FEATURED_BY_TYPE: Record<AccountType, PlanId> = { mechanic: "pro", workshop: "business" };
+
+/** O plano pode ser contratado por este tipo de conta? (sem a informação no banco, vale para todos) */
+export function planAllows(plan: Pick<Plan, "account_types">, type: AccountType) {
+  return !plan.account_types?.length || plan.account_types.includes(type);
+}
 
 export function formatMoney(value: number, currency: string, locale: "pt" | "es") {
   // Guarani sempre no formato paraguaio ("Gs. 320.000"), mesmo com o sistema em português

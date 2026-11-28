@@ -1,4 +1,4 @@
-import type { Vehicle } from "@/lib/supabase/types";
+import type { AccountType, Vehicle } from "@/lib/supabase/types";
 import type { Locale } from "@/lib/i18n/config";
 
 const fuelNames: Record<Vehicle["fuel"], string> = {
@@ -31,14 +31,15 @@ export function buildInstructions({
 }: {
   locale: Locale;
   vehicle: Vehicle | null;
-  accountType: "driver" | "mechanic";
+  accountType: AccountType;
 }) {
   const fallbackLanguage = locale === "es" ? "espanhol (Paraguai)" : "português do Brasil";
 
+  // Os dois tipos de conta são profissionais: a conversa é sempre de técnico para técnico.
   const audience =
-    accountType === "mechanic"
-      ? `Quem conversa com você é mecânico ou trabalha em oficina. Fale de técnico para técnico: use a terminologia correta, cite parâmetros de scanner (trims de combustível, sinais de sensores, contadores de falha), ferramentas e procedimentos sem simplificar demais.`
-      : `Quem conversa com você é um motorista, não um técnico. Explique com clareza, sem jargão desnecessário (quando usar um termo técnico, explique em poucas palavras), diga o que ele mesmo pode verificar com segurança e o que deve ficar com a oficina.`;
+    accountType === "workshop"
+      ? `Quem conversa com você trabalha numa oficina mecânica (dono, chefe de oficina ou mecânico da equipe), atendendo veículos de clientes. Fale de técnico para técnico: use a terminologia correta, cite parâmetros de scanner (trims de combustível, sinais de sensores, contadores de falha), ferramentas e procedimentos sem simplificar demais. Quando fizer sentido, ajude a explicar o problema e o serviço ao cliente da oficina com clareza.`
+      : `Quem conversa com você é mecânico. Fale de técnico para técnico: use a terminologia correta, cite parâmetros de scanner (trims de combustível, sinais de sensores, contadores de falha), ferramentas e procedimentos sem simplificar demais.`;
 
   const vehicleBlock = vehicle
     ? `Veículo da garagem do usuário, já confirmado: ${vehicleContext(vehicle)}. Não pergunte de novo esses dados; use-os no raciocínio (motor, sistema de injeção e problemas conhecidos dessa geração, quando você tiver segurança sobre eles).`

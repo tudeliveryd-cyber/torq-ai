@@ -2,7 +2,7 @@ import type { Diagnosis } from "@/lib/ai/diagnosis-types";
 
 // Tipos do banco (espelham supabase/migrations). Atualize junto com as migrações.
 
-export type AccountType = "driver" | "mechanic";
+export type AccountType = "mechanic" | "workshop";
 export type FuelType = "gasoline" | "ethanol" | "flex" | "diesel" | "cng" | "hybrid" | "electric";
 export type MessageRole = "user" | "assistant";
 
@@ -15,6 +15,8 @@ export interface Plan {
   price_yearly_usd: number;
   allow_workshop: boolean;
   max_team_members: number;
+  /** Tipos de conta que podem contratar o plano. */
+  account_types: AccountType[];
   description: string;
   monthly_queries: number | null;
   max_vehicles: number | null;

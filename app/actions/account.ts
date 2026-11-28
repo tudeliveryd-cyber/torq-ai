@@ -12,7 +12,6 @@ export interface AccountState {
 
 const schema = z.object({
   fullName: z.string().trim().min(2).max(120),
-  accountType: z.enum(["driver", "mechanic"]),
   locale: z.enum(["pt", "es"]),
 });
 
@@ -20,7 +19,6 @@ export async function updateAccount(_: AccountState, formData: FormData): Promis
   const user = await requireUser("/conta");
   const parsed = schema.safeParse({
     fullName: formData.get("fullName"),
-    accountType: formData.get("accountType"),
     locale: formData.get("locale"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.path[0] === "fullName" ? "name" : "generic" };
@@ -28,7 +26,7 @@ export async function updateAccount(_: AccountState, formData: FormData): Promis
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ full_name: parsed.data.fullName, account_type: parsed.data.accountType, locale: parsed.data.locale })
+    .update({ full_name: parsed.data.fullName, locale: parsed.data.locale }) // o tipo de conta só é alterado pelo administrador
     .eq("id", user.id);
   if (error) return { error: "generic" };
 

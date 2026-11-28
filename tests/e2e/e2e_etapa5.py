@@ -174,6 +174,48 @@ with sync_playwright() as p:
     check("sem plano ativo antes do pagamento", sql(f"select plan_id from profiles where id='{uid}'") == "free")
     pg.screenshot(path=f"{SHOTS}/assinatura-pendente.png", full_page=True)
 
+    # Tipos de conta: Mecânico (padrão do START) x Oficina
+    check("cadastro pelo START cria conta Mecânico", sql(f"select account_type from profiles where id='{uid}'") == "mechanic")
+    plans_txt = main_text(pg)
+    check("mecânico vê só START e PRO", "TORQ START" in plans_txt and "TORQ PRO" in plans_txt and "TORQ BUSINESS" not in plans_txt)
+    pg.goto(BASE + "/conta/assinatura?plano=business&periodo=mensal", wait_until="networkidle")
+    check("mecânico não consegue pedir o BUSINESS pela página", "Confirmar pedido" not in main_text(pg))
+    pg.goto(BASE + "/conta", wait_until="networkidle")
+    check("conta mostra o tipo Mecânico (somente leitura)", pg.locator("input[value='Mecânico'][disabled]").count() == 1 and pg.locator("select[name=accountType], input[name=accountType]").count() == 0)
+    try:
+        sql_err = subprocess.run(["psql", "-h", "/tmp", "-p", "5499", "-U", "postgres", "-d", "e2e", "-tAc",
+            f"set role authenticated; select set_config('request.jwt.claims', '{{\"sub\":\"{uid}\",\"role\":\"authenticated\"}}', false); update public.profiles set account_type='workshop' where id='{uid}'"],
+            capture_output=True, text=True)
+        check("usuário não altera o próprio tipo de conta no banco", "permission denied" in sql_err.stderr)
+    except Exception as e:
+        check(f"usuário não altera o próprio tipo de conta no banco ({e})", False)
+
+    wctx = b.new_context(viewport={"width": 390, "height": 844}, locale="pt-BR")
+    wp = watch(wctx.new_page())
+    wp.goto(BASE + "/cadastro?perfil=oficina", wait_until="networkidle")
+    check("cadastro tem só Mecânico e Oficina", wp.locator("input[name=accountType]").count() == 2 and "Motorista" not in main_text(wp))
+    check("link de oficina já marca Oficina", wp.locator("input[name=accountType][value=workshop]").is_checked())
+    wp.goto(BASE + "/cadastro", wait_until="networkidle")
+    check("cadastro sem perfil começa em Mecânico", wp.locator("input[name=accountType][value=mechanic]").is_checked())
+    wp.click("label:has(input[value=workshop])")
+    wp.fill("input[name=fullName]", "Oficina Paraguai")
+    wp.fill("input[name=email]", "dono-oficina@teste.com")
+    wp.fill("input[name=password]", "senhaforte123")
+    wp.click("button[type=submit]:not([aria-label])")
+    wp.wait_for_url("**/conta/assinatura")
+    wuid = sql("select id from auth.users where email='dono-oficina@teste.com'")
+    check("cadastro como Oficina grava o tipo Oficina", sql(f"select account_type from profiles where id='{wuid}'") == "workshop")
+    wtxt = main_text(wp)
+    check("oficina vê só PRO e BUSINESS", "TORQ PRO" in wtxt and "TORQ BUSINESS" in wtxt and "TORQ START" not in wtxt)
+    check("oficina vê o menu Oficina mesmo sem plano", wp.locator("nav a[href='/oficina']").count() >= 1)
+    wp.goto(BASE + "/oficina", wait_until="networkidle")
+    check("oficina sem plano: pede plano PRO/BUSINESS", "TORQ PRO" in main_text(wp))
+    wp.goto(BASE + "/painel", wait_until="networkidle")
+    check("painel da oficina tem atalho para a área da oficina", wp.locator("a[href='/oficina']:has-text('Área da oficina')").count() >= 1)
+    wp.screenshot(path=f"{SHOTS}/painel-oficina-celular.png", full_page=True)
+    wp.goto(BASE + "/entrar", wait_until="networkidle")
+    wctx.close()
+
     # Área de administração protegida
     st = pg.goto(BASE + "/admin").status
     check("usuário comum não acessa /admin (404)", st == 404)
@@ -296,13 +338,22 @@ with sync_playwright() as p:
 
     # ------------------------------------------------------------------ 4. Oficina
     pg.goto(BASE + "/oficina", wait_until="networkidle")
-    check("plano gratuito: oficina indisponível com link para planos", "TORQ PRO" in main_text(pg) and pg.locator("a[href='/conta/assinatura']").count() >= 1)
-    check("menu não mostra Oficina sem plano", pg.locator("aside a[href='/oficina']").count() == 0)
+    check("conta Mecânico: área da oficina exclusiva para contas Oficina", "exclusiva para contas do tipo Oficina" in main_text(pg))
+    check("menu não mostra Oficina para Mecânico", pg.locator("aside a[href='/oficina']").count() == 0)
     ad.goto(BASE + f"/admin/usuarios/{uid}", wait_until="networkidle")
     ad.select_option("select[name=plan]", "pro")
     ad.click("button:has-text('Aplicar plano')")
     ad.wait_for_selector("[data-alert=success]")
     check("cortesia PRO aplicada pelo admin", sql(f"select plan_id from profiles where id='{uid}'") == "pro")
+    r = subprocess.run(["psql", "-h", "/tmp", "-p", "5499", "-U", "postgres", "-d", "e2e", "-tAc", f"insert into workshops (owner_id, name) values ('{uid}', 'Teste')"], capture_output=True, text=True)
+    check("banco recusa oficina criada por conta Mecânico", "workshop_account_required" in r.stderr)
+    pg.goto(BASE + "/oficina", wait_until="networkidle")
+    check("Mecânico com PRO continua sem a área da oficina", "exclusiva para contas do tipo Oficina" in main_text(pg))
+    ad.goto(BASE + f"/admin/usuarios/{uid}", wait_until="networkidle")
+    ad.select_option("select[name=type]", "workshop")
+    ad.click("button:has-text('Alterar tipo')")
+    ad.wait_for_selector("[data-alert=success]")
+    check("admin muda a conta para Oficina", sql(f"select account_type from profiles where id='{uid}'") == "workshop")
 
     pg.goto(BASE + "/oficina", wait_until="networkidle")
     check("menu mostra Oficina com plano PRO", pg.locator("aside a[href='/oficina']").count() == 1)

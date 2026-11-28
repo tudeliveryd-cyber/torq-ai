@@ -9,7 +9,7 @@ interface Row {
   id: string;
   email: string;
   full_name: string;
-  account_type: "driver" | "mechanic";
+  account_type: "mechanic" | "workshop";
   plan_id: string;
   suspended: boolean;
   created_at: string;
@@ -46,7 +46,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <span className="block text-xs text-graphite-500">{r.email}</span>
               {r.suspended && <Badge tone="bad">Suspenso</Badge>}
             </td>
-            <td className="px-4 py-3">{r.account_type === "mechanic" ? "Mecânico/oficina" : "Motorista"}</td>
+            <td className="px-4 py-3">{r.account_type === "workshop" ? "Oficina" : "Mecânico"}</td>
             <td className="px-4 py-3 font-medium uppercase">{r.plan_id}</td>
             <td className="px-4 py-3">
               {r.subscription_status ? <Badge tone={statusTone(r.subscription_status)}>{subscriptionStatusLabel[r.subscription_status]}</Badge> : "—"}

@@ -138,11 +138,13 @@ export const es: Dictionary = {
     perMonth: "/mes",
     perYear: "/año",
     popular: "Más elegido",
+    audience: { mechanic: "Para mecánicos", workshop: "Para talleres", both: "Para mecánicos y talleres" },
+    notForType: "Los planes de abajo son los disponibles para su tipo de cuenta.",
     ctaFree: "Suscribirse",
     ctaPaid: "Suscribirse a {plan}",
     descriptions: {
       plus: "Para el mecánico que está empezando.",
-      pro: "Para mecánicos independientes con más movimiento.",
+      pro: "Para mecánicos con más movimiento y talleres pequeños.",
       business: "Para talleres con equipo.",
     } as Record<string, string>,
     features: {

@@ -13,8 +13,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const supabase = await createClient();
   const [profile, { t, locale }, mine, { data: isAdmin }] = await Promise.all([getProfile(), getDictionary(), getMyWorkshop(), supabase.rpc("is_admin")]);
-  const { data: plan } = profile ? await supabase.from("plans").select("allow_workshop").eq("id", profile.plan_id).maybeSingle() : { data: null };
-  const showWorkshop = Boolean(mine?.workshop) || plan?.allow_workshop === true;
+  // Área da oficina: contas Oficina e quem faz parte da equipe de uma oficina (ex.: mecânico convidado)
+  const showWorkshop = Boolean(mine?.workshop) || profile?.account_type === "workshop";
 
   // Aviso de renovação a pagar ou de atraso (o cliente não recebe e-mail de cobrança)
   let banner: { kind: "past_due" | "renewal"; plan: string; date: string } | null = null;

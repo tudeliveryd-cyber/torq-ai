@@ -25,7 +25,14 @@ export default async function WorkshopLayout({ children }: { children: React.Rea
     return (
       <div className="mx-auto max-w-2xl space-y-8 px-4 py-8 sm:px-8 sm:py-10">
         <PageHeader title={w.title} />
-        {plan?.allow_workshop ? (
+        {profile?.account_type !== "workshop" ? (
+          <section className="rounded-xl border border-mist-200 bg-white px-6 py-14 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-mist-200">
+              <Wrench className="h-6 w-6 text-graphite-600" strokeWidth={1.5} aria-hidden="true" />
+            </span>
+            <p className="mx-auto mt-4 max-w-sm text-graphite-600">{w.workshopOnly}</p>
+          </section>
+        ) : plan?.allow_workshop ? (
           <section className="rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
             <h2 className="font-semibold">{w.setupTitle}</h2>
             <p className="mb-6 mt-1 text-sm text-graphite-600">{w.setupText}</p>

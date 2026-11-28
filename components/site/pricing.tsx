@@ -4,10 +4,10 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { FEATURED_PLAN, formatUsd } from "@/lib/config/plans";
+import { FEATURED_BY_TYPE, FEATURED_PLAN, formatUsd, planAllows } from "@/lib/config/plans";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
-import type { Plan } from "@/lib/supabase/types";
+import type { AccountType, Plan } from "@/lib/supabase/types";
 
 export function planFeatures(plan: Plan, f: Dictionary["pricing"]["features"]) {
   return [
@@ -27,19 +27,31 @@ export function Pricing({
   plans,
   locale,
   basePath,
+  accountType,
 }: {
   t: Dictionary["pricing"];
   plans: Plan[];
   locale: "pt" | "es";
   /** Ex.: "/cadastro" ou "/conta/assinatura" (recebe ?plano=...&periodo=...) */
   basePath: string;
+  /** Conta logada: mostra só os planos do tipo de conta. Sem isso (site), mostra todos com o público de cada um. */
+  accountType?: AccountType;
 }) {
-  const hrefFor = (planId: string, i: "month" | "year") =>
-    planId === "free" ? basePath : `${basePath}?plano=${planId}&periodo=${i === "year" ? "anual" : "mensal"}`;
+  const visible = plans.filter((p) => p.id !== "free" && p.price_monthly_usd > 0 && (!accountType || planAllows(p, accountType)));
+  const featuredId = accountType ? FEATURED_BY_TYPE[accountType] : FEATURED_PLAN;
+  const audienceOf = (p: Plan) =>
+    planAllows(p, "mechanic") && planAllows(p, "workshop") ? "both" : planAllows(p, "workshop") ? "workshop" : "mechanic";
+  const hrefFor = (p: Plan, i: "month" | "year") => {
+    const query = `plano=${p.id}&periodo=${i === "year" ? "anual" : "mensal"}`;
+    // No cadastro, já sugere o tipo de conta do plano (quando o plano é de um tipo só)
+    const aud = audienceOf(p);
+    const perfil = !accountType && aud !== "both" ? `&perfil=${aud === "workshop" ? "oficina" : "mecanico"}` : "";
+    return `${basePath}?${query}${perfil}`;
+  };
   const [interval, setInterval] = useState<"month" | "year">("month");
   const maxSave = Math.max(
     0,
-    ...plans.filter((p) => p.price_monthly_usd > 0).map((p) => Math.round((1 - p.price_yearly_usd / (p.price_monthly_usd * 12)) * 100)),
+    ...visible.map((p) => Math.round((1 - p.price_yearly_usd / (p.price_monthly_usd * 12)) * 100)),
   );
 
   return (
@@ -66,9 +78,10 @@ export function Pricing({
         </div>
       </div>
 
-      <div className="mx-auto mt-10 grid max-w-5xl gap-5 md:grid-cols-3">
-        {plans.filter((p) => p.id !== "free" && p.price_monthly_usd > 0).map((p) => {
-          const featured = p.id === FEATURED_PLAN;
+      {accountType && <p className="mt-6 text-center text-sm text-graphite-600">{t.notForType}</p>}
+      <div className={clsx("mx-auto mt-10 grid gap-5", visible.length === 2 ? "max-w-3xl md:grid-cols-2" : "max-w-5xl md:grid-cols-3")}>
+        {visible.map((p) => {
+          const featured = p.id === featuredId;
           const price = interval === "year" ? p.price_yearly_usd : p.price_monthly_usd;
           return (
             <article
@@ -79,7 +92,8 @@ export function Pricing({
               )}
             >
               {featured && <span className="eyebrow absolute -top-3 left-7 rounded bg-brand px-2 py-1 text-[10px] text-white">{t.popular}</span>}
-              <h3 className="font-display text-lg font-bold tracking-wide">{p.name}</h3>
+              <p className="eyebrow text-[10px] text-brand">{t.audience[audienceOf(p)]}</p>
+              <h3 className="mt-1 font-display text-lg font-bold tracking-wide">{p.name}</h3>
               <p className="mt-1 min-h-[40px] text-sm text-graphite-600">{t.descriptions[p.id] ?? p.description}</p>
               <p className="mt-6 flex items-baseline gap-1">
                 <span className="text-sm font-medium text-graphite-600">US$</span>
@@ -94,7 +108,7 @@ export function Pricing({
                   </li>
                 ))}
               </ul>
-              <ButtonLink href={hrefFor(p.id, interval)} variant={featured ? "primary" : "secondary"} className="mt-8 w-full">
+              <ButtonLink href={hrefFor(p, interval)} variant={featured ? "primary" : "secondary"} className="mt-8 w-full">
                 {p.price_monthly_usd > 0 ? fmt(t.ctaPaid, { plan: p.name.replace("TORQ ", "") }) : t.ctaFree}
               </ButtonLink>
             </article>

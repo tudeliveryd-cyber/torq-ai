@@ -46,6 +46,17 @@ export default async function PlansPage() {
                   </label>
                 ))}
               </fieldset>
+              <fieldset className="text-sm">
+                <legend className="mb-2 font-medium">Disponível para</legend>
+                <div className="flex gap-5">
+                  {([["mechanic", "Mecânico"], ["workshop", "Oficina"]] as const).map(([k, label]) => (
+                    <label key={k} className="flex items-center gap-2">
+                      <input type="checkbox" name={`type_${k}`} defaultChecked={!p.account_types?.length || p.account_types.includes(k)} className="h-4 w-4 accent-[#8A12D6]" />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </AdminForm>
           </section>
         ))}

@@ -3,7 +3,7 @@ import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { AdminForm, ConfirmAction } from "@/components/admin/forms";
 import { BackLink } from "@/components/app/back-link";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
-import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, setSuspended } from "@/app/actions/admin";
+import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, setAccountType, setSuspended } from "@/app/actions/admin";
 import { date, dateTime, methodLabel, money, num, paymentStatusLabel, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
 import { isUuid } from "@/lib/validations/common";
 
@@ -53,7 +53,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
         <div className="rounded-xl border border-mist-200 bg-white p-6 lg:col-span-2">
           <div className="flex flex-wrap gap-2">
             <Badge tone="brand">{u.plan_id.toUpperCase()}</Badge>
-            <Badge>{u.account_type === "mechanic" ? "Mecânico/oficina" : "Motorista"}</Badge>
+            <Badge>{u.account_type === "workshop" ? "Oficina" : "Mecânico"}</Badge>
             {u.is_admin && <Badge tone="brand">Administrador</Badge>}
             {u.suspended && <Badge tone="bad">Suspenso</Badge>}
           </div>
@@ -68,6 +68,15 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
             <div><dt className="text-graphite-500">Oficina</dt><dd>{u.workshop?.name ?? "—"}</dd></div>
           </dl>
           {u.suspended_reason && <p className="mt-4 text-sm text-red-700">Motivo da suspensão: {u.suspended_reason}</p>}
+          <AdminForm action={setAccountType} submitLabel="Alterar tipo" variant="secondary" className="mt-6 flex flex-col gap-3 border-t border-mist-200 pt-5 sm:flex-row sm:items-end">
+            <input type="hidden" name="user" value={u.id} />
+            <Field label="Tipo de conta" hint="Define os planos disponíveis e o acesso à área da oficina.">
+              <Select name="type" defaultValue={u.account_type === "workshop" ? "workshop" : "mechanic"}>
+                <option value="mechanic">Mecânico</option>
+                <option value="workshop">Oficina</option>
+              </Select>
+            </Field>
+          </AdminForm>
         </div>
 
         <div className="rounded-xl border border-mist-200 bg-white p-6">
