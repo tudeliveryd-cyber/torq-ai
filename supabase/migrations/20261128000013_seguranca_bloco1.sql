@@ -13,7 +13,10 @@
 --      e a pessoa aceita ou recusa dentro do TORQ AI.
 --
 -- Pode ser executado mais de uma vez sem efeito colateral.
+-- Tudo roda numa transação só: se qualquer comando falhar, nada é alterado.
 -- =====================================================================
+
+begin;
 
 -- ---------------------------------------------------------------------
 -- 1. Plano ativo (usado pelas regras abaixo)
@@ -269,3 +272,5 @@ end;
 $$;
 revoke execute on function public.workshop_invite_cancel(uuid) from public, anon;
 grant execute on function public.workshop_invite_cancel(uuid) to authenticated;
+
+commit;
