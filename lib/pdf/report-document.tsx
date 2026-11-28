@@ -347,6 +347,7 @@ export interface OrderPdfStrings {
   vehicle: string;
   status: string;
   opened: string;
+  openedBy: string;
   closed: string;
   complaint: string;
   diagnosis: string;
@@ -380,6 +381,8 @@ export interface OrderPdfData {
   status: string;
   opened: string;
   closed: string | null;
+  /** Quem abriu a OS (B13). */
+  openedBy?: string | null;
   complaint: string | null;
   diagnosis: string | null;
   notes: string | null;
@@ -444,12 +447,15 @@ export function OrderDocument({ t, data }: { t: OrderPdfStrings; data: OrderPdfD
         </View>
 
         <View style={[s.grid, { marginTop: 10 }]}>
-          {([[t.status, data.status], [t.opened, data.opened], [t.closed, data.closed ?? "—"]] as [string, string][]).map(([label, value], i) => (
-            <View key={label} style={[s.cell, { borderRightWidth: i === 2 ? 0 : 0.75 }]}>
+          {(() => {
+            const cells = [[t.status, data.status], [t.opened, data.opened], [t.closed, data.closed ?? "—"], ...(data.openedBy ? [[t.openedBy, data.openedBy]] : [])] as [string, string][];
+            return cells.map(([label, value], i) => (
+            <View key={label} style={[s.cell, { width: `${100 / cells.length}%`, borderRightWidth: i === cells.length - 1 ? 0 : 0.75 }]}>
               <Text style={s.label}>{label}</Text>
               <Text style={s.value}>{value}</Text>
             </View>
-          ))}
+          ));
+          })()}
         </View>
 
         <TextSection label={t.complaint} text={data.complaint} />

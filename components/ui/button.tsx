@@ -37,7 +37,8 @@ export function ButtonLink({
   "href" | "className"
 >) {
   return (
-    <Link href={href} className={buttonClass(variant, size, className)} {...rest}>
+    // Sem pré-carregamento automático: cada pré-carregamento custava uma consulta de login no servidor (M11)
+    <Link href={href} prefetch={false} className={buttonClass(variant, size, className)} {...rest}>
       {children}
     </Link>
   );

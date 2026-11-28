@@ -27,7 +27,7 @@ export function ConfirmDelete({
 
   if (!armed) {
     return (
-      <Button type="button" variant="ghost" size="sm" onClick={() => setArmed(true)} className="text-red-600 hover:bg-red-50">
+      <Button type="button" variant="ghost" size="sm" onClick={() => setArmed(true)} className="text-red-700 hover:bg-red-50">
         <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         {label}
       </Button>

@@ -37,6 +37,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!order) return fail("not_found", 404);
 
   const { t, locale } = await getDictionary();
+  // Quem abriu a OS (B13)
+  const { data: team } = await supabase.rpc("workshop_team");
+  const opener = ((team ?? []) as { user_id: string; full_name: string | null; email: string }[]).find((m) => m.user_id === order.created_by);
   const w = t.app.workshop;
   const tz = workshopTz(ws.country);
   const money = (n: number) => shopMoney(n, ws.currency, locale);
@@ -63,6 +66,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     status: w.orders.status[order.status],
     opened: shopDate(order.opened_at, locale, tz),
     closed: order.closed_at ? shopDate(order.closed_at, locale, tz) : null,
+    openedBy: opener ? opener.full_name || opener.email : null,
     complaint: order.complaint,
     diagnosis: order.diagnosis,
     notes: order.notes,

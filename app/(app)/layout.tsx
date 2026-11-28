@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { AppShell } from "@/components/app/app-shell";
 import { fmt } from "@/lib/i18n/format";
 import { getDictionary } from "@/lib/i18n/server";

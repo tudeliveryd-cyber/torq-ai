@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { AlertTriangle, CalendarClock } from "lucide-react";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";

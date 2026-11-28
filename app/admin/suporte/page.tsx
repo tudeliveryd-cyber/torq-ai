@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { AdminPage, Badge } from "@/components/admin/ui";
 import { AdminForm } from "@/components/admin/forms";
 import { Alert, Field, Select } from "@/components/ui/field";

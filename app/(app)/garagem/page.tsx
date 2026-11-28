@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { VehicleIcon } from "@/components/app/vehicle-icon";
 import { Car, Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/app-shell";

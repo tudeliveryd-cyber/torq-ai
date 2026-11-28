@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import clsx from "clsx";
 import { MessageCircle } from "lucide-react";
 import { PageHeader } from "@/components/app/app-shell";

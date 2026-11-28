@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ChevronRight, CreditCard, Download, FolderLock, KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import { DeleteAccount } from "@/components/app/delete-account";
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { PageHeader } from "@/components/app/app-shell";
 import { AccountForm } from "@/components/app/account-form";
 import { Button, ButtonLink } from "@/components/ui/button";

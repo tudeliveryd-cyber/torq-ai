@@ -128,19 +128,27 @@ with sync_playwright() as p:
     check("política de privacidade cita Ley 7593/2025 e LGPD", "7593/2025" in t and "LGPD" in t and "12 meses" in t)
     check("rodapé com link de contato", vis.locator("footer a[href='/contato']").count() == 1)
 
-    # Service worker e página offline
-    vis.goto(BASE + "/", wait_until="networkidle")
-    wait_js(vis, "navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)", 15000)
-    vis.reload(wait_until="networkidle")
-    controlled = vis.evaluate("!!navigator.serviceWorker.controller")
-    check("service worker registrado e controlando a página", controlled)
-    vis.context.set_offline(True)
+    # Service worker: só no aplicativo instalado (B1). No navegador comum, nenhum registro.
+    vis.goto(BASE + "/", wait_until="networkidle"); vis.wait_for_timeout(1500)
+    check("navegador comum não registra service worker", vis.evaluate("navigator.serviceWorker.getRegistrations().then(r => r.length)") == 0)
+    app_ctx = vis.context.browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="pt-BR")
+    # Simula o aplicativo instalado (tela cheia): display-mode standalone
+    app_ctx.add_init_script("""(() => { const o = window.matchMedia.bind(window);
+      window.matchMedia = (q) => q.includes('display-mode: standalone')
+        ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } }
+        : o(q); })();""")
+    app = app_ctx.new_page()
+    app.goto(BASE + "/", wait_until="networkidle")
+    wait_js(app, "navigator.serviceWorker && Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 2000))])", 15000)
+    app.reload(wait_until="networkidle")
+    check("service worker registrado e controlando a página (aplicativo instalado)", app.evaluate("!!navigator.serviceWorker.controller"))
+    app_ctx.set_offline(True)
     try:
-        vis.goto(BASE + "/termos")
+        app.goto(BASE + "/termos")
     except Exception:
         pass
-    check("sem internet mostra a página offline", "Sem conexão" in vis.content())
-    vis.context.set_offline(False)
+    check("sem internet mostra a página offline", "Sem conexão" in app.content())
+    app_ctx.set_offline(False); app_ctx.close()
 
     # Contato (visitante)
     vis.goto(BASE + "/contato", wait_until="networkidle")

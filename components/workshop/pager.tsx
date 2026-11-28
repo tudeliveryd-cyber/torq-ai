@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/app/app-link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { fmt } from "@/lib/i18n/format";

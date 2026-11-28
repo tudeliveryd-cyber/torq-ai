@@ -60,7 +60,7 @@ export default async function HomePage() {
                 {t.hero.secondary}
               </ButtonLink>
             </div>
-            <p className="mt-4 text-sm text-white/40">{t.hero.note}</p>
+            <p className="mt-4 text-sm text-white/60">{t.hero.note}</p>
           </div>
 
           <div className="w-full max-w-md lg:ml-auto">
