@@ -160,7 +160,7 @@ export function Pricing({
               )}
             >
               {showBadge && <span className={clsx("eyebrow absolute -top-3 left-7 rounded px-2 py-1 text-[11px]", tone === "dark" ? "bg-accent text-graphite" : "bg-brand text-white")}>{t.popular}</span>}
-              <p className="eyebrow text-[11px] text-brand">{t.audience[audienceOf(p)]}</p>
+              <p className={clsx("eyebrow text-[11px] text-brand", visible.length > 3 && "xl:min-h-[2.9em]")}>{t.audience[audienceOf(p)]}</p>
               <h3 className="mt-1 font-display text-lg font-bold tracking-wide">{p.name}</h3>
               <p className="mt-1 min-h-[40px] text-sm text-graphite-600">{t.descriptions[p.id] ?? p.description}</p>
               {pyg ? (
