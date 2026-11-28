@@ -174,7 +174,7 @@ export const pt = {
     button: "Criar conta",
   },
   footer: {
-    tagline: "Seu carro. Nossa inteligência.",
+    tagline: "Inteligência automotiva para mecânicos e oficinas.",
     product: "Produto",
     company: "Soluções",
     legal: "Legal",

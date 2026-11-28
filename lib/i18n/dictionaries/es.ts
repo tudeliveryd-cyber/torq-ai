@@ -176,7 +176,7 @@ export const es: Dictionary = {
     button: "Crear cuenta",
   },
   footer: {
-    tagline: "Tu auto. Nuestra inteligencia.",
+    tagline: "Inteligencia automotriz para mecánicos y talleres.",
     product: "Producto",
     company: "Soluciones",
     legal: "Legal",
