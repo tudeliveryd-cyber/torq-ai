@@ -1,5 +1,5 @@
 import { WorkshopForm } from "@/components/workshop/workshop-form";
-import { AddMemberForm, LeaveWorkshop, RemoveMemberButton } from "@/components/workshop/team";
+import { AddMemberForm, CancelInviteButton, LeaveWorkshop, RemoveMemberButton } from "@/components/workshop/team";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { createClient, getProfile } from "@/lib/supabase/server";
@@ -12,10 +12,13 @@ export default async function WorkshopSettings() {
   const w = t.app.workshop;
   const isOwner = mine!.role === "owner";
   const supabase = await createClient();
-  const [{ data: team }, { data: plan }] = await Promise.all([
+  const [{ data: team }, { data: plan }, { data: sent }] = await Promise.all([
     supabase.rpc("workshop_team"),
     isOwner && profile ? supabase.from("plans").select("max_team_members").eq("id", profile.plan_id).maybeSingle() : Promise.resolve({ data: null }),
+    // Convites ainda não respondidos (função criada na migração 13; sem ela, a lista fica vazia)
+    isOwner ? supabase.rpc("workshop_invites_sent") : Promise.resolve({ data: null }),
   ]);
+  const invites = (Array.isArray(sent) ? sent : []) as { id: string; email: string; full_name: string | null }[];
   const members = (team ?? []) as { user_id: string; email: string; full_name: string | null; role: "owner" | "staff" }[];
   const maxTeam = (plan as { max_team_members: number | null } | null)?.max_team_members ?? 0;
 
@@ -42,6 +45,23 @@ export default async function WorkshopSettings() {
             </li>
           ))}
         </ul>
+        {isOwner && invites.length > 0 && (
+          <div data-testid="pending-invites">
+            <h3 className="mb-2 text-sm font-semibold">{w.settings.pending}</h3>
+            <ul className="divide-y divide-mist-200 rounded-lg border border-mist-200">
+              {invites.map((i) => (
+                <li key={i.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{i.full_name || i.email}</span>
+                    <span className="block truncate text-graphite-500">{i.full_name ? `${i.email} · ` : ""}{w.settings.invited}</span>
+                  </span>
+                  <CancelInviteButton id={i.id} label={w.settings.cancelInvite} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!isOwner && !mine!.canWrite && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="read-only-notice">{w.settings.readOnly}</p>}
         {isOwner && mine!.canWrite && (
           <>
             <p className="text-xs text-graphite-500">{w.settings.teamHint}</p>

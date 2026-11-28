@@ -7,6 +7,7 @@ import { fmt } from "@/lib/i18n/format";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 import { getUsage } from "@/lib/usage";
 import { getMyWorkshop } from "@/lib/workshop";
+import { InviteResponse } from "@/components/workshop/team";
 import { vehicleLabel, type Conversation, type Vehicle } from "@/lib/supabase/types";
 import { formatDate, formatRelative } from "@/lib/format";
 
@@ -18,14 +19,17 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DashboardPage() {
   const user = await requireUser("/painel");
   const supabase = await createClient();
-  const [{ t, locale }, profile, usage, mine, { data: vehicles }, { data: conversations }] = await Promise.all([
+  const [{ t, locale }, profile, usage, mine, { data: vehicles }, { data: conversations }, { data: inviteRows }] = await Promise.all([
     getDictionary(),
     getProfile(),
     getUsage(supabase, user.id),
     getMyWorkshop(),
     supabase.from("vehicles").select("*").order("created_at", { ascending: false }).limit(4),
     supabase.from("conversations").select("*").order("updated_at", { ascending: false }).limit(5),
+    // Convites para equipes (função da migração 13; sem ela, nenhum convite aparece)
+    supabase.rpc("workshop_invites_mine"),
   ]);
+  const invites = (Array.isArray(inviteRows) ? inviteRows : []) as { id: string; workshop_name: string; invited_by_name: string | null }[];
   const d = t.app.dashboard;
   // Integrante da equipe de uma oficina (não é o responsável): a tela explica o que está liberado
   const staffOf = mine?.workshop && mine.role === "staff" ? mine.workshop.name : null;
@@ -57,6 +61,16 @@ export default async function DashboardPage() {
           </div>
         </div>
       </section>
+
+      {!mine?.workshop && invites.map((inv) => (
+        <section key={inv.id} className="rounded-xl border border-brand/40 bg-brand-soft p-6" data-testid="invite-notice">
+          <h2 className="font-semibold">{fmt(d.inviteTitle, { name: inv.workshop_name })}</h2>
+          <p className="mt-1 text-[15px] text-graphite-600">{fmt(d.inviteText, { by: inv.invited_by_name || inv.workshop_name })}</p>
+          <div className="mt-4">
+            <InviteResponse id={inv.id} accept={d.inviteAccept} decline={d.inviteDecline} errors={t.app.workshop.errors} />
+          </div>
+        </section>
+      ))}
 
       {usage?.plan.id === "free" && !staffOf && (
         <section className="flex flex-col gap-4 rounded-xl border border-accent/60 bg-accent/10 p-6 sm:flex-row sm:items-center sm:justify-between">

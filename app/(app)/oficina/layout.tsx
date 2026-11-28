@@ -56,7 +56,8 @@ export default async function WorkshopLayout({ children }: { children: React.Rea
     { href: "/oficina/clientes", label: w.nav.clients },
     { href: "/oficina/os", label: w.nav.orders },
     { href: "/oficina/agenda", label: w.nav.agenda },
-    { href: "/oficina/relatorios", label: w.nav.reports },
+    // Relatórios financeiros: somente o responsável
+    ...(mine?.role === "owner" ? [{ href: "/oficina/relatorios", label: w.nav.reports }] : []),
     { href: "/oficina/configuracoes", label: w.nav.settings },
   ];
 

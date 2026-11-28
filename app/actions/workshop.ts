@@ -32,7 +32,7 @@ async function ctx() {
   await requireUser("/oficina");
   const supabase = await createClient();
   const mine = await getMyWorkshop();
-  return { supabase, ws: mine?.workshop ?? null };
+  return { supabase, ws: mine?.workshop ?? null, isOwner: mine?.role === "owner" };
 }
 
 const refresh = () => revalidatePath("/oficina", "layout");
@@ -71,6 +71,25 @@ export async function addMember(_: WsState, fd: FormData): Promise<WsState> {
   if (error) return { error: workshopError(error.message) };
   refresh();
   return { ok: true };
+}
+
+/** Convidado aceita ou recusa o convite para a equipe. */
+export async function respondInvite(id: string, accept: boolean): Promise<WsState> {
+  await requireUser("/painel");
+  if (!uuid.safeParse(id).success) return { error: "invalid_invite" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("workshop_invite_respond", { p_invite: id, p_accept: accept });
+  if (error) return { error: workshopError(error.message) };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Dono cancela um convite ainda não respondido. */
+export async function cancelInvite(id: string) {
+  const { supabase } = await ctx();
+  if (!uuid.safeParse(id).success) return;
+  await supabase.rpc("workshop_invite_cancel", { p_invite: id });
+  refresh();
 }
 
 export async function removeMember(userId: string) {
@@ -119,8 +138,10 @@ export async function saveClient(_: WsState, fd: FormData): Promise<WsState> {
 }
 
 export async function deleteClient(id: string): Promise<WsState> {
-  const { supabase } = await ctx();
+  const { supabase, isOwner } = await ctx();
   if (!uuid.safeParse(id).success) return { error: "invalid" };
+  // Exclusões são do responsável (a regra também está no banco, migração 13)
+  if (!isOwner) return { error: "owner_only" };
   const { error } = await supabase.from("clients").delete().eq("id", id);
   if (error) return { error: workshopError(error.message) };
   refresh();

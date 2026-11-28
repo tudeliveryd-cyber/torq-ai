@@ -3,8 +3,11 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { cookies } from "next/headers";
+import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured, siteUrl, appUrl } from "@/lib/env";
+import { RECOVERY_COOKIE, isValidRecoveryToken } from "@/lib/password-recovery";
+import { isSupabaseConfigured, siteUrl, appUrl, supabaseUrl, supabasePublicKey } from "@/lib/env";
 import { getLocale } from "@/lib/i18n/server";
 import { emailSchema, mapAuthError, passwordSchema, safeNext, type AuthErrorKey } from "@/lib/validations/auth";
 
@@ -101,8 +104,28 @@ export async function updatePassword(_: AuthState, formData: FormData): Promise<
   if (formData.get("password") !== formData.get("confirm")) return { error: "passwordMismatch" };
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user?.email) return { error: "generic" };
+
+  // Veio pelo link de recuperação (B4): pode definir a senha sem a atual.
+  // Logado normalmente: precisa confirmar a senha atual.
+  const jar = await cookies();
+  const recovery = isValidRecoveryToken(jar.get(RECOVERY_COOKIE)?.value, user.id);
+  if (!recovery) {
+    const current = String(formData.get("current") ?? "");
+    if (!current) return { error: "wrongCurrentPassword" };
+    // Confere a senha atual sem mexer na sessão do navegador
+    const check = createPlainClient(supabaseUrl, supabasePublicKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error: wrong } = await check.auth.signInWithPassword({ email: user.email, password: current });
+    if (wrong) return { error: mapAuthError(wrong) === "rateLimit" ? "rateLimit" : "wrongCurrentPassword" };
+    await check.auth.signOut({ scope: "local" }).catch(() => {});
+  }
+
   const { error } = await supabase.auth.updateUser({ password: password.data });
   if (error) return { error: mapAuthError(error) };
+  if (recovery) jar.delete(RECOVERY_COOKIE);
   return { ok: true };
 }
 

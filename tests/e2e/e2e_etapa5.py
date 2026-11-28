@@ -485,7 +485,7 @@ with sync_playwright() as p:
     # Equipe: PRO permite só o responsável
     pg.goto(BASE + "/oficina/configuracoes", wait_until="networkidle")
     pg.fill("input[name=email][type=email]:near(:text('E-mail de quem já tem conta'))", "admin@teste.com")
-    pg.click("button:has-text('Adicionar à equipe')")
+    pg.click("button:has-text('Convidar para a equipe')")
     pg.wait_for_selector("[data-alert=error]")
     check("limite de equipe do plano PRO respeitado", "Limite" in pg.inner_text("[data-alert=error]"))
 
