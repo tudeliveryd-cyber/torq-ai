@@ -218,7 +218,7 @@ export const pt = {
       diagnoses: "{n} diagnósticos por mês",
       followup: "Acompanhamento grátis no mesmo diagnóstico (até 20 respostas ou 24 h)",
       teamOne: "1 pessoa (uso individual)",
-      teamMany: "Equipe de até {n} pessoas (conta Oficina)",
+      teamMany: "Equipe de até {n} pessoas dividindo os diagnósticos (conta Oficina)",
       queries: "{n} consultas por mês",
       unlimitedQueries: "Consultas sob uso justo*",
       vehicles: "Até {n} veículo(s) cadastrados",

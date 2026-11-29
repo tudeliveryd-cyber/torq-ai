@@ -10,6 +10,9 @@ export interface Usage {
   remaining: number | null;
   /** Percentual usado da cota (null = sem cota fixa). Alertas em 80% e 100%. */
   percent: number | null;
+  /** Funcionário usando os diagnósticos do plano da oficina (migração 18). */
+  shared?: boolean;
+  sponsorName?: string | null;
   periodStart: Date;
   resetsAt: Date;
 }
@@ -60,7 +63,46 @@ export async function usagePeriod(supabase: SupabaseClient) {
   return { periodStart: new Date(row.period_start), resetsAt: new Date(row.period_end) };
 }
 
+type MyUsage = { plan_id: string; shared: boolean; used: number; period_start: string; period_end: string; sponsor_name: string | null };
+
+/**
+ * Uso pelo banco (migração 18): plano que vale para a pessoa (o próprio ou o da oficina, nos planos
+ * novos) e a cota do mês somando a equipe. Sem a função, devolve null e vale a conta antiga.
+ */
+async function myUsage(supabase: SupabaseClient): Promise<MyUsage | null> {
+  const { data, error } = await supabase.rpc("my_usage");
+  if (error || !data || typeof data !== "object") return null;
+  return data as MyUsage;
+}
+
 export async function getUsage(supabase: SupabaseClient, userId: string): Promise<Usage | null> {
+  const mine = await myUsage(supabase);
+  if (mine?.plan_id) {
+    const [{ data: planRow }, lapsed] = await Promise.all([
+      supabase.from("plans").select("*").eq("id", mine.plan_id).maybeSingle(),
+      mine.shared ? Promise.resolve(false) : subscriptionLapsed(supabase, userId),
+    ]);
+    let plan = planRow as Plan | null;
+    if (plan) {
+      if (lapsed && plan.id !== "free") {
+        const { data: free } = await supabase.from("plans").select("*").eq("id", "free").maybeSingle();
+        plan = (free as Plan | null) ?? { ...plan, id: "free", monthly_queries: 0, allow_media: false, allow_reports: false, allow_workshop: false, allow_heavy: false };
+      }
+      const used = Number(mine.used) || 0;
+      const limit = plan.monthly_queries;
+      return {
+        plan,
+        used,
+        limit,
+        remaining: limit === null ? null : Math.max(0, limit - used),
+        percent: limit ? Math.min(100, Math.round((used / limit) * 100)) : null,
+        periodStart: new Date(mine.period_start),
+        resetsAt: new Date(mine.period_end),
+        shared: mine.shared,
+        sponsorName: mine.sponsor_name,
+      };
+    }
+  }
   const { periodStart, resetsAt } = await usagePeriod(supabase);
 
   // Só contam as respostas que abriram um diagnóstico (acompanhamento é grátis, migração 17).
@@ -120,6 +162,18 @@ export const TRANSCRIPTIONS_PER_MINUTE = 6;
 export const DIAGNOSES_PER_MINUTE = 6;
 
 export async function getPlanFeatures(supabase: SupabaseClient, userId: string) {
+  // Plano que vale para a pessoa (inclui o da oficina, para funcionários)
+  const mine = await myUsage(supabase);
+  if (mine?.shared && mine.plan_id) {
+    const { data: planRow } = await supabase.from("plans").select("*").eq("id", mine.plan_id).maybeSingle();
+    const plan = planRow as Plan | null;
+    return {
+      allowMedia: !!plan?.allow_media,
+      allowReports: !!plan?.allow_reports,
+      allowHeavy: !!plan?.allow_heavy,
+      planSpecialties: plan && plan.id !== "free" ? planSpecialties(plan) : null,
+    };
+  }
   const [{ data }, lapsed] = await Promise.all([
     supabase.from("profiles").select("plan_id, plans(*)").eq("id", userId).maybeSingle(),
     subscriptionLapsed(supabase, userId),

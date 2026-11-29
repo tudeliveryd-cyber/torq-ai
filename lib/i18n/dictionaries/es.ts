@@ -220,7 +220,7 @@ export const es: Dictionary = {
       diagnoses: "{n} diagnósticos por mes",
       followup: "Seguimiento gratis en el mismo diagnóstico (hasta 20 respuestas o 24 h)",
       teamOne: "1 persona (uso individual)",
-      teamMany: "Equipo de hasta {n} personas (cuenta Taller)",
+      teamMany: "Equipo de hasta {n} personas compartiendo los diagnósticos (cuenta Taller)",
       queries: "{n} consultas por mes",
       unlimitedQueries: "Consultas con uso razonable*",
       vehicles: "Hasta {n} vehículo(s) registrados",

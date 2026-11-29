@@ -113,6 +113,7 @@ export const appEs: typeof appPt = {
     subtitleWorkshop: "Siga el taller, los vehículos atendidos y las consultas técnicas.",
     workshopArea: "Área del taller",
     newConsult: "Nueva consulta",
+    usageShared: "Diagnósticos del plan del taller {name}, compartidos con el equipo.",
     usageTitleDiag: "Diagnósticos del mes",
     usageHigh: "Ya usó el {p}% de las consultas del mes. Le quedan {n}.",
     usageHighDiag: "Ya usó el {p}% de los diagnósticos del mes. Le quedan {n}.",

@@ -112,6 +112,7 @@ export const appPt = {
     subtitleWorkshop: "Acompanhe a oficina, os veículos atendidos e as consultas técnicas.",
     workshopArea: "Área da oficina",
     newConsult: "Nova consulta",
+    usageShared: "Diagnósticos do plano da oficina {name}, divididos com a equipe.",
     usageTitleDiag: "Diagnósticos do mês",
     usageHigh: "Você já usou {p}% das consultas do mês. Restam {n}.",
     usageHighDiag: "Você já usou {p}% dos diagnósticos do mês. Restam {n}.",

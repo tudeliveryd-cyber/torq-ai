@@ -111,6 +111,9 @@ export default async function DashboardPage() {
             <p className="eyebrow text-graphite-500">{usage.plan.quota_unit === "diagnosis" ? d.usageTitleDiag : d.usageTitle}</p>
             <p className="text-sm text-graphite-600">{fmt(d.plan, { plan: usage.plan.name })}</p>
           </div>
+          {usage.shared && (
+            <p className="mt-2 text-sm text-graphite-600" data-testid="usage-shared">{fmt(d.usageShared, { name: usage.sponsorName ?? "" })}</p>
+          )}
           <p className="mt-3 h-display text-3xl">
             {usage.limit === null
               ? usage.used === 1 ? d.usageUnlimitedOne : fmt(d.usageUnlimited, { used: usage.used })
