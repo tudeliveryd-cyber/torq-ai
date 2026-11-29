@@ -213,3 +213,26 @@ export async function updateTicket(_: AdminState, fd: FormData): Promise<AdminSt
   if (error) return fail("Não foi possível salvar.");
   return done(["/admin/suporte", "/admin"]);
 }
+
+/** Especialidades da conta (migração 16). Grava com a chave do servidor, só depois de confirmar que quem pede é administrador. */
+export async function setSpecialtiesAdmin(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const user = String(fd.get("user") ?? "");
+  if (!uuid.safeParse(user).success) return fail("Dados inválidos.");
+  const { parseSpecialties, segmentFor } = await import("@/lib/specialties");
+  const specialties = parseSpecialties(fd.getAll("specialties"));
+  if (!specialties.length) return fail("Marque pelo menos uma especialidade.");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return fail("Configuração do servidor incompleta (chave secreta do Supabase).");
+  const { createClient } = await import("@supabase/supabase-js");
+  const service = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await service.from("profiles").update({ specialties }).eq("id", user);
+  if (error) {
+    console.error("[TORQ AI] admin especialidades:", error.message);
+    return fail("Não foi possível alterar as especialidades.");
+  }
+  // O segmento acompanha as especialidades (pesados quando há caminhões ou máquinas); o plano continua decidindo o acesso.
+  await supabase.rpc("admin_set_segment", { p_user: user, p_segment: segmentFor(specialties) });
+  return done([`/admin/usuarios/${user}`, "/admin/usuarios"]);
+}

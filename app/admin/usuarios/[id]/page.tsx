@@ -3,7 +3,7 @@ import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { AdminForm, ConfirmAction } from "@/components/admin/forms";
 import { BackLink } from "@/components/app/back-link";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
-import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, setAccountType, setSegment, setSuspended } from "@/app/actions/admin";
+import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, setAccountType, setSegment, setSpecialtiesAdmin, setSuspended } from "@/app/actions/admin";
 import { date, dateTime, methodLabel, money, num, paymentStatusLabel, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
 import { isUuid } from "@/lib/validations/common";
 
@@ -37,9 +37,12 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
     supabase.rpc("admin_user_detail", { p_user: id }),
     supabase.from("subscriptions").select("*").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("payments").select("*").eq("user_id", id).order("created_at", { ascending: false }),
-    supabase.from("profiles").select("segment").eq("id", id).maybeSingle(),
+    supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
   ]);
   const segment = (seg as { segment?: string } | null)?.segment === "heavy" ? "heavy" : "light";
+  // Especialidades (migração 16); sem a coluna, o admin mostra o seletor antigo de segmento.
+  const specs = (seg as { specialties?: string[] | null } | null)?.specialties;
+  const SPEC_LABELS: [string, string][] = [["motos", "Motos"], ["carros", "Carros"], ["caminhoes", "Caminhões"], ["maquinas", "Máquinas pesadas"]];
   if (!data) notFound();
   const u = data as Detail;
   const subscriptions = (subs ?? []) as { id: string; plan_id: string; billing_interval: string; status: string; current_period_end: string | null; cancel_at_period_end: boolean; provider: string }[];
@@ -56,7 +59,11 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           <div className="flex flex-wrap gap-2">
             <Badge tone="brand">{u.plan_id.toUpperCase()}</Badge>
             <Badge>{u.account_type === "workshop" ? "Oficina" : "Mecânico"}</Badge>
-            <Badge>{segment === "heavy" ? "Pesados (HEAVY)" : "Leves"}</Badge>
+            {Array.isArray(specs) ? (
+              <Badge>{SPEC_LABELS.filter(([v]) => specs.includes(v)).map(([, l]) => l).join(" · ")}</Badge>
+            ) : (
+              <Badge>{segment === "heavy" ? "Pesados (HEAVY)" : "Leves"}</Badge>
+            )}
             {u.is_admin && <Badge tone="brand">Administrador</Badge>}
             {u.suspended && <Badge tone="bad">Suspenso</Badge>}
           </div>
@@ -80,15 +87,33 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
               </Select>
             </Field>
           </AdminForm>
+          {Array.isArray(specs) ? (
+            <AdminForm action={setSpecialtiesAdmin} submitLabel="Salvar especialidades" variant="secondary" className="mt-4 flex flex-col gap-3">
+              <input type="hidden" name="user" value={u.id} />
+              <fieldset data-testid="admin-specialties">
+                <legend className="text-sm font-medium">Especialidades</legend>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {SPEC_LABELS.map(([v, l]) => (
+                    <label key={v} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-mist-200 px-3 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-soft/60">
+                      <input type="checkbox" name="specialties" value={v} defaultChecked={specs.includes(v)} className="h-4 w-4 accent-brand" />
+                      {l}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-graphite-500">Orientam as telas e a IA. O acesso continua sendo do plano: Caminhões e Máquinas exigem o TORQ HEAVY.</p>
+              </fieldset>
+            </AdminForm>
+          ) : (
           <AdminForm action={setSegment} submitLabel="Alterar segmento" variant="secondary" className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <input type="hidden" name="user" value={u.id} />
-            <Field label="Segmento" hint="Leves: START, PRO e BUSINESS. Pesados: TORQ HEAVY.">
-              <Select name="segment" defaultValue={segment}>
-                <option value="light">Veículos leves</option>
-                <option value="heavy">Veículos pesados</option>
-              </Select>
-            </Field>
-          </AdminForm>
+              <input type="hidden" name="user" value={u.id} />
+              <Field label="Segmento" hint="Leves: START, PRO e BUSINESS. Pesados: TORQ HEAVY.">
+                <Select name="segment" defaultValue={segment}>
+                  <option value="light">Veículos leves</option>
+                  <option value="heavy">Veículos pesados</option>
+                </Select>
+              </Field>
+            </AdminForm>
+          )}
         </div>
 
         <div className="rounded-xl border border-mist-200 bg-white p-6">

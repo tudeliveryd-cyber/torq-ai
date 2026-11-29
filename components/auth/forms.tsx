@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useKeepFormValues } from "@/lib/use-keep-form-values";
@@ -68,7 +69,7 @@ export function LoginForm({ t, next, google, linkError }: { t: T; next: string; 
           <Input name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state.email} />
         </Field>
         <Field label={t.password}>
-          <Input name="password" type="password" autoComplete="current-password" required />
+          <PasswordInput name="password" autoComplete="current-password" required />
         </Field>
         <div className="flex justify-end">
           <Link href="/recuperar-senha" className="tap text-sm text-brand hover:text-brand-dark">
@@ -186,7 +187,7 @@ export function SignupForm({
           <Input name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state.email} />
         </Field>
         <Field label={t.password} hint={t.signup.passwordHint}>
-          <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
+          <PasswordInput name="password" autoComplete="new-password" minLength={8} required />
         </Field>
         <Turnstile />
         <SubmitButton size="lg" className="w-full">
@@ -238,14 +239,14 @@ export function ResetForm({ t, continueLabel, askCurrent = false }: { t: T; cont
       {state.error && <Alert>{t.errors[state.error]}</Alert>}
       {askCurrent && (
         <Field label={t.reset.current} hint={t.reset.currentHint}>
-          <Input name="current" type="password" autoComplete="current-password" required />
+          <PasswordInput name="current" autoComplete="current-password" required />
         </Field>
       )}
       <Field label={t.reset.password} hint={t.signup.passwordHint}>
-        <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
+        <PasswordInput name="password" autoComplete="new-password" minLength={8} required />
       </Field>
       <Field label={t.reset.confirm}>
-        <Input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
+        <PasswordInput name="confirm" autoComplete="new-password" minLength={8} required />
       </Field>
       <SubmitButton size="lg" className="w-full">{t.reset.submit}</SubmitButton>
     </form>
