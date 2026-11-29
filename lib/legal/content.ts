@@ -23,16 +23,16 @@ export interface LegalDoc {
 
 export function legalCompany() {
   return {
-    name: process.env.NEXT_PUBLIC_LEGAL_NAME || "Araújo Tech",
-    id: process.env.NEXT_PUBLIC_LEGAL_ID || "",
-    address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS || "",
+    name: process.env.NEXT_PUBLIC_LEGAL_NAME || "Araújo Tech Sistemas (Jean Carlos Borges de Araújo)",
+    id: process.env.NEXT_PUBLIC_LEGAL_ID || "8695734-1",
+    address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS || "Santa Rita, Alto Paraná, Paraguay",
     email: supportEmail(),
   };
 }
 
 function companyLine(locale: Locale) {
   const c = legalCompany();
-  const parts = [c.name, c.id && (locale === "pt" ? `documento ${c.id}` : `RUC ${c.id}`), c.address].filter(Boolean);
+  const parts = [c.name, c.id && `RUC ${c.id}`, c.address].filter(Boolean);
   return parts.join(", ");
 }
 
