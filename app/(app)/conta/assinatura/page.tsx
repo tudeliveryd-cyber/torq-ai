@@ -14,6 +14,7 @@ import { getPygRate } from "@/lib/currency";
 import { getPublicPlans } from "@/lib/plans";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 import { getUsage } from "@/lib/usage";
+import { supportWhatsapp } from "@/lib/support";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -59,7 +60,7 @@ const statusTone: Record<string, string> = {
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ plano?: string; periodo?: string }> }) {
   const user = await requireUser("/conta/assinatura");
   // WhatsApp que recebe os comprovantes (só números, com código do país)
-  const whatsapp = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
+  const whatsapp = supportWhatsapp();
   const supabase = await createClient();
   const [{ t, locale }, profile, plans, sp, { data: subs }, { data: pays }, { data: settings }, pyg, usage, { data: packRows }] = await Promise.all([
     getDictionary(),

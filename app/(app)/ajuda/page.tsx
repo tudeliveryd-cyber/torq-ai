@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/app/app-shell";
 import { getDictionary } from "@/lib/i18n/server";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 import { manualFor, helpContent, type HelpGroup, type HelpItem } from "@/lib/help";
+import { supportWhatsapp } from "@/lib/support";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await getDictionary();
@@ -17,7 +18,7 @@ export default async function HelpPage() {
   const h = helpContent(locale);
   const manual = manualFor(locale);
   const isWorkshop = profile?.account_type === "workshop";
-  const whatsapp = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
+  const whatsapp = supportWhatsapp();
   const tutorials = h.tutorials.filter((x) => !x.workshop || isWorkshop);
   const groups: HelpGroup[] = ["records", "diagnosis", "reports", "more"];
 
