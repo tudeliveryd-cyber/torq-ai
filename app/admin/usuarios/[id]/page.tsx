@@ -149,7 +149,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           {pendingPayments.map((p) => (
             <div key={p.id} className="mt-4 rounded-lg border border-mist-200 p-4">
               <p className="text-sm">
-                {p.kind === "renewal" ? "Renovação" : "Assinatura"} · <strong>{money(Number(p.amount), p.currency)}</strong> · vencimento {date(p.due_at)}
+                {p.kind === "renewal" ? "Renovação" : p.kind === "extra" ? "Diagnósticos extras" : "Assinatura"} · <strong>{money(Number(p.amount), p.currency)}</strong> · vencimento {date(p.due_at)}
               </p>
               <AdminForm action={recordPayment} submitLabel="Confirmar pagamento" okHref={`/admin/usuarios/${u.id}?ok=pagamento`} className="mt-3 grid gap-3 sm:grid-cols-5 sm:items-end">
                 <input type="hidden" name="payment" value={p.id} />
@@ -233,7 +233,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           {payments.map((p) => (
             <tr key={p.id}>
               <td className="px-4 py-3 whitespace-nowrap">{date(p.paid_at ?? p.created_at)}</td>
-              <td className="px-4 py-3">{p.kind === "renewal" ? "Renovação" : p.kind === "courtesy" ? "Cortesia" : "Assinatura"}</td>
+              <td className="px-4 py-3">{p.kind === "renewal" ? "Renovação" : p.kind === "courtesy" ? "Cortesia" : p.kind === "extra" ? "Diagnósticos extras" : "Assinatura"}</td>
               <td className="px-4 py-3 font-mono">{money(Number(p.amount), p.currency)}</td>
               <td className="px-4 py-3"><Badge tone={statusTone(p.status)}>{paymentStatusLabel[p.status]}</Badge></td>
               <td className="px-4 py-3">{p.method ? methodLabel[p.method] : "—"}</td>

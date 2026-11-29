@@ -106,15 +106,31 @@ export async function sendPaymentConfirmation(paymentId: string): Promise<boolea
   const site = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "";
   const { data } = await admin
     .from("payments")
-    .select("id, user_id, amount, currency, status, period_end, confirmation_sent_at, subscriptions(plan_id)")
+    .select("id, user_id, amount, currency, status, kind, extra_diagnoses, period_end, confirmation_sent_at, subscriptions(plan_id)")
     .eq("id", paymentId)
     .maybeSingle();
-  const p = data as unknown as { id: string; user_id: string; amount: number; currency: string; status: string; period_end: string | null; confirmation_sent_at: string | null; subscriptions: { plan_id: string } | null } | null;
+  const p = data as unknown as { id: string; user_id: string; amount: number; currency: string; status: string; kind?: string; extra_diagnoses?: number | null; period_end: string | null; confirmation_sent_at: string | null; subscriptions: { plan_id: string } | null } | null;
   if (!p || p.status !== "paid" || p.confirmation_sent_at || Number(p.amount) <= 0) return false;
-  const c = await contextFor(admin, p.user_id, p.subscriptions?.plan_id ?? null);
+  const isExtra = p.kind === "extra";
+  let planId = p.subscriptions?.plan_id ?? null;
+  if (isExtra) {
+    const { data: prof } = await admin.from("profiles").select("plan_id").eq("id", p.user_id).maybeSingle();
+    planId = (prof as { plan_id: string | null } | null)?.plan_id ?? null;
+  }
+  const c = await contextFor(admin, p.user_id, planId);
   if (!c) return false;
   const pt = c.locale === "pt";
   const until = p.period_end ? day(p.period_end, c) : "";
+  if (isExtra) {
+    const n = Number(p.extra_diagnoses) || 0;
+    const t2 = pt ? `Diagnósticos extras liberados: +${n}` : `Diagnósticos extras habilitados: +${n}`;
+    const b2 = pt
+      ? `<p>Olá${c.name ? `, ${esc(c.name)}` : ""}.</p><p>Recebemos o seu pagamento de <b>${esc(money(Number(p.amount), p.currency, c))}</b>. Os <b>${n} diagnósticos extras</b> já estão liberados${until ? ` e valem até <b>${esc(until)}</b>` : ""}.</p><p>Obrigado por usar o TORQ AI.</p>`
+      : `<p>Hola${c.name ? `, ${esc(c.name)}` : ""}.</p><p>Recibimos su pago de <b>${esc(money(Number(p.amount), p.currency, c))}</b>. Los <b>${n} diagnósticos extras</b> ya están habilitados${until ? ` y valen hasta el <b>${esc(until)}</b>` : ""}.</p><p>Gracias por usar TORQ AI.</p>`;
+    const ok2 = await sendEmail(c.email, t2, layout(t2, b2, pt ? "Ver minha assinatura" : "Ver mi suscripción", site));
+    if (ok2) await admin.from("payments").update({ confirmation_sent_at: new Date().toISOString() }).eq("id", p.id);
+    return ok2;
+  }
   const title = pt ? `Pagamento confirmado: ${c.planName}` : `Pago confirmado: ${c.planName}`;
   const body = pt
     ? `<p>Olá${c.name ? `, ${esc(c.name)}` : ""}.</p><p>Recebemos o seu pagamento de <b>${esc(money(Number(p.amount), p.currency, c))}</b>. O plano <b>${esc(c.planName)}</b> está ativo${until ? ` até <b>${esc(until)}</b>` : ""}.</p><p>Obrigado por usar o TORQ AI.</p>`

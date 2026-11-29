@@ -43,3 +43,20 @@ export async function resumeSubscription() {
   await supabase.rpc("subscription_resume");
   revalidatePath("/conta/assinatura");
 }
+
+const extraSchema = z.object({ pack: z.string().regex(/^[a-z0-9_]{2,40}$/) });
+
+/** Pedido de pacote de diagnósticos extras (migração 20). Sem cobrança automática. */
+export async function requestExtra(_: BillingState, formData: FormData): Promise<BillingState> {
+  await requireUser("/conta/assinatura");
+  const parsed = extraSchema.safeParse({ pack: formData.get("pack") });
+  if (!parsed.success) return { error: "invalid_pack" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("extra_request", { p_pack: parsed.data.pack });
+  if (error) {
+    const code = ["plan_required", "invalid_pack"].find((c) => error.message?.includes(c)) ?? "generic";
+    return { error: code };
+  }
+  revalidatePath("/conta/assinatura");
+  return { ok: true };
+}

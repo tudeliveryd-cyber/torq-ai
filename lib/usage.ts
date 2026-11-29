@@ -13,6 +13,8 @@ export interface Usage {
   /** Funcionário usando os diagnósticos do plano da oficina (migração 18). */
   shared?: boolean;
   sponsorName?: string | null;
+  /** Diagnósticos extras pagos no ciclo, já somados ao limite (migração 20). */
+  extra?: number;
   periodStart: Date;
   resetsAt: Date;
 }
@@ -63,7 +65,7 @@ export async function usagePeriod(supabase: SupabaseClient) {
   return { periodStart: new Date(row.period_start), resetsAt: new Date(row.period_end) };
 }
 
-type MyUsage = { plan_id: string; shared: boolean; used: number; period_start: string; period_end: string; sponsor_name: string | null };
+type MyUsage = { plan_id: string; shared: boolean; used: number; period_start: string; period_end: string; sponsor_name: string | null; extra?: number };
 
 /**
  * Uso pelo banco (migração 18): plano que vale para a pessoa (o próprio ou o da oficina, nos planos
@@ -89,7 +91,8 @@ export async function getUsage(supabase: SupabaseClient, userId: string): Promis
         plan = (free as Plan | null) ?? { ...plan, id: "free", monthly_queries: 0, allow_media: false, allow_reports: false, allow_workshop: false, allow_heavy: false };
       }
       const used = Number(mine.used) || 0;
-      const limit = plan.monthly_queries;
+      const extra = plan.quota_unit === "diagnosis" ? Number(mine.extra) || 0 : 0;
+      const limit = plan.monthly_queries === null ? null : plan.monthly_queries + extra;
       return {
         plan,
         used,
@@ -100,6 +103,7 @@ export async function getUsage(supabase: SupabaseClient, userId: string): Promis
         resetsAt: new Date(mine.period_end),
         shared: mine.shared,
         sponsorName: mine.sponsor_name,
+        extra,
       };
     }
   }

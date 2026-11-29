@@ -134,7 +134,11 @@ export default async function DashboardPage() {
               {usage.percent >= 100
                 ? usage.plan.quota_unit === "diagnosis" ? d.usageFullDiag : d.usageFull
                 : fmt(usage.plan.quota_unit === "diagnosis" ? d.usageHighDiag : d.usageHigh, { p: usage.percent, n: usage.remaining ?? 0 })}{" "}
-              <a href="/conta/assinatura" className="font-medium underline">{d.seePlans}</a>
+              {usage.plan.quota_unit === "diagnosis" ? (
+                <a href="/conta/assinatura#extras" className="font-medium underline" data-testid="buy-extra-link">{d.buyExtra}</a>
+              ) : (
+                <a href="/conta/assinatura" className="font-medium underline">{d.seePlans}</a>
+              )}
             </p>
           )}
         </section>
