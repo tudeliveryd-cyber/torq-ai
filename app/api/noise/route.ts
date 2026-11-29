@@ -16,7 +16,8 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 
 const PROMPT = {
   pt: `Você ouve a gravação do ruído de um veículo (motor, transmissão, suspensão, freios etc.), feita pelo mecânico com o celular, e DESCREVE o som para ajudar no diagnóstico.
-Responda em português, em no máximo 6 linhas curtas, neste formato:
+PRIMEIRO verifique se o áudio é mesmo um ruído mecânico real. Se parecer voz ou imitação feita com a boca, assobio de pessoa, música, TV, ou se não der para reconhecer um som de máquina, NÃO dê hipóteses: responda apenas "Não identifiquei um ruído mecânico real nesta gravação (parece <o que parece>). Grave de novo perto da fonte do ruído, com o motor funcionando." Na dúvida, diga que não tem certeza de que é um ruído do veículo.
+Se for um ruído mecânico real, responda em português, em no máximo 6 linhas curtas, neste formato:
 - Tipo de som: (ex.: batida metálica, estalo/tique, chiado agudo, assobio, zumbido, ronco grave, rangido, raspagem, falha/engasgo)
 - Ritmo: (constante, intermitente, cadenciado; se acompanha a rotação quando ela muda)
 - Tom: (agudo, médio, grave)
@@ -25,7 +26,8 @@ Responda em português, em no máximo 6 linhas curtas, neste formato:
 - Qualidade da gravação: (boa, com vento/vozes, muito baixa)
 Regras: não afirme defeito com certeza; se não houver ruído de veículo ou a gravação estiver ruim, diga isso e peça uma nova gravação mais perto da fonte do ruído. Não invente rotação, marca ou dados que não dá para ouvir.`,
   es: `Usted escucha la grabación del ruido de un vehículo (motor, transmisión, suspensión, frenos, etc.), hecha por el mecánico con el celular, y DESCRIBE el sonido para ayudar en el diagnóstico.
-Responda en español, en un máximo de 6 líneas cortas, con este formato:
+PRIMERO verifique si el audio es realmente un ruido mecánico real. Si parece voz o una imitación hecha con la boca, silbido de una persona, música, TV, o si no se reconoce un sonido de máquina, NO dé hipótesis: responda solo "No identifiqué un ruido mecánico real en esta grabación (parece <lo que parece>). Grabe de nuevo cerca de la fuente del ruido, con el motor en marcha." Ante la duda, diga que no está seguro de que sea un ruido del vehículo.
+Si es un ruido mecánico real, responda en español, en un máximo de 6 líneas cortas, con este formato:
 - Tipo de sonido: (ej.: golpeteo metálico, chasquido/tic, chillido agudo, silbido, zumbido, ronquido grave, crujido, raspado, falla/tironeo)
 - Ritmo: (constante, intermitente, cadenciado; si acompaña las revoluciones cuando cambian)
 - Tono: (agudo, medio, grave)
