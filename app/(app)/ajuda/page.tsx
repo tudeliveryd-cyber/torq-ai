@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/app/app-shell";
 import { getDictionary } from "@/lib/i18n/server";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 import { manualFor, helpContent, type HelpGroup, type HelpItem } from "@/lib/help";
+import { supportHours, supportWhatsapp } from "@/lib/support";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await getDictionary();
@@ -17,7 +18,7 @@ export default async function HelpPage() {
   const h = helpContent(locale);
   const manual = manualFor(locale);
   const isWorkshop = profile?.account_type === "workshop";
-  const whatsapp = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
+  const whatsapp = supportWhatsapp();
   const tutorials = h.tutorials.filter((x) => !x.workshop || isWorkshop);
   const groups: HelpGroup[] = ["records", "diagnosis", "reports", "more"];
 
@@ -129,6 +130,7 @@ export default async function HelpPage() {
         <div>
           <h2 className="font-semibold">{h.supportTitle}</h2>
           <p className="mt-1 text-sm text-graphite-600">{h.supportText}</p>
+          <p className="mt-1 text-sm text-graphite-500" data-testid="help-hours">{supportHours(locale)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {whatsapp && (

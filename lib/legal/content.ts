@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
+import { supportEmail } from "@/lib/support";
 
 /**
  * Textos legais do TORQ AI (Termos de uso e Política de privacidade), PT e ES.
@@ -25,7 +26,7 @@ export function legalCompany() {
     name: process.env.NEXT_PUBLIC_LEGAL_NAME || "Araújo Tech",
     id: process.env.NEXT_PUBLIC_LEGAL_ID || "",
     address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS || "",
-    email: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "",
+    email: supportEmail(),
   };
 }
 

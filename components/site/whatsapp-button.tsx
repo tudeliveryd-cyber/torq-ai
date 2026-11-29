@@ -1,8 +1,9 @@
 import { MessageCircle } from "lucide-react";
+import { supportWhatsapp } from "@/lib/support";
 
-/** Botão fixo de WhatsApp no site público. Só aparece com NEXT_PUBLIC_SUPPORT_WHATSAPP configurado. */
+/** Botão fixo de WhatsApp no site público (número oficial em lib/support.ts). */
 export function WhatsAppButton({ label, message }: { label: string; message: string }) {
-  const number = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
+  const number = supportWhatsapp();
   if (!number) return null;
   return (
     <a

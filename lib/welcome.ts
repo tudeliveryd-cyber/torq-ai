@@ -3,6 +3,7 @@
  * Só monta os textos: nada é enviado automaticamente. O envio é feito pelo admin, à mão.
  */
 import { manualFor } from "@/lib/help";
+import { supportWhatsapp } from "@/lib/support";
 
 export interface WelcomeKit {
   whatsapp: string;
@@ -13,6 +14,7 @@ export interface WelcomeKit {
 export function welcomeKit(locale: "pt" | "es", appUrl: string, name = ""): WelcomeKit {
   const base = appUrl.replace(/\/$/, "");
   const help = `${base}/ajuda`;
+  const wa = `https://wa.me/${supportWhatsapp()}`;
   const m = manualFor(locale);
   const manual = `${base}${m.mobile}`;
   const print = `${base}${m.print}`;
@@ -30,6 +32,7 @@ export function welcomeKit(locale: "pt" | "es", appUrl: string, name = ""): Welc
       `Manual oficial (celular): ${manual}`,
       `Manual para imprimir: ${print}`,
       `Centro de ayuda: ${help}`,
+      `Soporte por WhatsApp: ${wa}`,
       "",
       "Cualquier duda, responda este mensaje. ¡Buen trabajo!",
     ].join("\n");
@@ -48,6 +51,7 @@ export function welcomeKit(locale: "pt" | "es", appUrl: string, name = ""): Welc
     `Manual oficial (celular): ${manual}`,
     `Manual para imprimir: ${print}`,
     `Central de ajuda: ${help}`,
+    `Suporte pelo WhatsApp: ${wa}`,
     "",
     "Qualquer dúvida, responda esta mensagem. Bom trabalho!",
   ].join("\n");
