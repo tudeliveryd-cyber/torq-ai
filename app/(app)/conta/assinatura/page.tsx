@@ -182,7 +182,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 {b.sendProofWhatsapp}
               </a>
             ) : (
-              <Link href="/contato?assunto=billing" className="text-sm font-medium text-brand hover:text-brand-dark">
+              <Link href={`${t.auth.paths.contact}?assunto=billing`} className="text-sm font-medium text-brand hover:text-brand-dark">
                 {b.sendProof}
               </Link>
             )}

@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: ["/", "/termos", "/privacidade", "/contato", "/cadastro", "/entrar"],
-        disallow: ["/api/", "/admin", "/painel", "/assistente", "/garagem", "/oficina", "/conta", "/redefinir-senha", "/recuperar-senha", "/auth/"],
+        disallow: ["/api/", "/admin", "/painel", "/assistente", "/garagem", "/oficina", "/conta", "/redefinir-senha", "/recuperar-senha", "/recuperar-contrasena", "/auth/"],
       },
     ],
     sitemap: `${siteUrl()}/sitemap.xml`,

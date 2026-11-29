@@ -37,11 +37,13 @@ export interface AdminAlerts {
   requests: number;
   /** Chamados de suporte abertos */
   tickets: number;
+  /** Cadastros dos últimos 7 dias ainda sem plano. */
+  signups?: number;
 }
 
 export function AdminShell({ email, children, alerts }: { email: string; children: ReactNode; alerts?: AdminAlerts }) {
-  const badge: Record<string, number> = { "/admin/cobrancas": alerts?.payments ?? 0, "/admin/suporte": alerts?.tickets ?? 0 };
-  const total = (alerts?.payments ?? 0) + (alerts?.tickets ?? 0);
+  const badge: Record<string, number> = { "/admin/cobrancas": alerts?.payments ?? 0, "/admin/suporte": alerts?.tickets ?? 0, "/admin/usuarios": alerts?.signups ?? 0 };
+  const total = (alerts?.payments ?? 0) + (alerts?.tickets ?? 0) + (alerts?.signups ?? 0);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
@@ -71,7 +73,7 @@ export function AdminShell({ email, children, alerts }: { email: string; childre
     </nav>
   );
   const banner =
-    alerts && (alerts.payments > 0 || alerts.tickets > 0) ? (
+    alerts && (alerts.payments > 0 || alerts.tickets > 0 || (alerts.signups ?? 0) > 0) ? (
       <div className="border-b border-accent/40 bg-accent/15 px-4 py-2.5 text-sm text-graphite sm:px-6" role="status" data-testid="admin-alert">
         <span className="font-semibold">Atenção:</span>{" "}
         {[
@@ -83,6 +85,11 @@ export function AdminShell({ email, children, alerts }: { email: string; childre
           alerts.tickets > 0 && (
             <Link key="t" href="/admin/suporte?status=open" className="underline">
               {alerts.tickets} chamado(s) de suporte aberto(s)
+            </Link>
+          ),
+          (alerts.signups ?? 0) > 0 && (
+            <Link key="s" href="/admin/usuarios" className="underline" data-testid="admin-alert-signups">
+              {alerts.signups} cadastro(s) novo(s) sem plano
             </Link>
           ),
         ]

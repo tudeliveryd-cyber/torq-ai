@@ -1,6 +1,7 @@
 import type { appPt, authPt } from "./app-pt";
 
 export const authEs: typeof authPt = {
+  paths: { signup: "/registro", login: "/ingresar", recover: "/recuperar-contrasena", contact: "/contacto", terms: "/terminos", privacy: "/privacidad" },
   email: "Correo electrónico",
   password: "Contraseña",
   or: "o",

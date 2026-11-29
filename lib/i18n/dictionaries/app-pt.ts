@@ -1,4 +1,6 @@
 export const authPt = {
+  /** Endereços públicos neste idioma (ver lib/paths.ts) */
+  paths: { signup: "/cadastro", login: "/entrar", recover: "/recuperar-senha", contact: "/contato", terms: "/termos", privacy: "/privacidade" } as Record<"signup" | "login" | "recover" | "contact" | "terms" | "privacy", string>,
   email: "E-mail",
   password: "Senha",
   or: "ou",

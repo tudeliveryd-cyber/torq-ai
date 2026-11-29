@@ -99,7 +99,7 @@ with sync_playwright() as p:
     st, h, body = http("/robots.txt")
     check("robots.txt bloqueia áreas privadas", st == 200 and b"Disallow: /admin" in body and b"Disallow: /api/" in body and b"Sitemap:" in body)
     st, h, body = http("/sitemap.xml")
-    check("sitemap.xml lista páginas públicas", st == 200 and b"/termos" in body and b"/contato" in body and b"/painel" not in body)
+    check("sitemap.xml lista páginas públicas", st == 200 and b"/terminos" in body and b"/contacto" in body and b"/painel" not in body)
     st, h, body = http("/manifest.webmanifest")
     man = json.loads(body)
     check("manifest PWA válido (standalone, ícones 192/512 e maskable)", man["display"] == "standalone" and {i["sizes"] for i in man["icons"]} >= {"192x192", "512x512"} and any(i.get("purpose") == "maskable" for i in man["icons"]))

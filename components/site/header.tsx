@@ -8,8 +8,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { LocaleSwitch } from "./locale-switch";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 import type { Locale } from "@/lib/i18n/config";
+import { sitePaths } from "@/lib/paths";
 
 export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]; locale: Locale; dashboardLabel?: string }) {
+  const paths = sitePaths(locale);
   const [open, setOpen] = useState(false);
 
   const links = [
@@ -55,10 +57,10 @@ export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]
             </ButtonLink>
           ) : (
             <>
-              <Link href="/entrar" className="px-2 text-sm text-white/80 hover:text-white">
+              <Link href={paths.login} className="px-2 text-sm text-white/80 hover:text-white">
                 {t.login}
               </Link>
-              <ButtonLink href="/cadastro" size="sm">
+              <ButtonLink href={paths.signup} size="sm">
                 {t.start}
               </ButtonLink>
             </>
@@ -102,10 +104,10 @@ export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]
                 </ButtonLink>
               ) : (
                 <>
-                  <ButtonLink href="/cadastro" size="lg" onClick={() => setOpen(false)}>
+                  <ButtonLink href={paths.signup} size="lg" onClick={() => setOpen(false)}>
                     {t.start}
                   </ButtonLink>
-                  <ButtonLink href="/entrar" size="lg" variant="outline-light" onClick={() => setOpen(false)}>
+                  <ButtonLink href={paths.login} size="lg" variant="outline-light" onClick={() => setOpen(false)}>
                     {t.login}
                   </ButtonLink>
                 </>

@@ -78,7 +78,7 @@ export default async function HomePage() {
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-white/75 lg:mx-0">{t.hero.subtitle}</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
-              <ButtonLink href="/cadastro" size="lg">
+              <ButtonLink href={t.auth.paths.signup} size="lg">
                 {t.hero.primary}
                 <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </ButtonLink>
@@ -278,7 +278,7 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
-            <ButtonLink href="/cadastro?perfil=oficina&plano=business" size="lg" className="mt-9">
+            <ButtonLink href={`${t.auth.paths.signup}?perfil=oficina&plano=business`} size="lg" className="mt-9">
               {t.pricing.ctaPaid.replace("{plan}", "BUSINESS")}
               <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </ButtonLink>
@@ -321,7 +321,7 @@ export default async function HomePage() {
         <div className="container">
           <SectionHeading eyebrow={t.pricing.eyebrow} title={t.pricing.title} subtitle={t.pricing.subtitle} center tone="light" />
           <div className="mt-10">
-            <Pricing t={t.pricing} plans={plans} locale={locale} basePath="/cadastro" pyg={pyg} tone="dark" />
+            <Pricing t={t.pricing} plans={plans} locale={locale} basePath={t.auth.paths.signup} pyg={pyg} tone="dark" />
           </div>
         </div>
       </section>
@@ -351,7 +351,7 @@ export default async function HomePage() {
             <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" aria-hidden="true" />
             <h2 className="h-display mx-auto max-w-2xl text-3xl text-white sm:text-4xl">{t.cta.title}</h2>
             <p className="mx-auto mt-4 max-w-lg text-white/60">{t.cta.text}</p>
-            <ButtonLink href="/cadastro" size="lg" className="mt-8">
+            <ButtonLink href={t.auth.paths.signup} size="lg" className="mt-8">
               {t.cta.button}
               <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </ButtonLink>

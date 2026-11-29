@@ -9,7 +9,7 @@ import { safeNext } from "@/lib/validations/auth";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
-  return { title: t.auth.login.submit, robots: { index: false }, alternates: { canonical: "/entrar" } };
+  return { title: t.auth.login.submit, robots: { index: false }, alternates: { canonical: t.auth.paths.login } };
 }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string }> }) {
@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       footer={
         <>
           {t.auth.login.noAccount}{" "}
-          <Link href="/cadastro" className="tap font-medium text-brand hover:text-brand-dark">{t.auth.login.create}</Link>
+          <Link href={t.auth.paths.signup} className="tap font-medium text-brand hover:text-brand-dark">{t.auth.login.create}</Link>
         </>
       }
     >

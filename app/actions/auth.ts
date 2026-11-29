@@ -87,6 +87,8 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
   if (error) return { error: mapAuthError(error), email };
   // Quando o e-mail já existe e a confirmação está ativa, o Supabase retorna um usuário sem identidades.
   if (data.user && data.user.identities?.length === 0) return { error: "userExists", email };
+  const { notifyNewSignup } = await import("@/lib/notify");
+  await notifyNewSignup({ name: fullName, email, accountType, specialties, locale });
   if (data.session) redirect(safeNext(formData.get("next")));
   return { ok: true, email };
 }

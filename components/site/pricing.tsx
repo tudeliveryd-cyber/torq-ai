@@ -184,6 +184,11 @@ export function Pricing({
                   <span className="text-sm text-graphite-500">{interval === "year" ? t.perYear : t.perMonth}</span>
                 </p>
               )}
+              {interval === "year" && (
+                <p className="mt-2 text-sm font-medium text-brand" data-testid="plan-monthly-equiv">
+                  {fmt(t.monthlyEquiv, { v: pyg ? formatPyg(price / 12, pyg.rate) : `US$ ${formatUsd(Math.round((price / 12) * 100) / 100, locale)}` })}
+                </p>
+              )}
               <p className="mt-2 inline-flex w-fit items-center rounded-md bg-accent/15 px-2 py-1 text-xs font-medium text-graphite" data-testid="plan-per-day">
                 {fmt(t.perDay, { v: perDay(price, interval === "year" ? 365 : 30) })}
               </p>

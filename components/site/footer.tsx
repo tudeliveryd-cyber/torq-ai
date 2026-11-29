@@ -31,9 +31,9 @@ export function SiteFooter({ t }: { t: Dictionary }) {
         <div>
           <h2 className="eyebrow mb-3 text-[11px] text-white/60 md:mb-4">{t.footer.legal}</h2>
           <ul className="space-y-0.5 text-[13px] md:space-y-1 md:text-sm">
-            <li><Link href="/termos" className="inline-block py-1.5 hover:text-white">{t.footer.terms}</Link></li>
-            <li><Link href="/privacidade" className="inline-block py-1.5 hover:text-white">{t.footer.privacy}</Link></li>
-            <li><Link href="/contato" className="inline-block py-1.5 hover:text-white">{t.footer.contact}</Link></li>
+            <li><Link href={t.auth.paths.terms} className="inline-block py-1.5 hover:text-white">{t.footer.terms}</Link></li>
+            <li><Link href={t.auth.paths.privacy} className="inline-block py-1.5 hover:text-white">{t.footer.privacy}</Link></li>
+            <li><Link href={t.auth.paths.contact} className="inline-block py-1.5 hover:text-white">{t.footer.contact}</Link></li>
           </ul>
         </div>
       </div>

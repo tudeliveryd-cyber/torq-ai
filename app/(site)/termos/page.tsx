@@ -3,10 +3,11 @@ import { LegalPage } from "@/components/site/legal-page";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { LEGAL_UPDATED, termsOfUse } from "@/lib/legal/content";
+import { sitePaths } from "@/lib/paths";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await getDictionary();
-  return { title: termsOfUse(locale).title, alternates: { canonical: "/termos" } };
+  return { title: termsOfUse(locale).title, alternates: { canonical: sitePaths(locale).terms } };
 }
 
 export default async function Page() {

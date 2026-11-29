@@ -75,7 +75,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <h1 className="h-display text-2xl">{t.app.suspended.title}</h1>
             <p className="mt-3 text-graphite-600">{t.app.suspended.text}</p>
             {profile.suspended_reason && <p className="mt-2 text-sm text-graphite-600">{fmt(t.app.suspended.reason, { reason: profile.suspended_reason })}</p>}
-            <Link href="/contato" className="mt-6 inline-block font-medium text-brand hover:text-brand-dark">{t.app.suspended.contact}</Link>
+            <Link href={t.auth.paths.contact} className="mt-6 inline-block font-medium text-brand hover:text-brand-dark">{t.app.suspended.contact}</Link>
           </div>
         </div>
       ) : (

@@ -17,7 +17,7 @@ export default async function ForgotPage() {
     <AuthCard
       title={t.auth.forgot.title}
       subtitle={t.auth.forgot.subtitle}
-      footer={<Link href="/entrar" className="tap font-medium text-brand hover:text-brand-dark">{t.auth.forgot.back}</Link>}
+      footer={<Link href={t.auth.paths.login} className="tap font-medium text-brand hover:text-brand-dark">{t.auth.forgot.back}</Link>}
     >
       {isSupabaseConfigured ? <ForgotForm t={t.auth} /> : <NotConfigured t={t.auth} />}
     </AuthCard>

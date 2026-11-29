@@ -72,7 +72,7 @@ export function LoginForm({ t, next, google, linkError }: { t: T; next: string; 
           <PasswordInput name="password" autoComplete="current-password" required />
         </Field>
         <div className="flex justify-end">
-          <Link href="/recuperar-senha" className="tap text-sm text-brand hover:text-brand-dark">
+          <Link href={t.paths.recover} className="tap text-sm text-brand hover:text-brand-dark">
             {t.login.forgot}
           </Link>
         </div>
@@ -195,8 +195,8 @@ export function SignupForm({
         </SubmitButton>
         <p className="text-center text-xs leading-relaxed text-graphite-500">
           {t.signup.legal}{" "}
-          <Link href="/termos" className="underline hover:text-graphite">{t.signup.terms}</Link> {t.signup.and}{" "}
-          <Link href="/privacidade" className="underline hover:text-graphite">{t.signup.privacy}</Link>.
+          <Link href={t.paths.terms} className="underline hover:text-graphite">{t.signup.terms}</Link> {t.signup.and}{" "}
+          <Link href={t.paths.privacy} className="underline hover:text-graphite">{t.signup.privacy}</Link>.
         </p>
       </form>
     </>
@@ -209,7 +209,7 @@ export function ForgotForm({ t }: { t: T }) {
     return (
       <div className="space-y-6">
         <Alert tone="success">{t.forgot.sent}</Alert>
-        <ButtonLink href="/entrar" variant="secondary" className="w-full">{t.forgot.back}</ButtonLink>
+        <ButtonLink href={t.paths.login} variant="secondary" className="w-full">{t.forgot.back}</ButtonLink>
       </div>
     );
   }

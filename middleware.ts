@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PROTECTED = ["/painel", "/garagem", "/assistente", "/conta", "/redefinir-senha", "/oficina", "/admin"];
-const GUEST_ONLY = ["/entrar", "/cadastro", "/recuperar-senha"];
+const GUEST_ONLY = ["/entrar", "/cadastro", "/recuperar-senha", "/ingresar", "/registro", "/recuperar-contrasena"];
 
 const APP_ONLY = [...PROTECTED, ...GUEST_ONLY, "/auth"];
 const PWA_FILES = ["/manifest.webmanifest", "/sw.js"];

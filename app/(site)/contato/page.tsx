@@ -6,7 +6,7 @@ import { getProfile, getUser } from "@/lib/supabase/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
-  return { title: t.contact.title, description: t.contact.subtitle, alternates: { canonical: "/contato" } };
+  return { title: t.contact.title, description: t.contact.subtitle, alternates: { canonical: t.auth.paths.contact } };
 }
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ assunto?: string }> }) {

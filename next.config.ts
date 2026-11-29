@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { ES_ALIASES } from "./lib/paths";
 
 const isDev = process.env.NODE_ENV !== "production";
 const supabase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
@@ -54,6 +55,10 @@ const nextConfig: NextConfig = {
   },
   // Título e descrição da página sempre no <head>, antes do conteúdo (sem envio em etapas)
   htmlLimitedBots: /.*/,
+  // Endereços em espanhol (apelidos das páginas em português; os dois funcionam)
+  async rewrites() {
+    return ES_ALIASES.map(([source, destination]) => ({ source, destination }));
+  },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

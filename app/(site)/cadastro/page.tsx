@@ -9,7 +9,7 @@ import { PAID_PLANS } from "@/lib/config/plans";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
-  return { title: t.auth.signup.title, alternates: { canonical: "/cadastro" } };
+  return { title: t.auth.signup.title, alternates: { canonical: t.auth.paths.signup } };
 }
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ perfil?: string; plano?: string; periodo?: string; segmento?: string }> }) {
@@ -29,7 +29,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       footer={
         <>
           {t.auth.signup.haveAccount}{" "}
-          <Link href="/entrar" className="tap font-medium text-brand hover:text-brand-dark">{t.auth.signup.login}</Link>
+          <Link href={t.auth.paths.login} className="tap font-medium text-brand hover:text-brand-dark">{t.auth.signup.login}</Link>
         </>
       }
     >
