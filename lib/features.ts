@@ -3,7 +3,9 @@
  * ou quando NEXT_PUBLIC_NOISE_ANALYSIS=1; na produção continua desligada até ser aprovada.
  */
 export function noiseAnalysisEnabled() {
-  return process.env.NEXT_PUBLIC_NOISE_ANALYSIS === "1" || process.env.NEXT_PUBLIC_VERCEL_ENV === "preview";
+  // Desligado: no teste (29/11/2026) a IA de áudio não diferenciou imitação com a boca de ruído real.
+  // Só liga com NEXT_PUBLIC_NOISE_ANALYSIS=1 (não definido em nenhum ambiente).
+  return process.env.NEXT_PUBLIC_NOISE_ANALYSIS === "1";
 }
 
 export const NOISE_MAX_SECONDS = 20;
