@@ -12,7 +12,6 @@ import {
   FileText,
   History,
   BadgeCheck,
-  CheckCircle2,
   Headset,
   Layers,
   MapPin,
@@ -79,7 +78,7 @@ export default async function HomePage() {
       <section id="inicio" className={clsx("relative overflow-hidden text-white", darkBg)}>
         <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand to-transparent" aria-hidden="true" />
         <div className="container relative grid gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:py-24">
-          <div className="order-2 text-center lg:order-1 lg:text-left">
+          <div className="text-center lg:text-left">
             <p className="flex items-center justify-center gap-3 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 sm:text-xs sm:tracking-[0.22em] lg:justify-start" data-testid="hero-slogan">
               <span className="hidden h-0.5 w-6 bg-accent sm:block" aria-hidden="true" />
               {t.hero.slogan}
@@ -101,19 +100,9 @@ export default async function HomePage() {
             </div>
             <p className="mt-4 text-sm text-white/60">{t.hero.note}</p>
           </div>
-          <div className="relative order-1 mx-auto w-full max-w-[340px] sm:max-w-[520px] lg:order-2 lg:mr-0" data-testid="hero-shots">
-            <div className="flex items-start justify-center">
-              <PhoneShot src={shot("hero-diagnostico")} alt={t.hero.shotDiagnosis} priority className="z-10 w-[47%] max-w-[255px] -rotate-[4deg]" />
-              <PhoneShot src={shot("hero-presupuesto")} alt={t.hero.shotQuote} priority className="-ml-[7%] mt-12 w-[47%] max-w-[255px] rotate-[4deg]" />
-            </div>
-            <p className="absolute left-0 top-[16%] z-20 hidden items-center gap-2 rounded-full border border-white/15 bg-[#160A26]/90 px-3.5 py-2 text-[13px] font-semibold text-white shadow-lg backdrop-blur sm:inline-flex">
-              <Cpu className="h-4 w-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
-              {t.hero.badgeDiagnosis}
-            </p>
-            <p className="absolute bottom-[10%] right-0 z-20 inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-graphite shadow-lg">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" strokeWidth={2} aria-hidden="true" />
-              {t.hero.badgeQuote}
-            </p>
+          <div className="relative mx-auto flex w-full justify-center lg:justify-end" data-testid="hero-shots">
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/30 blur-3xl lg:left-auto lg:right-[-4%] lg:translate-x-0" aria-hidden="true" />
+            <PhoneShot src={shot("hero-diagnostico")} alt={t.hero.shotDiagnosis} priority className="relative w-[230px] sm:w-[270px] lg:mr-10" />
           </div>
         </div>
 
