@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/app/app-link";
-import { ArrowRight, Car, MessageSquareText, Plus, Wrench } from "lucide-react";
+import { ArrowRight, BookOpen, Car, ChevronRight, MessageSquareText, Plus, Wrench } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
@@ -10,6 +10,7 @@ import { getMyWorkshop } from "@/lib/workshop";
 import { InviteResponse } from "@/components/workshop/team";
 import { vehicleLabel, type Conversation, type Vehicle } from "@/lib/supabase/types";
 import { formatDate, formatRelative } from "@/lib/format";
+import { helpContent } from "@/lib/help";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -208,6 +209,18 @@ export default async function DashboardPage() {
           )}
         </section>
       </div>
+
+      {/* Centro de ajuda: manual, tutoriais e perguntas frequentes */}
+      <Link href="/ajuda" className="flex items-center gap-4 rounded-xl border border-mist-200 bg-white p-5 transition-colors hover:border-graphite-500 sm:p-6" data-testid="help-card">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft">
+          <BookOpen className="h-5 w-5 text-brand" strokeWidth={1.75} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{helpContent(locale).dashboardCard}</span>
+          <span className="mt-0.5 block text-sm text-graphite-600">{helpContent(locale).dashboardCardHint}</span>
+        </span>
+        <ChevronRight className="h-5 w-5 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
+      </Link>
     </div>
   );
 }
