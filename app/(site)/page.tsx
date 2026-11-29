@@ -11,8 +11,13 @@ import {
   Cpu,
   FileText,
   History,
+  BadgeCheck,
+  Headset,
   Layers,
+  MapPin,
+  MessageCircle,
   Settings,
+  ShieldCheck,
   Tractor,
   Truck,
   Users,
@@ -21,12 +26,15 @@ import {
 import clsx from "clsx";
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/ui/button";
-import { LogoV2, SpecialtyEmblem } from "@/components/brand/logo-v2";
+import { SpecialtyEmblem } from "@/components/brand/logo-v2";
 import { AssistantConsole } from "@/components/site/assistant-console";
 import { getDictionary } from "@/lib/i18n/server";
 import { getPublicPlans } from "@/lib/plans";
 import { getPygRate } from "@/lib/currency";
 import { Pricing } from "@/components/site/pricing";
+import { PhoneShot } from "@/components/site/phone-shot";
+import { supportWhatsapp } from "@/lib/support";
+import Image from "next/image";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -60,6 +68,9 @@ function SectionHeading({ eyebrow, title, subtitle, tone = "dark", center }: { e
 
 export default async function HomePage() {
   const [{ t, locale }, plans, pyg] = await Promise.all([getDictionary(), getPublicPlans(), getPygRate()]);
+  const demoHref = `https://wa.me/${supportWhatsapp()}?text=${encodeURIComponent(t.hero.demoMsg)}`;
+  const shot = (name: string) => `/site/${locale}/${name}.jpg`;
+  const trustIcons: Record<string, LucideIcon> = { pin: MapPin, support: Headset, shield: ShieldCheck, badge: BadgeCheck };
 
   return (
     <>
@@ -67,7 +78,7 @@ export default async function HomePage() {
       <section id="inicio" className={clsx("relative overflow-hidden text-white", darkBg)}>
         <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand to-transparent" aria-hidden="true" />
         <div className="container relative grid gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:py-24">
-          <div className="order-2 text-center lg:order-1 lg:text-left">
+          <div className="text-center lg:text-left">
             <p className="flex items-center justify-center gap-3 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 sm:text-xs sm:tracking-[0.22em] lg:justify-start" data-testid="hero-slogan">
               <span className="hidden h-0.5 w-6 bg-accent sm:block" aria-hidden="true" />
               {t.hero.slogan}
@@ -82,14 +93,16 @@ export default async function HomePage() {
                 {t.hero.primary}
                 <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </ButtonLink>
-              <ButtonLink href="#plataforma" size="lg" variant="outline-light">
-                {t.hero.secondary}
+              <ButtonLink href={demoHref} size="lg" variant="outline-light" data-testid="hero-demo">
+                <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                {t.hero.demo}
               </ButtonLink>
             </div>
             <p className="mt-4 text-sm text-white/60">{t.hero.note}</p>
           </div>
-          <div className="order-1 flex justify-center lg:order-2 lg:justify-end">
-            <LogoV2 size="hero" priority className="flex-col sm:flex-row" />
+          <div className="relative mx-auto flex w-full justify-center lg:justify-end" data-testid="hero-shots">
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/30 blur-3xl lg:left-auto lg:right-[-4%] lg:translate-x-0" aria-hidden="true" />
+            <PhoneShot src={shot("hero-diagnostico")} alt={t.hero.shotDiagnosis} priority className="relative w-[230px] sm:w-[270px] lg:mr-10" />
           </div>
         </div>
 
@@ -192,6 +205,36 @@ export default async function HomePage() {
                 <ArrowRight className="mt-1 h-5 w-5 shrink-0 text-brand transition-transform group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
               </a>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* WHATSAPP: orçamento, fotos, cobrança e revisões */}
+      <section id="whatsapp" className="scroll-mt-20 bg-mist py-20 sm:py-28" data-testid="wa-section">
+        <div className="container">
+          <SectionHeading eyebrow={t.wa.eyebrow} title={t.wa.title} subtitle={t.wa.subtitle} center />
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {t.wa.items.map((it) => (
+              <article key={it.title} className="flex flex-col overflow-hidden rounded-2xl border border-mist-200 bg-white" data-reveal>
+                <div className="flex h-[210px] items-center justify-center bg-gradient-to-b from-brand-soft/60 to-white p-4">
+                  <Image src={shot(it.img)} alt="" width={780} height={400} sizes="(min-width: 1024px) 280px, 90vw" className="h-auto max-h-full w-full rounded-lg border border-mist-200 object-contain shadow-card" />
+                </div>
+                <div className="flex-1 p-6">
+                  <h3 className="text-[17px] font-semibold">{it.title}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-graphite-600">{it.text}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
+            <ButtonLink href="#planos" size="lg">
+              {t.nav.pricing}
+              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            </ButtonLink>
+            <ButtonLink href={demoHref} size="lg" variant="secondary">
+              <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              {t.hero.demo}
+            </ButtonLink>
           </div>
         </div>
       </section>
@@ -321,9 +364,29 @@ export default async function HomePage() {
         <div className="container">
           <SectionHeading eyebrow={t.pricing.eyebrow} title={t.pricing.title} subtitle={t.pricing.subtitle} center tone="light" />
           <div className="mt-10">
-            <Pricing t={t.pricing} plans={plans} locale={locale} basePath={t.auth.paths.signup} pyg={pyg} tone="dark" />
+            <Pricing t={t.pricing} plans={plans} locale={locale} basePath={t.auth.paths.signup} pyg={pyg} tone="dark" segmented />
           </div>
         </div>
+      </section>
+
+      {/* CONFIANÇA */}
+      <section className="border-b border-mist-200 bg-white py-14" data-testid="trust">
+        <ul className="container grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          {t.trust.items.map((it) => {
+            const Icon = trustIcons[it.icon] ?? BadgeCheck;
+            return (
+              <li key={it.title} className="flex items-start gap-4">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep text-accent">
+                  <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-[16px] font-semibold">{it.title}</span>
+                  <span className="mt-1 block text-[14px] leading-relaxed text-graphite-600">{it.text}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       {/* FAQ */}
@@ -351,10 +414,16 @@ export default async function HomePage() {
             <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" aria-hidden="true" />
             <h2 className="h-display mx-auto max-w-2xl text-3xl text-white sm:text-4xl">{t.cta.title}</h2>
             <p className="mx-auto mt-4 max-w-lg text-white/60">{t.cta.text}</p>
-            <ButtonLink href={t.auth.paths.signup} size="lg" className="mt-8">
-              {t.cta.button}
-              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </ButtonLink>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <ButtonLink href={t.auth.paths.signup} size="lg">
+                {t.cta.button}
+                <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </ButtonLink>
+              <ButtonLink href={demoHref} size="lg" variant="outline-light" data-testid="cta-demo">
+                <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                {t.cta.demo}
+              </ButtonLink>
+            </div>
           </div>
         </div>
       </section>

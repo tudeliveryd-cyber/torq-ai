@@ -29,6 +29,12 @@ export const pt = {
     secondary: "Conhecer a plataforma",
     note: "Para mecânicos independentes e oficinas. Planos mensais e anuais, cancele quando quiser.",
     photoAlt: "Mecânico inspecionando o compartimento do motor",
+    demo: "Pedir demonstração",
+    demoMsg: "Olá! Quero uma demonstração do TORQ AI na minha oficina.",
+    shotDiagnosis: "Tela do TORQ AI com um diagnóstico de código P0299 em uma Toyota Hilux",
+    shotQuote: "Orçamento digital que o cliente recebe pelo WhatsApp, com o logo da oficina e o total",
+    badgeDiagnosis: "Causas e testes em segundos",
+    badgeQuote: "Aprovado pelo WhatsApp",
   },
   console: {
     label: "Assistente técnico",
@@ -140,6 +146,25 @@ export const pt = {
       rec: "Limpeza da válvula e do duto EGR; novo teste de rodagem após o serviço.",
     },
   },
+  wa: {
+    eyebrow: "Novo para oficinas",
+    title: "O cliente aprova pelo WhatsApp. Você recebe em dia.",
+    subtitle: "Do orçamento à cobrança, cada passo sai pronto do celular, com o logo da sua oficina.",
+    items: [
+      { img: "wa-aprobado", title: "Orçamento aprovado pelo WhatsApp", text: "O cliente vê itens, fotos e total no celular e aprova com o nome. Fica registrado com data e valor." },
+      { img: "wa-fotos", title: "Fotos do serviço", text: "Fotografe a peça gasta e o trabalho feito. As fotos visíveis aparecem no link do orçamento." },
+      { img: "wa-cobrar", title: "Por receber", text: "Pagamentos em partes, saldo de cada OS e cobrança pelo WhatsApp com um toque." },
+      { img: "wa-revision", title: "O cliente volta", text: "Próxima revisão por data ou quilometragem, com aviso pronto quando chega a hora." },
+    ],
+  },
+  trust: {
+    items: [
+      { icon: "pin", title: "Feito no Paraguai", text: "Desenvolvido pela Araújo Tech Sistemas, em Santa Rita, Alto Paraná." },
+      { icon: "support", title: "Suporte pelo WhatsApp", text: "Segunda a sexta 8:00–18:00, sábados 8:00–12:00." },
+      { icon: "shield", title: "Seus dados protegidos", text: "Cada oficina vê só as próprias informações. Cópia de segurança diária." },
+      { icon: "badge", title: "Sem fidelidade", text: "Sem custo de instalação. Pague por mês e cancele quando quiser." },
+    ],
+  },
   workshops: {
     eyebrow: "Para oficinas",
     title: "Mais precisão no diagnóstico. Mais organização na oficina.",
@@ -199,6 +224,9 @@ export const pt = {
     segments: { light: "Veículos leves", heavy: "Veículos pesados" },
     heavyIntro: "TORQ HEAVY: para oficinas de caminhões, carretas, ônibus, motores diesel, tratores e máquinas pesadas. Inclui tudo do BUSINESS e também atende caminhonetes e carros.",
     ctaFree: "Assinar",
+    segmentsLabel: "O que a sua oficina atende?",
+    segmentAll: "Todos os planos",
+    compareShow: "Comparar todos os planos",
     ctaPaid: "Assinar {plan}",
     descriptions: {
       motos: "Para quem trabalha só com motos.",
@@ -285,6 +313,7 @@ export const pt = {
     title: "Seu próximo diagnóstico começa aqui.",
     text: "Crie sua conta, escolha o plano e comece a diagnosticar com método.",
     button: "Criar conta",
+    demo: "Pedir demonstração pelo WhatsApp",
   },
   footer: {
     tagline: "Diagnóstico e gestão para motos, carros, caminhões e máquinas pesadas.",

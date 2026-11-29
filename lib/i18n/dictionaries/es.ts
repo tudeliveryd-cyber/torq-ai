@@ -31,6 +31,12 @@ export const es: Dictionary = {
     secondary: "Conocer la plataforma",
     note: "Para mecánicos independientes y talleres. Planes mensuales y anuales, cancele cuando quiera.",
     photoAlt: "Mecánico inspeccionando el compartimiento del motor",
+    demo: "Pedir demostración",
+    demoMsg: "¡Hola! Quiero una demostración de TORQ AI en mi taller.",
+    shotDiagnosis: "Pantalla de TORQ AI con un diagnóstico del código P0299 en una Toyota Hilux",
+    shotQuote: "Presupuesto digital que el cliente recibe por WhatsApp, con el logo del taller y el total",
+    badgeDiagnosis: "Causas y pruebas en segundos",
+    badgeQuote: "Aprobado por WhatsApp",
   },
   console: {
     label: "Asistente técnico",
@@ -142,6 +148,25 @@ export const es: Dictionary = {
       rec: "Limpieza de la válvula y del ducto EGR; nueva prueba de ruta después del servicio.",
     },
   },
+  wa: {
+    eyebrow: "Nuevo para talleres",
+    title: "El cliente aprueba por WhatsApp. Usted cobra a tiempo.",
+    subtitle: "Del presupuesto al cobro, cada paso sale listo desde el celular, con el logo de su taller.",
+    items: [
+      { img: "wa-aprobado", title: "Presupuesto aprobado por WhatsApp", text: "El cliente ve ítems, fotos y total en el celular y aprueba con su nombre. Queda registrado con fecha y monto." },
+      { img: "wa-fotos", title: "Fotos del servicio", text: "Fotografíe el repuesto gastado y el trabajo hecho. Las fotos visibles aparecen en el enlace del presupuesto." },
+      { img: "wa-cobrar", title: "Por cobrar", text: "Pagos en partes, saldo de cada OS y cobro por WhatsApp con un toque." },
+      { img: "wa-revision", title: "El cliente vuelve", text: "Próxima revisión por fecha o kilometraje, con el aviso listo cuando llega el momento." },
+    ],
+  },
+  trust: {
+    items: [
+      { icon: "pin", title: "Hecho en Paraguay", text: "Desarrollado por Araújo Tech Sistemas, en Santa Rita, Alto Paraná." },
+      { icon: "support", title: "Soporte por WhatsApp", text: "Lunes a viernes 8:00–18:00, sábados 8:00–12:00." },
+      { icon: "shield", title: "Sus datos, protegidos", text: "Cada taller ve solo su información. Copia de seguridad diaria." },
+      { icon: "badge", title: "Sin permanencia", text: "Sin costo de instalación. Pague por mes y cancele cuando quiera." },
+    ],
+  },
   workshops: {
     eyebrow: "Para talleres",
     title: "Más precisión en el diagnóstico. Más orden en el taller.",
@@ -201,6 +226,9 @@ export const es: Dictionary = {
     segments: { light: "Vehículos livianos", heavy: "Vehículos pesados" },
     heavyIntro: "TORQ HEAVY: para talleres de camiones, carretas, ómnibus, motores diésel, tractores y maquinaria pesada. Incluye todo lo de BUSINESS y también atiende camionetas y autos.",
     ctaFree: "Suscribirse",
+    segmentsLabel: "¿Qué atiende su taller?",
+    segmentAll: "Todos los planes",
+    compareShow: "Comparar todos los planes",
     ctaPaid: "Suscribirse a {plan}",
     descriptions: {
       motos: "Para quien trabaja solo con motos.",
@@ -287,6 +315,7 @@ export const es: Dictionary = {
     title: "Su próximo diagnóstico empieza aquí.",
     text: "Cree su cuenta, elija el plan y empiece a diagnosticar con método.",
     button: "Crear cuenta",
+    demo: "Pedir demostración por WhatsApp",
   },
   footer: {
     tagline: "Diagnóstico y gestión para motos, autos, camiones y maquinaria pesada.",
