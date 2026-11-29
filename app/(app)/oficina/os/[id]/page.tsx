@@ -9,9 +9,13 @@ import { AddItemForm, EditItemForm, OrderEditForm, RemoveItem } from "@/componen
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { createClient, getUser } from "@/lib/supabase/server";
-import { getMyWorkshop, numTag, shopDate, shopMoney, shopVehicleLabel, workshopTz, type ShopVehicle } from "@/lib/workshop";
+import { getMyWorkshop, numTag, shopDate, shopMoney, shopVehicleLabel, usageUnit, workshopTz, type ShopVehicle } from "@/lib/workshop";
+import { ShareCard } from "@/components/workshop/share-card";
+import { waNumber } from "@/lib/whatsapp";
+import { publicOrigin } from "@/lib/origin";
+import { quotePath } from "@/lib/quote-link";
 
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ item?: string }> }) {
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ item?: string; erro?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [{ t, locale }, mine, user] = await Promise.all([getDictionary(), getMyWorkshop(), getUser()]);
@@ -50,6 +54,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
     </Link>
   );
+  // Migração 21 (orçamento ao cliente e próxima revisão): sem as colunas, os recursos não aparecem
+  const o21 = order as typeof order & { quote_token?: string | null; quote_status?: string | null; quote_shared_at?: string | null; quote_responded_at?: string | null; quote_response_name?: string | null; quote_response_total?: number | null; next_service_date?: string | null; next_service_km?: number | null };
+  const hasM21 = "quote_status" in order;
+  let quoteLink: string | null = null;
+  if (hasM21 && o21.quote_token) quoteLink = `${await publicOrigin()}${quotePath(ws.name, o21.quote_token)}`;
   const qty = (n: number) => Number(n).toLocaleString(numTag(locale), { maximumFractionDigits: 2 });
 
   return (
@@ -167,10 +176,24 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         )}
       </section>
 
+      {hasM21 && mine!.canWrite && (
+        <ShareCard
+          w={w}
+          order={{ id: order.id, status: order.status, total: Number(order.total), quote_status: o21.quote_status ?? null, quote_shared_at: o21.quote_shared_at ?? null, quote_responded_at: o21.quote_responded_at ?? null, quote_response_name: o21.quote_response_name ?? null, quote_response_total: o21.quote_response_total ?? null }}
+          hasItems={items.length > 0}
+          hasPhone={waNumber(c.phone, ws.country) != null}
+          link={quoteLink}
+          date={(iso) => shopDate(iso, locale, tz)}
+          money={money}
+          error={sp.erro}
+        />
+      )}
+
       <section className="rounded-xl border border-mist-200 bg-white p-5 sm:p-6">
         <OrderEditForm
           t={w}
           order={{ id: order.id, status: order.status, complaint: order.complaint, diagnosis: order.diagnosis, notes: order.notes, mileage: order.mileage, conversation_id: order.conversation_id }}
+          nextService={hasM21 ? { date: o21.next_service_date ? String(o21.next_service_date).slice(0, 10) : null, km: o21.next_service_km ?? null, unit: usageUnit(v.category) } : undefined}
           conversations={conversations}
           canWrite={mine!.canWrite}
           submit={t.app.common.save}

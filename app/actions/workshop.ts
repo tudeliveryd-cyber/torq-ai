@@ -4,10 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient, requireUser } from "@/lib/supabase/server";
-import { getMyWorkshop, workshopError, workshopTz, zonedToUtc } from "@/lib/workshop";
+import { getMyWorkshop, numTag, shopMoney, shopVehicleLabel, usageUnit, workshopError, workshopTz, zonedToUtc } from "@/lib/workshop";
 import { fuelTypes, vehicleCategories } from "@/lib/supabase/types";
 import { parseMoney } from "@/lib/money";
 import { pickerClients, type PickerClient } from "@/lib/workshop-search";
+import { publicOrigin } from "@/lib/origin";
+import { getDictionary } from "@/lib/i18n/server";
+import { fmt } from "@/lib/i18n/format";
+import { waLink } from "@/lib/whatsapp";
+import { quotePath } from "@/lib/quote-link";
 
 export interface WsState {
   ok?: boolean;
@@ -263,17 +268,87 @@ const orderUpdateSchema = z.object({
   notes: opt(2000),
   mileage: optInt(0, 3_000_000),
   conversation_id: uuid.optional().or(z.literal("")).transform((v) => v || null),
+  // Próxima revisão (migração 21). Ausentes no formulário = não mexe.
+  next_service_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).optional().transform((v) => (v === undefined ? undefined : v || null)),
+  next_service_km: z.string().optional().transform((v, c) => {
+    if (v === undefined) return undefined;
+    const t = v.replace(/\D/g, "");
+    if (!t) return null;
+    const n = Number(t);
+    if (n > 3_000_000) { c.addIssue({ code: "custom" }); return z.NEVER; }
+    return n;
+  }),
+  next_service_prev: z.string().optional(),
 });
 
 export async function updateOrder(_: WsState, fd: FormData): Promise<WsState> {
   const { supabase } = await ctx();
   const parsed = orderUpdateSchema.safeParse(formObj(fd));
   if (!parsed.success) return { error: "invalid" };
-  const { id, ...data } = parsed.data;
-  const { error } = await supabase.from("service_orders").update(data).eq("id", id);
+  const { id, next_service_prev, ...data } = parsed.data;
+  // Mudou a data ou o km da próxima revisão: o lembrete volta a valer
+  const nextChanged = data.next_service_date !== undefined && `${data.next_service_date ?? ""}|${data.next_service_km ?? ""}` !== (next_service_prev ?? "");
+  const { error } = await supabase.from("service_orders").update(nextChanged ? { ...data, next_service_notified_at: null } : data).eq("id", id);
   if (error) return { error: workshopError(error.message) };
   refresh();
   return { ok: true };
+}
+
+type WaOrder = {
+  id: string; number: number; total: number; status: string; next_service_km: number | null;
+  clients: { name: string; phone: string | null } | null;
+  shop_vehicles: { make: string; model: string; year: number | null; plate: string | null; category: string | null } | null;
+};
+
+async function loadWaOrder(id: string) {
+  const { supabase, ws } = await ctx();
+  if (!ws || !uuid.safeParse(id).success) return null;
+  const { data } = await supabase
+    .from("service_orders")
+    .select("id, number, total, status, next_service_km, clients(name, phone), shop_vehicles(make, model, year, plate, category)")
+    .eq("id", id)
+    .eq("workshop_id", ws.id)
+    .maybeSingle();
+  const o = data as unknown as WaOrder | null;
+  if (!o?.clients || !o.shop_vehicles) return null;
+  return { supabase, ws, o, first: o.clients.name.trim().split(/\s+/)[0], vehicle: shopVehicleLabel(o.shop_vehicles) };
+}
+
+/** Gera o link do orçamento (aprovação pelo cliente) e abre o WhatsApp com a mensagem pronta. */
+export async function sendQuoteWhatsapp(id: string) {
+  const x = await loadWaOrder(id);
+  if (!x) return;
+  const { error, data: token } = await x.supabase.rpc("share_quote", { p_order: id });
+  if (error || !token) redirect(`/oficina/os/${id}?erro=${workshopError(error?.message)}`);
+  const { t, locale } = await getDictionary();
+  const text = fmt(t.app.workshop.share.quoteMsg, {
+    client: x.first, workshop: x.ws.name, n: x.o.number, vehicle: x.vehicle,
+    total: shopMoney(Number(x.o.total), x.ws.currency, locale), link: `${await publicOrigin()}${quotePath(x.ws.name, token as string)}`,
+  });
+  refresh();
+  redirect(waLink(text, x.o.clients!.phone, x.ws.country));
+}
+
+/** Avisa o cliente que o veículo está pronto (abre o WhatsApp; nada é gravado). */
+export async function readyWhatsapp(id: string) {
+  const x = await loadWaOrder(id);
+  if (!x) return;
+  const { t, locale } = await getDictionary();
+  const text = fmt(t.app.workshop.share.readyMsg, { client: x.first, workshop: x.ws.name, vehicle: x.vehicle, total: shopMoney(Number(x.o.total), x.ws.currency, locale) });
+  redirect(waLink(text, x.o.clients!.phone, x.ws.country));
+}
+
+/** Lembrete de revisão: registra que o cliente foi avisado e abre o WhatsApp com a mensagem pronta. */
+export async function returnWhatsapp(id: string) {
+  const x = await loadWaOrder(id);
+  if (!x) return;
+  await x.supabase.from("service_orders").update({ next_service_notified_at: new Date().toISOString() }).eq("id", id);
+  const { t, locale } = await getDictionary();
+  const r = t.app.workshop.returns;
+  const km = x.o.next_service_km != null ? fmt(r.msgKm, { km: `${x.o.next_service_km.toLocaleString(numTag(locale))} ${usageUnit(x.o.shop_vehicles!.category)}` }) : "";
+  const text = fmt(r.msg, { client: x.first, workshop: x.ws.name, vehicle: x.vehicle, km });
+  refresh();
+  redirect(waLink(text, x.o.clients!.phone, x.ws.country));
 }
 
 const itemSchema = z.object({

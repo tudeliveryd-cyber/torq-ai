@@ -1,10 +1,13 @@
 import Link from "@/components/app/app-link";
-import { CalendarPlus, FilePlus2, UserPlus } from "lucide-react";
+import { BellRing, CalendarPlus, FilePlus2, MessageCircle, UserPlus } from "lucide-react";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { returnWhatsapp } from "@/app/actions/workshop";
+import { fmt } from "@/lib/i18n/format";
 import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { addDays, getMyWorkshop, localDay, monthRange, shopMoney, shopTime, shopVehicleLabel, workshopTz, zonedToUtc } from "@/lib/workshop";
+import { addDays, getMyWorkshop, localDay, monthRange, numTag, shopDate, shopMoney, shopTime, shopVehicleLabel, usageUnit, workshopTz, zonedToUtc } from "@/lib/workshop";
 
 export default async function WorkshopHome() {
   const [{ t, locale }, mine] = await Promise.all([getDictionary(), getMyWorkshop()]);
@@ -41,6 +44,32 @@ export default async function WorkshopHome() {
       .order("opened_at", { ascending: false })
       .limit(6),
   ]);
+  // Retornos de revisão (migração 21): atrasados até 60 dias ou previstos para os próximos 30.
+  // Some da lista quando o veículo já voltou (há uma OS mais nova para ele).
+  type Ret = { id: string; number: number; vehicle_id: string; opened_at: string; next_service_date: string; next_service_km: number | null; next_service_notified_at: string | null; clients: { name: string } | null; shop_vehicles: { make: string; model: string; year: number | null; plate: string | null; category: string | null } | null };
+  let returns: Ret[] | null = null;
+  {
+    const { data, error } = await supabase
+      .from("service_orders")
+      .select("id, number, vehicle_id, opened_at, next_service_date, next_service_km, next_service_notified_at, clients(name), shop_vehicles(make, model, year, plate, category)")
+      .eq("workshop_id", ws.id)
+      .gte("next_service_date", addDays(today, -60))
+      .lte("next_service_date", addDays(today, 30))
+      .neq("status", "canceled")
+      .order("next_service_date")
+      .limit(60);
+    if (!error) {
+      const rows = (data ?? []) as unknown as Ret[];
+      const ids = [...new Set(rows.map((r) => r.vehicle_id))];
+      const { data: later } = ids.length
+        ? await supabase.from("service_orders").select("vehicle_id, opened_at").eq("workshop_id", ws.id).in("vehicle_id", ids).neq("status", "canceled").order("opened_at", { ascending: false }).limit(1000)
+        : { data: [] as { vehicle_id: string; opened_at: string }[] };
+      const last = new Map<string, string>();
+      for (const l of later ?? []) if (!last.has(l.vehicle_id)) last.set(l.vehicle_id, l.opened_at);
+      returns = rows.filter((r) => (last.get(r.vehicle_id) ?? r.opened_at) <= r.opened_at).slice(0, 20);
+    }
+  }
+
   // Leitura incompleta: mostra um traço em vez de um faturamento menor que o real
   const revenue = delivered.complete ? delivered.rows.reduce((s, o) => s + Number(o.total), 0) : null;
 
@@ -59,6 +88,47 @@ export default async function WorkshopHome() {
           <ButtonLink href="/oficina/clientes/novo" size="sm" variant="secondary"><UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{w.home.newClient}</ButtonLink>
           <ButtonLink href="/oficina/agenda" size="sm" variant="ghost" className="border border-mist-200 bg-white"><CalendarPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{w.home.schedule}</ButtonLink>
         </div>
+      )}
+
+      {returns && (
+        <section className="rounded-xl border border-mist-200 bg-white" data-testid="returns">
+          <div className="border-b border-mist-200 px-5 py-4">
+            <h2 className="flex items-center gap-2 font-semibold"><BellRing className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />{w.returns.title}</h2>
+            <p className="mt-0.5 text-xs text-graphite-500">{w.returns.hint}</p>
+          </div>
+          {returns.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-graphite-600">{w.returns.empty}</p>
+          ) : (
+            <ul className="divide-y divide-mist-200">
+              {returns.map((r) => {
+                const ymd = String(r.next_service_date).slice(0, 10);
+                const late = ymd < today;
+                const day = shopDate(`${ymd}T12:00:00Z`, locale, tz);
+                return (
+                  <li key={r.id} className="flex flex-col gap-3 px-5 py-3 text-sm sm:flex-row sm:items-center" data-testid="return-row">
+                    <Link href={`/oficina/os/${r.id}`} className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{r.clients?.name}</span>
+                      <span className="block truncate text-graphite-500">{r.shop_vehicles && shopVehicleLabel(r.shop_vehicles)}</span>
+                      <span className={`block text-xs ${late ? "font-medium text-red-700" : "text-graphite-600"}`}>
+                        {fmt(late ? w.returns.late : w.returns.due, { date: day })}
+                        {r.next_service_km != null && ` ${fmt(w.returns.km, { km: `${r.next_service_km.toLocaleString(numTag(locale))} ${usageUnit(r.shop_vehicles?.category)}` })}`}
+                      </span>
+                      {r.next_service_notified_at && <span className="block text-xs text-emerald-700">{fmt(w.returns.notified, { date: shopDate(r.next_service_notified_at, locale, tz) })}</span>}
+                    </Link>
+                    {mine!.canWrite && (
+                      <form action={returnWhatsapp.bind(null, r.id)}>
+                        <SubmitButton size="sm" variant={r.next_service_notified_at ? "secondary" : "primary"} data-testid="return-whatsapp">
+                          <MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          {w.returns.notify}
+                        </SubmitButton>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       )}
 
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">

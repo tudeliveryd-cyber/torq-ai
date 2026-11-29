@@ -10,6 +10,8 @@ export const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-6.2-sol";
 export const DIAGNOSIS_MODEL = process.env.OPENAI_DIAGNOSIS_MODEL || OPENAI_MODEL;
 /** Modelo de transcrição do ditado por voz. */
 export const TRANSCRIBE_MODEL = process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-transcribe";
+/** Modelo que ouve a gravação do ruído do veículo (entrada de áudio, saída de texto). */
+export const NOISE_MODEL = process.env.OPENAI_NOISE_MODEL || "gpt-audio";
 
 type Effort = "low" | "medium" | "high";
 const efforts: Effort[] = ["low", "medium", "high"];

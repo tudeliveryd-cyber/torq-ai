@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import clsx from "clsx";
-import { ArrowUp, Car, Check, ClipboardList, FileDown, History, Loader2, Lock, Mic, Paperclip, Pencil, Plus, Share, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, AudioWaveform, Car, Check, ClipboardList, FileDown, History, Loader2, Lock, Mic, Paperclip, Pencil, Plus, Share, Square, Trash2, X } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { Alert } from "@/components/ui/field";
 import { ConfirmDelete } from "@/components/app/confirm-delete";
@@ -15,6 +15,8 @@ import { deleteConversation, renameConversation } from "@/app/actions/conversati
 import { useOpenHistory } from "./assistant-frame";
 import { DiagnosisDrawer, statusTone, type DiagnosisState } from "./diagnosis-panel";
 import { compressImage, MediaError, useRecorder } from "./media-client";
+import { useNoiseRecorder } from "./noise-recorder";
+import { NOISE_MAX_SECONDS, NOISE_MIN_SECONDS, noiseAnalysisEnabled } from "@/lib/features";
 import { confirmImageUpload, deleteAttachment, prepareImageUpload } from "@/app/actions/attachments";
 import { createClient } from "@/lib/supabase/client";
 import { ATTACHMENTS_BUCKET, MAX_IMAGES_PER_MESSAGE } from "@/lib/media/config";
@@ -113,6 +115,9 @@ export function Chat({
   const abortRef = useRef<AbortController | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
   const [transcribing, setTranscribing] = useState(false);
+  const [noiseBusy, setNoiseBusy] = useState(false);
+  const noise = useNoiseRecorder();
+  const noiseOn = noiseAnalysisEnabled();
   const [viewer, setViewer] = useState<string | null>(null);
   const [planNotice, setPlanNotice] = useState(false);
   const [reportState, setReportState] = useState<"idle" | "loading" | "error">("idle");
@@ -291,6 +296,48 @@ export function Chat({
       await recorder.start();
     } catch (err) {
       setError(err instanceof MediaError ? err.code : "mic_unsupported");
+    }
+  }
+
+  // ---------- Ruído do veículo (recurso em teste) ----------
+  async function recordNoise() {
+    if (!allowMedia) {
+      setPlanNotice(true);
+      return;
+    }
+    setError(null);
+    let rec: { blob: Blob; durationMs: number } | null;
+    try {
+      rec = await noise.start();
+    } catch (err) {
+      setError(err instanceof Error && err.message === "mic_denied" ? "mic_denied" : "mic_unsupported");
+      return;
+    }
+    if (!rec) return;
+    if (rec.durationMs < NOISE_MIN_SECONDS * 1000) {
+      setError("too_short");
+      return;
+    }
+    setNoiseBusy(true);
+    try {
+      const form = new FormData();
+      form.append("audio", rec.blob, "ruido.wav");
+      form.append("durationMs", String(rec.durationMs));
+      form.append("context", input.slice(0, 600));
+      const res = await fetch("/api/noise", { method: "POST", body: form });
+      const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+      if (!res.ok || !data.text) {
+        const code = data.error ?? "generic";
+        setError(code in t.errors ? (code as ErrorCode) : "generic");
+        return;
+      }
+      const secs = Math.round(rec.durationMs / 1000);
+      setInput((v) => `${v.trim() ? `${v.trimEnd()}\n\n` : ""}[${t.noise.label} · ${secs} s]\n${data.text}`);
+      inputRef.current?.focus();
+    } catch {
+      setError("network");
+    } finally {
+      setNoiseBusy(false);
     }
   }
 
@@ -803,6 +850,45 @@ export function Chat({
               e.target.value = "";
             }}
           />
+          {noiseOn && !streaming && recorder.state !== "recording" && !transcribing && (
+            noise.state === "recording" ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3" role="status" data-testid="noise-recording">
+                <div className="flex items-center gap-3">
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
+                  <span className="text-sm font-medium">{t.noise.recording}</span>
+                  <span className="font-mono text-sm text-graphite-600">
+                    {clock(noise.elapsed)} / {clock(NOISE_MAX_SECONDS)}
+                  </span>
+                  <button type="button" onClick={noise.cancel} className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-graphite-600 hover:bg-white" aria-label={t.cancelRecording} title={t.cancelRecording}>
+                    <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                  </button>
+                  <button type="button" onClick={noise.stop} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-sm font-medium text-white hover:bg-red-700">
+                    <Check className="h-4 w-4" strokeWidth={2} />
+                    {t.noise.stop}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-graphite-600">{t.noise.hint}</p>
+              </div>
+            ) : noiseBusy ? (
+              <div className="flex items-center gap-2 px-1 text-sm text-graphite-600" role="status">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                {t.noise.analyzing}
+              </div>
+            ) : (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => void recordNoise()}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-mist-200 bg-white px-3 text-sm text-graphite-700 hover:border-graphite-500"
+                  data-testid="noise-button"
+                >
+                  <AudioWaveform className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  {t.noise.button}
+                  <span className="rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-graphite-700">{t.noise.badge}</span>
+                </button>
+              </div>
+            )
+          )}
           <form onSubmit={onSubmit} className="flex items-end gap-1.5 rounded-xl border border-mist-200 bg-white p-2 focus-within:border-brand">
             {recorder.state === "recording" ? (
               <div className="flex min-h-[40px] flex-1 items-center gap-3 px-2" role="status">
@@ -852,7 +938,7 @@ export function Chat({
             />
               </>
             )}
-            {!streaming && !transcribing && (
+            {!streaming && !transcribing && noise.state !== "recording" && !noiseBusy && (
               <button
                 type="button"
                 onClick={() => void toggleRecording()}
@@ -890,7 +976,9 @@ export function Chat({
                   (!input.trim() && !pending.some((p) => p.kind === "image" && p.status === "ready")) ||
                   pending.some((p) => p.status === "uploading") ||
                   transcribing ||
-                  recorder.state === "recording"
+                  recorder.state === "recording" ||
+                  noise.state === "recording" ||
+                  noiseBusy
                 }
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand text-white transition-colors hover:bg-brand-dark disabled:bg-mist-300"
                 aria-label={t.send}
