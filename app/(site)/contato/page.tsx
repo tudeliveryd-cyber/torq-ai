@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Mail, MessageCircle } from "lucide-react";
+import { Mail, MessageCircle, Clock } from "lucide-react";
 import { ContactForm } from "@/components/site/contact-form";
 import { getDictionary } from "@/lib/i18n/server";
 import { getProfile, getUser } from "@/lib/supabase/server";
-import { supportEmail, supportWhatsapp } from "@/lib/support";
+import { supportEmail, supportHours, supportWhatsapp } from "@/lib/support";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ assunto?: string }> }) {
-  const [{ t }, user, profile, sp] = await Promise.all([getDictionary(), getUser(), getProfile(), searchParams]);
+  const [{ t, locale }, user, profile, sp] = await Promise.all([getDictionary(), getUser(), getProfile(), searchParams]);
   const c = t.contact;
   const email = supportEmail();
   const whatsapp = supportWhatsapp();
@@ -43,6 +43,10 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
                   </a>
                 </li>
               )}
+              <li className="flex items-center gap-3 text-graphite-600" data-testid="support-hours">
+                <Clock className="h-4 w-4 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
+                {supportHours(locale)}
+              </li>
             </ul>
           </aside>
         )}

@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/app/app-shell";
 import { getDictionary } from "@/lib/i18n/server";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 import { manualFor, helpContent, type HelpGroup, type HelpItem } from "@/lib/help";
-import { supportWhatsapp } from "@/lib/support";
+import { supportHours, supportWhatsapp } from "@/lib/support";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await getDictionary();
@@ -130,6 +130,7 @@ export default async function HelpPage() {
         <div>
           <h2 className="font-semibold">{h.supportTitle}</h2>
           <p className="mt-1 text-sm text-graphite-600">{h.supportText}</p>
+          <p className="mt-1 text-sm text-graphite-500" data-testid="help-hours">{supportHours(locale)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {whatsapp && (
