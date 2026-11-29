@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
-import { cancelSubscription, requestSubscription, resumeSubscription, type BillingState } from "@/app/actions/billing";
+import { cancelSubscription, requestExtra, requestSubscription, resumeSubscription, type BillingState } from "@/app/actions/billing";
 import { ConfirmDelete } from "@/components/app/confirm-delete";
 import { Alert } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
@@ -51,5 +51,21 @@ export function BillingActions({ t, common, mode }: { t: T; common: Dictionary["
         router.refresh();
       }}
     />
+  );
+}
+
+export function ExtraForm({ t, pack, label }: { t: T; pack: string; label: string }) {
+  const router = useRouter();
+  const [state, action] = useActionState<BillingState, FormData>(async (prev, fd) => {
+    const res = await requestExtra(prev, fd);
+    if (res.ok) router.refresh();
+    return res;
+  }, {});
+  return (
+    <form action={action} className="mt-4 space-y-2">
+      <input type="hidden" name="pack" value={pack} />
+      {state.error && <Alert>{t.extras.errors[state.error] ?? t.extras.errors.generic}</Alert>}
+      <SubmitButton className="w-full" data-testid={`extra-buy-${pack}`}>{label}</SubmitButton>
+    </form>
   );
 }

@@ -163,6 +163,27 @@ export async function updatePlan(_: AdminState, fd: FormData): Promise<AdminStat
   return done(["/admin/planos", "/"]);
 }
 
+const packSchema = z.object({
+  id: z.string().regex(/^[a-z0-9_]{2,40}$/),
+  name: z.string().trim().min(2).max(60),
+  diagnoses: z.coerce.number().int().min(1).max(10000),
+  price_usd: z.coerce.number().positive().max(100000),
+});
+
+/** Pacotes de diagnósticos extras (migração 20). Só altera pedidos futuros. */
+export async function updateQuotaPack(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const parsed = packSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return fail("Verifique os valores do pacote.");
+  const d = parsed.data;
+  const { error } = await supabase
+    .from("quota_packs")
+    .update({ name: d.name, diagnoses: d.diagnoses, price_usd: d.price_usd, active: fd.get("active") === "on" })
+    .eq("id", d.id);
+  if (error) return fail("Não foi possível salvar o pacote.");
+  return done(["/admin/planos", "/conta/assinatura"]);
+}
+
 export async function updateBillingSettings(_: AdminState, fd: FormData): Promise<AdminState> {
   const { supabase } = await requireAdmin();
   const parsed = z

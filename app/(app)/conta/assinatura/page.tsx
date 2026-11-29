@@ -5,7 +5,7 @@ import { MessageCircle } from "lucide-react";
 import { PageHeader } from "@/components/app/app-shell";
 import { BackLink } from "@/components/app/back-link";
 import { Pricing } from "@/components/site/pricing";
-import { BillingActions, RequestForm } from "@/components/app/billing-actions";
+import { BillingActions, ExtraForm, RequestForm } from "@/components/app/billing-actions";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { formatDate } from "@/lib/format";
@@ -13,6 +13,7 @@ import { formatPrice, formatUsd, planAllows, priceFor, type BillingInterval } fr
 import { getPygRate } from "@/lib/currency";
 import { getPublicPlans } from "@/lib/plans";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
+import { getUsage } from "@/lib/usage";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -33,7 +34,8 @@ interface Pay {
   amount: number;
   currency: string;
   status: "pending" | "paid" | "failed" | "refunded" | "canceled";
-  kind: "subscription" | "renewal" | "courtesy";
+  kind: "subscription" | "renewal" | "courtesy" | "extra";
+  pack_id?: string | null;
   method: string | null;
   reference: string | null;
   period_start: string | null;
@@ -59,7 +61,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // WhatsApp que recebe os comprovantes (só números, com código do país)
   const whatsapp = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
   const supabase = await createClient();
-  const [{ t, locale }, profile, plans, sp, { data: subs }, { data: pays }, { data: settings }, pyg] = await Promise.all([
+  const [{ t, locale }, profile, plans, sp, { data: subs }, { data: pays }, { data: settings }, pyg, usage, { data: packRows }] = await Promise.all([
     getDictionary(),
     getProfile(),
     getPublicPlans(),
@@ -68,7 +70,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
     supabase.from("billing_settings").select("payment_instructions, grace_days").eq("id", 1).maybeSingle(),
     getPygRate(),
+    getUsage(supabase, user.id),
+    // Pacotes extras (migração 20); sem a tabela, a seção não aparece
+    supabase.from("quota_packs").select("id, name, diagnoses, price_usd").eq("active", true).order("sort_order"),
   ]);
+  const packs = ((packRows ?? []) as { id: string; name: string; diagnoses: number; price_usd: number }[]).map((p) => ({ ...p, price_usd: Number(p.price_usd) }));
   const rate = pyg?.rate ?? null;
   // Cobranças em US$ aparecem também em Guaranis (pela cotação atual); as em Gs. ficam como estão.
   const priceOf = (amount: number, currency = "USD") => (currency === "USD" ? formatPrice(amount, locale, rate) : `${currency} ${formatUsd(amount, locale)}`);
@@ -77,7 +83,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const payments = ((pays ?? []) as Pay[]).map((p) => ({ ...p, amount: Number(p.amount) }));
   const current = subscriptions.find((s) => s.status === "active" || s.status === "past_due");
   const pending = subscriptions.find((s) => s.status === "pending");
-  const pendingPayment = payments.find((p) => p.status === "pending");
+  const pendingPayment = payments.find((p) => p.status === "pending" && p.kind !== "extra");
+  const pendingExtra = payments.find((p) => p.status === "pending" && p.kind === "extra");
+  const packName = (id?: string | null) => packs.find((p) => p.id === id)?.name ?? b.kinds.extra;
   const planName = (id: string) => plans.find((p) => p.id === id)?.name ?? id;
   const currentPlan = plans.find((p) => p.id === (profile?.plan_id ?? "free"));
   const date = (d: string | null) => (d ? formatDate(d, locale, "UTC") : "—");
@@ -215,6 +223,60 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
+      {/* Diagnósticos extras (planos novos, por diagnóstico) */}
+      {packs.length > 0 && usage?.plan.quota_unit === "diagnosis" && (usage.shared || current) && (
+        <section id="extras" className="scroll-mt-24 rounded-xl border border-mist-200 bg-white p-6 sm:p-8" data-testid="extras">
+          <h2 className="font-semibold">{b.extras.title}</h2>
+          {usage.shared ? (
+            <p className="mt-2 text-sm text-graphite-600">{b.extras.staffNote}</p>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-graphite-600">{fmt(b.extras.text, { date: date(usage.resetsAt.toISOString()) })}</p>
+              {usage.limit !== null && (
+                <p className="mt-2 text-sm font-medium" data-testid="extras-usage">
+                  {fmt(b.extras.usage, { used: usage.used, limit: usage.limit })}
+                  {usage.extra ? <span className="block text-xs font-normal text-graphite-500">{fmt(b.extras.hasExtra, { n: usage.extra })}</span> : null}
+                </p>
+              )}
+              {pendingExtra && (
+                <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50/50 p-4" data-testid="extra-pending">
+                  <p className="font-medium">{b.extras.pendingTitle}</p>
+                  <p className="mt-1 text-sm text-graphite-600">
+                    {fmt(b.extras.pendingText, { name: packName(pendingExtra.pack_id), amount: priceOf(pendingExtra.amount, pendingExtra.currency), date: date(pendingExtra.due_at) })}
+                  </p>
+                  <p className="eyebrow mb-1 mt-4 text-graphite-500">{b.howToPay}</p>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{instructions || b.noInstructions}</p>
+                  {whatsapp && (
+                    <a
+                      href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+                        fmt(b.extras.proofMessage, { name: packName(pendingExtra.pack_id), amount: priceOf(pendingExtra.amount, pendingExtra.currency), email: user.email ?? "" }),
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-white hover:bg-brand-dark"
+                    >
+                      <MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      {b.sendProofWhatsapp}
+                    </a>
+                  )}
+                </div>
+              )}
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                {packs.map((p) => (
+                  <div key={p.id} className="rounded-lg border border-mist-200 p-5" data-testid={`extra-pack-${p.id}`}>
+                    <p className="font-display text-xl font-bold tracking-wide">{p.name}</p>
+                    <p className="mt-1 text-lg font-semibold">{priceOf(p.price_usd)}</p>
+                    <p className="text-xs text-graphite-500">{fmt(b.extras.perDiag, { v: `US$ ${formatUsd(p.price_usd / p.diagnoses, locale)}` })}</p>
+                    <ExtraForm t={b} pack={p.id} label={b.extras.buy} />
+                  </div>
+                ))}
+              </div>
+              {pendingExtra && <p className="mt-3 text-xs text-graphite-500">{b.extras.replaceNote}</p>}
+            </>
+          )}
+        </section>
+      )}
+
       {/* Planos */}
       <section className="rounded-xl border border-mist-200 bg-mist/40 p-6 sm:p-8">
         <h2 className="mb-6 font-semibold">{b.changePlan}</h2>
@@ -243,7 +305,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                     <tr key={p.id}>
                       <td className="px-6 py-3 whitespace-nowrap">{date(p.paid_at ?? p.created_at)}</td>
                       <td className="px-6 py-3">
-                        {b.kinds[p.kind]} {sub ? `· ${planName(sub.plan_id)} (${b.intervals[sub.billing_interval]})` : ""}
+                        {b.kinds[p.kind]} {p.kind === "extra" ? `· ${packName(p.pack_id)}` : sub ? `· ${planName(sub.plan_id)} (${b.intervals[sub.billing_interval]})` : ""}
                         {p.period_start && p.period_end && <span className="block text-xs text-graphite-500">{date(p.period_start)} – {date(p.period_end)}</span>}
                       </td>
                       <td className="px-6 py-3 whitespace-nowrap font-mono">{p.currency} {formatUsd(p.amount, locale)}</td>

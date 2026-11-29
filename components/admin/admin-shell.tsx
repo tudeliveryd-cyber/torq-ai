@@ -7,6 +7,7 @@ import clsx from "clsx";
 import {
   ArrowUpRight,
   BarChart3,
+  BookOpen,
   CreditCard,
   FileWarning,
   Layers,
@@ -26,6 +27,7 @@ const items = [
   { href: "/admin/cobrancas", label: "Cobranças", Icon: Receipt },
   { href: "/admin/planos", label: "Planos", Icon: Layers },
   { href: "/admin/suporte", label: "Suporte", Icon: LifeBuoy },
+  { href: "/admin/boas-vindas", label: "Boas-vindas", Icon: BookOpen },
   { href: "/admin/registros", label: "Registros", Icon: FileWarning },
   { href: "/admin/configuracoes", label: "Configurações", Icon: Settings },
 ];

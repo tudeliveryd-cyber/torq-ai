@@ -1,7 +1,7 @@
 import { AdminPage } from "@/components/admin/ui";
 import { AdminForm } from "@/components/admin/forms";
 import { Field, Input, Select } from "@/components/ui/field";
-import { updatePlan } from "@/app/actions/admin";
+import { updatePlan, updateQuotaPack } from "@/app/actions/admin";
 import { requireAdmin } from "@/lib/admin";
 import type { Plan } from "@/lib/supabase/types";
 import { formatPyg } from "@/lib/config/plans";
@@ -11,7 +11,12 @@ export const metadata = { title: "Planos" };
 
 export default async function PlansPage() {
   const { supabase } = await requireAdmin();
-  const [{ data }, pyg] = await Promise.all([supabase.from("plans").select("*").order("sort_order"), getPygRate()]);
+  const [{ data }, pyg, { data: packRows }] = await Promise.all([
+    supabase.from("plans").select("*").order("sort_order"),
+    getPygRate(),
+    supabase.from("quota_packs").select("*").order("sort_order"),
+  ]);
+  const packs = (packRows ?? []) as { id: string; name: string; diagnoses: number; price_usd: number; active: boolean }[];
   // Planos da vitrine primeiro; depois os antigos (só para quem já assina)
   const plans = ((data ?? []) as Plan[]).sort((a, b) => Number(b.public_listed !== false) - Number(a.public_listed !== false) || a.sort_order - b.sort_order);
   const hasListed = plans.some((p) => p.public_listed !== undefined);
@@ -89,6 +94,27 @@ export default async function PlansPage() {
           </section>
         ))}
       </div>
+      {packs.length > 0 && (
+        <div className="mt-8">
+          <h2 className="font-display text-lg font-bold tracking-wide">Diagnósticos extras</h2>
+          <p className="mt-1 text-sm text-graphite-600">Pacotes avulsos para os planos novos. Valem até o fim do ciclo do cliente e não têm cobrança automática: confirme o pagamento em Cobranças. Mudanças valem só para pedidos novos.</p>
+          <div className="mt-4 grid gap-5 lg:grid-cols-2">
+            {packs.map((k) => (
+              <section key={k.id} className="rounded-xl border border-mist-200 bg-white p-6" data-testid={`admin-pack-${k.id}`}>
+                <AdminForm action={updateQuotaPack} submitLabel="Salvar pacote" className="space-y-4">
+                  <input type="hidden" name="id" value={k.id} />
+                  <Field label="Nome"><Input name="name" defaultValue={k.name} maxLength={60} required /></Field>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Diagnósticos"><Input name="diagnoses" type="number" min="1" step="1" defaultValue={k.diagnoses} required /></Field>
+                    <Field label="Preço (US$)"><Input name="price_usd" type="number" min="0.01" step="0.01" defaultValue={Number(k.price_usd)} required /></Field>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={k.active} /> Disponível para compra</label>
+                </AdminForm>
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
     </AdminPage>
   );
 }
