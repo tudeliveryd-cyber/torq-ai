@@ -12,7 +12,8 @@ import { createClient, getUser } from "@/lib/supabase/server";
 import { getMyWorkshop, numTag, shopDate, shopMoney, shopVehicleLabel, usageUnit, workshopTz, type ShopVehicle } from "@/lib/workshop";
 import { ShareCard } from "@/components/workshop/share-card";
 import { waNumber } from "@/lib/whatsapp";
-import { headers } from "next/headers";
+import { publicOrigin } from "@/lib/origin";
+import { quotePath } from "@/lib/quote-link";
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ item?: string; erro?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -57,12 +58,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const o21 = order as typeof order & { quote_token?: string | null; quote_status?: string | null; quote_shared_at?: string | null; quote_responded_at?: string | null; quote_response_name?: string | null; quote_response_total?: number | null; next_service_date?: string | null; next_service_km?: number | null };
   const hasM21 = "quote_status" in order;
   let quoteLink: string | null = null;
-  if (hasM21 && o21.quote_token) {
-    const h = await headers();
-    const host = h.get("x-forwarded-host") ?? h.get("host");
-    const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") || host?.startsWith("127.") ? "http" : "https");
-    quoteLink = `${proto}://${host}/orcamento/${o21.quote_token}`;
-  }
+  if (hasM21 && o21.quote_token) quoteLink = `${await publicOrigin()}${quotePath(ws.name, o21.quote_token)}`;
   const qty = (n: number) => Number(n).toLocaleString(numTag(locale), { maximumFractionDigits: 2 });
 
   return (

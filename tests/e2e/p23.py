@@ -7,6 +7,11 @@ subprocess.run(["bash","/home/claude/torq-ai/tests/e2e/reset.sh"],capture_output
 adm=new_user("adm@p23.test","Adm"); sql(f"insert into admins(user_id) values ('{adm}')")
 dono=new_user("dono@p23.test","Dono Oficina","workshop","light"); grant_plan(dono,"carros")
 ws=sql(f"insert into workshops (name, owner_id, phone) values ('Taller Araujo', '{dono}', '0983 222 333') returning id").splitlines()[0]
+import base64, io
+from PIL import Image, ImageDraw
+im=Image.new("RGB",(200,200),"#0E5AA7"); d=ImageDraw.Draw(im); d.ellipse((30,30,170,170),fill="#FFC21A"); d.rectangle((85,60,115,140),fill="#0E5AA7")
+buf=io.BytesIO(); im.save(buf,"PNG"); logo="data:image/png;base64,"+base64.b64encode(buf.getvalue()).decode()
+sql(f"insert into workshop_logos (workshop_id, data) values ('{ws}', '{logo}')")
 cl=sql(f"insert into clients (workshop_id, name, phone) values ('{ws}', 'Maria Gomez', '0982 086 171') returning id").splitlines()[0]
 v=sql(f"insert into shop_vehicles (workshop_id, client_id, make, model, year, plate) values ('{ws}', '{cl}', 'Toyota', 'Hilux', 2018, 'ABC123') returning id").splitlines()[0]
 o=sql(f"insert into service_orders (workshop_id, client_id, vehicle_id, number, created_by, complaint, notes) values ('{ws}', '{cl}', '{v}', 0, '{dono}', 'Ruido en ralenti', 'NOTA INTERNA SECRETA') returning id").splitlines()[0]
@@ -28,9 +33,14 @@ with sync_playwright() as p:
     txt=urllib.parse.unquote(u.split("text=",1)[-1]) if u else ""
     tok=sql(f"select quote_token from service_orders where id='{o}'")
     record(A,"WhatsApp abre no número do cliente (595…)", u.startswith("https://wa.me/595982086171?"), u[:60])
-    record(A,"Mensagem com total e link de aprovação", "Maria" in txt and "250.000" in txt and f"/orcamento/{tok}" in txt, txt[:160])
+    m=re.search(r"(https?://\S+/p/taller-araujo/([0-9A-Za-z]{22}))", txt)
+    def b62(u):
+        n=int(u.replace("-",""),16); A="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"; s=""
+        while n: s=A[n%62]+s; n//=62
+        return s.rjust(22,"0")
+    record(A,"Mensagem com total e link curto com o nome da oficina", "Maria" in txt and "250.000" in txt and m is not None and m.group(2)==b62(tok), txt[:200])
     record(A,"Status vira 'aguardando'", sql(f"select quote_status from service_orders where id='{o}'")=="pending", "")
-    link=f"{BASE}/orcamento/{tok}"
+    link=m.group(1) if m else f"{BASE}/orcamento/{tok}"
     # cliente sem login
     c2=ctx(b,390,844,mobile=True); q=c2.new_page(); q.goto(link,wait_until="networkidle"); t=body(q)
     record(A,"Página pública abre sem login, em espanhol (oficina PY)", "Presupuesto" in t and "Taller Araujo" in t and "Cambio de aceite" in t and q.locator("[data-testid=public-total]").inner_text().find("250.000")>=0, t[:120])
@@ -46,6 +56,10 @@ with sync_playwright() as p:
     record(A,"Depois de respondido não muda de novo", rr=="already" and sql(f"select quote_status from service_orders where id='{o}'")=="approved", rr)
     rr=sql("select respond_quote(gen_random_uuid(),'approved','X Y')")
     record(A,"Token inválido: not_found", rr=="not_found", rr)
+    q.goto(BASE+f"/orcamento/{tok}",wait_until="networkidle"); record(A,"Link longo antigo continua abrindo", "Aprobado por Maria" in body(q) or "aprobado por Maria" in body(q), "")
+    og=q.request.get(link+"/opengraph-image"); record(A,"Prévia (imagem) do link para o WhatsApp", og.status==200 and og.headers.get("content-type","").startswith("image/png") and len(og.body())>20000, f"{og.status} {len(og.body())}")
+    open("/tmp/audit/shots/p23-og.png","wb").write(og.body())
+    q.goto(BASE+"/p/x/ZZZZZZZZZZZZZZZZZZZZZZ"); record(A,"Código inválido: 404", "404" in body(q) or "encontr" in body(q).lower(), "")
     q.goto(BASE+"/orcamento/00000000-0000-4000-8000-000000000000"); record(A,"Link inexistente: 404", "404" in body(q) or "encontr" in body(q).lower(), body(q)[:60])
     pg.goto(BASE+f"/oficina/os/{o}",wait_until="networkidle")
     record(A,"Oficina vê 'Aprobado por Maria Gomez'", pg.locator("[data-testid=quote-status]").get_attribute("data-status")=="approved" and "Maria Gomez" in body(pg), "")

@@ -8,10 +8,11 @@ import { getMyWorkshop, numTag, shopMoney, shopVehicleLabel, usageUnit, workshop
 import { fuelTypes, vehicleCategories } from "@/lib/supabase/types";
 import { parseMoney } from "@/lib/money";
 import { pickerClients, type PickerClient } from "@/lib/workshop-search";
-import { headers } from "next/headers";
+import { publicOrigin } from "@/lib/origin";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { waLink } from "@/lib/whatsapp";
+import { quotePath } from "@/lib/quote-link";
 
 export interface WsState {
   ok?: boolean;
@@ -293,13 +294,6 @@ export async function updateOrder(_: WsState, fd: FormData): Promise<WsState> {
   return { ok: true };
 }
 
-async function requestOrigin() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") || host?.startsWith("127.") ? "http" : "https");
-  return host ? `${proto}://${host}` : "";
-}
-
 type WaOrder = {
   id: string; number: number; total: number; status: string; next_service_km: number | null;
   clients: { name: string; phone: string | null } | null;
@@ -329,7 +323,7 @@ export async function sendQuoteWhatsapp(id: string) {
   const { t, locale } = await getDictionary();
   const text = fmt(t.app.workshop.share.quoteMsg, {
     client: x.first, workshop: x.ws.name, n: x.o.number, vehicle: x.vehicle,
-    total: shopMoney(Number(x.o.total), x.ws.currency, locale), link: `${await requestOrigin()}/orcamento/${token}`,
+    total: shopMoney(Number(x.o.total), x.ws.currency, locale), link: `${await publicOrigin()}${quotePath(x.ws.name, token as string)}`,
   });
   refresh();
   redirect(waLink(text, x.o.clients!.phone, x.ws.country));
