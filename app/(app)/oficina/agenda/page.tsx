@@ -93,7 +93,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                         {a.notes && <p className="text-xs text-graphite-500">{a.notes}</p>}
                         <AppointmentStatus id={a.id} status={a.status} labels={w.agenda.status} disabled={!mine!.canWrite} />
                         {remind && mine!.canWrite && (
-                          <a href={remind} target="_blank" rel="noopener" className="tap gap-1 text-xs font-medium text-emerald-700" data-testid="appt-remind">
+                          <a href={remind} target="_blank" rel="noopener" className="tap mr-3 gap-1 text-xs font-medium text-emerald-700" data-testid="appt-remind">
                             <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             {w.remind.button}
                           </a>
