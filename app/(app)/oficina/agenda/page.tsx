@@ -1,6 +1,9 @@
 import Link from "@/components/app/app-link";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageCircle, Pencil } from "lucide-react";
+import { waLink } from "@/lib/whatsapp";
+import { fmt } from "@/lib/i18n/format";
+import { numTag } from "@/lib/workshop";
 import { ConfirmDelete } from "@/components/app/confirm-delete";
 import { deleteAppointment } from "@/app/actions/workshop";
 import { buttonClass } from "@/components/ui/button";
@@ -23,7 +26,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const [{ data: appts }, { clients: picker, total: totalClients }] = await Promise.all([
     supabase
       .from("appointments")
-      .select("id, title, starts_at, ends_at, status, notes, clients(name), shop_vehicles(make, model, year, plate)")
+      .select("id, title, starts_at, ends_at, status, notes, clients(name, phone), shop_vehicles(make, model, year, plate)")
       .eq("workshop_id", ws.id)
       .gte("starts_at", zonedToUtc(start, "00:00", tz).toISOString())
       .lt("starts_at", zonedToUtc(addDays(start, 7), "00:00", tz).toISOString())
@@ -77,7 +80,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                 <ul className="divide-y divide-mist-200">
                   {list.map((a) => {
                     const v = a.shop_vehicles as unknown as Pick<ShopVehicle, "make" | "model" | "year" | "plate"> | null;
-                    const c = a.clients as unknown as { name: string } | null;
+                    const c = a.clients as unknown as { name: string; phone: string | null } | null;
+                    const when = new Intl.DateTimeFormat(numTag(locale), { timeZone: tz, weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(a.starts_at));
+                    const remind = c && ["scheduled", "confirmed"].includes(a.status) && a.starts_at > new Date().toISOString()
+                      ? waLink(fmt(w.remind.msg, { client: c.name.trim().split(/\s+/)[0], workshop: ws.name, when, title: a.title }), c.phone, ws.country)
+                      : null;
                     return (
                       <li key={a.id} className={clsx("space-y-1.5 px-3 py-2.5", ["canceled", "no_show"].includes(a.status) && "opacity-60")}>
                         <p className="font-mono text-xs text-graphite-500">{shopTime(a.starts_at, locale, tz)}–{shopTime(a.ends_at, locale, tz)}</p>
@@ -85,6 +92,12 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                         {(c || v) && <p className="text-xs leading-snug text-graphite-600">{[c?.name, v && shopVehicleLabel(v)].filter(Boolean).join(" · ")}</p>}
                         {a.notes && <p className="text-xs text-graphite-500">{a.notes}</p>}
                         <AppointmentStatus id={a.id} status={a.status} labels={w.agenda.status} disabled={!mine!.canWrite} />
+                        {remind && mine!.canWrite && (
+                          <a href={remind} target="_blank" rel="noopener" className="tap gap-1 text-xs font-medium text-emerald-700" data-testid="appt-remind">
+                            <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            {w.remind.button}
+                          </a>
+                        )}
                         {mine!.canWrite && (
                           <Link href={`/oficina/agenda?${weekParam}&editar=${a.id}#editar`} className="tap gap-1 text-xs font-medium text-brand" data-testid="appt-edit">
                             <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

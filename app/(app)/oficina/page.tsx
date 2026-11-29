@@ -1,5 +1,6 @@
 import Link from "@/components/app/app-link";
-import { BellRing, CalendarPlus, FilePlus2, MessageCircle, UserPlus } from "lucide-react";
+import { BellRing, CalendarPlus, FilePlus2, MessageCircle, UserPlus, Wallet } from "lucide-react";
+import { waLink } from "@/lib/whatsapp";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { returnWhatsapp } from "@/app/actions/workshop";
 import { fmt } from "@/lib/i18n/format";
@@ -70,6 +71,14 @@ export default async function WorkshopHome() {
     }
   }
 
+  // Por receber (migração 22): só o responsável vê valores
+  type Rec = { order_id: string; number: number; balance: number; closed_at: string | null; opened_at: string; client_name: string; client_phone: string | null; make: string; model: string; year: number | null; plate: string | null };
+  let receivables: Rec[] | null = null;
+  if (isOwner) {
+    const { data, error } = await supabase.rpc("workshop_receivables", { p_workshop: ws.id });
+    if (!error) receivables = (data ?? []) as Rec[];
+  }
+
   // Leitura incompleta: mostra um traço em vez de um faturamento menor que o real
   const revenue = delivered.complete ? delivered.rows.reduce((s, o) => s + Number(o.total), 0) : null;
 
@@ -128,6 +137,48 @@ export default async function WorkshopHome() {
               })}
             </ul>
           )}
+        </section>
+      )}
+
+      {receivables && (
+        <section className="rounded-xl border border-mist-200 bg-white" data-testid="receivables">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-mist-200 px-5 py-4">
+            <div>
+              <h2 className="flex items-center gap-2 font-semibold"><Wallet className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />{w.receivables.title}</h2>
+              <p className="mt-0.5 text-xs text-graphite-500">{w.receivables.hint}</p>
+            </div>
+            {receivables.length > 0 && (
+              <p className="font-mono text-sm font-semibold text-red-700" data-testid="receivables-total">
+                {fmt(w.receivables.total, { total: shopMoney(receivables.reduce((a, r) => a + Number(r.balance), 0), ws.currency, locale) })}
+              </p>
+            )}
+          </div>
+          {receivables.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-graphite-600">{w.receivables.empty}</p>
+          ) : (
+            <ul className="divide-y divide-mist-200">
+              {receivables.slice(0, 20).map((r) => {
+                const vehicle = shopVehicleLabel({ make: r.make, model: r.model, year: r.year, plate: r.plate });
+                const balance = shopMoney(Number(r.balance), ws.currency, locale);
+                const text = fmt(w.receivables.msg, { client: r.client_name.trim().split(/\s+/)[0], workshop: ws.name, balance, n: r.number, vehicle: [r.make, r.model].join(" ") });
+                return (
+                  <li key={r.order_id} className="flex flex-col gap-3 px-5 py-3 text-sm sm:flex-row sm:items-center" data-testid="receivable-row">
+                    <Link href={`/oficina/os/${r.order_id}`} className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{r.client_name} · #{r.number}</span>
+                      <span className="block truncate text-graphite-500">{vehicle}</span>
+                      <span className="block text-xs text-graphite-600">{fmt(w.receivables.since, { date: shopDate(r.closed_at ?? r.opened_at, locale, tz) })}</span>
+                    </Link>
+                    <span className="font-mono font-semibold text-red-700">{balance}</span>
+                    <a href={waLink(text, r.client_phone, ws.country)} target="_blank" rel="noopener" className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-mist-200 bg-white px-3 text-sm font-medium hover:border-graphite-500" data-testid="receivable-whatsapp">
+                      <MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      {w.receivables.charge}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {receivables.length > 20 && <p className="border-t border-mist-200 px-5 py-2 text-xs text-graphite-500">{fmt(w.receivables.more, { shown: 20, total: receivables.length })}</p>}
         </section>
       )}
 

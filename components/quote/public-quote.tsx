@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { createClient } from "@/lib/supabase/server";
 import { shopDate, shopMoney, workshopTz } from "@/lib/workshop";
 import { waLink } from "@/lib/whatsapp";
+import { adminClient } from "@/lib/supabase/admin";
 
 /** Token do orçamento a partir do link longo (/orcamento/<uuid>) ou do curto (/p/<oficina>/<código>). */
 export function tokenFrom(raw: string): string | null {
@@ -39,6 +40,7 @@ export type Quote = {
   vehicle: { make: string; model: string; year: number | null; plate: string | null };
   workshop: { name: string; phone: string | null; city: string | null; country: string; currency: string; logo: string | null };
   items: { kind: "labor" | "part"; description: string; quantity: number; unit_price: number }[];
+  photos?: string[];
 };
 
 const T = {
@@ -48,7 +50,7 @@ const T = {
     approve: "Aprovar orçamento", reject: "Não aprovar", hint: "Ao aprovar, a oficina recebe sua resposta com nome, data e hora.",
     approved: "Orçamento aprovado por {name} em {date}.", rejected: "Orçamento não aprovado ({name}, {date}).", thanks: "Obrigado! A oficina já recebeu sua resposta.",
     closed: "Esta ordem de serviço já foi encerrada.", invalid: "Digite seu nome para responder.", error: "Não foi possível registrar a resposta. Tente novamente.",
-    changed: "A oficina alterou o orçamento depois da sua resposta. Fale com ela para confirmar o valor.", talk: "Falar com a oficina", footer: "Orçamento gerado pelo TORQ AI.", secure: "ORÇAMENTO DIGITAL",
+    changed: "A oficina alterou o orçamento depois da sua resposta. Fale com ela para confirmar o valor.", talk: "Falar com a oficina", footer: "Orçamento gerado pelo TORQ AI.", secure: "ORÇAMENTO DIGITAL", photos: "Fotos do serviço",
   },
   es: {
     title: "Presupuesto", order: "OS n.º {n}", hello: "¡Hola, {name}! Este es el presupuesto de su vehículo.", vehicle: "Vehículo", complaint: "Reclamo", diagnosis: "Diagnóstico",
@@ -56,7 +58,7 @@ const T = {
     approve: "Aprobar presupuesto", reject: "No aprobar", hint: "Al aprobar, el taller recibe su respuesta con nombre, fecha y hora.",
     approved: "Presupuesto aprobado por {name} el {date}.", rejected: "Presupuesto no aprobado ({name}, {date}).", thanks: "¡Gracias! El taller ya recibió su respuesta.",
     closed: "Esta orden de servicio ya fue cerrada.", invalid: "Escriba su nombre para responder.", error: "No se pudo registrar la respuesta. Intente de nuevo.",
-    changed: "El taller modificó el presupuesto después de su respuesta. Comuníquese con el taller para confirmar el valor.", talk: "Hablar con el taller", footer: "Presupuesto generado con TORQ AI.", secure: "PRESUPUESTO DIGITAL",
+    changed: "El taller modificó el presupuesto después de su respuesta. Comuníquese con el taller para confirmar el valor.", talk: "Hablar con el taller", footer: "Presupuesto generado con TORQ AI.", secure: "PRESUPUESTO DIGITAL", photos: "Fotos del servicio",
   },
 };
 const f = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
@@ -72,6 +74,14 @@ export async function PublicQuoteView({ token, r, back }: { token: string | null
   const changed = q.status !== "pending" && q.response_total != null && Number(q.response_total) !== Number(q.total);
   const v = q.vehicle;
   const logo = q.workshop.logo && /^data:image\/(png|jpeg);base64,/.test(q.workshop.logo) ? q.workshop.logo : null;
+  // Fotos marcadas para o cliente: links temporários (1 hora) gerados no servidor
+  let photoUrls: string[] = [];
+  const paths = (q.photos ?? []).filter((x) => typeof x === "string").slice(0, 8);
+  if (paths.length) {
+    const admin = adminClient();
+    const { data: signed } = admin ? await admin.storage.from("order-photos").createSignedUrls(paths, 3600) : { data: null };
+    photoUrls = (signed ?? []).map((x) => x.signedUrl).filter((u): u is string => Boolean(u));
+  }
   const talk = q.workshop.phone ? waLink(`${t.title} ${f(t.order, { n: q.number })}`, q.workshop.phone, q.workshop.country) : null;
 
   return (
@@ -113,6 +123,22 @@ export async function PublicQuoteView({ token, r, back }: { token: string | null
           {q.complaint && (<div className="text-sm"><p className="eyebrow text-[11px] text-graphite-500">{t.complaint}</p><p className="whitespace-pre-line">{q.complaint}</p></div>)}
           {q.diagnosis && (<div className="text-sm"><p className="eyebrow text-[11px] text-graphite-500">{t.diagnosis}</p><p className="whitespace-pre-line">{q.diagnosis}</p></div>)}
         </section>
+
+        {photoUrls.length > 0 && (
+          <section className="rounded-xl border border-mist-200 bg-white p-4" data-testid="public-photos">
+            <h2 className="mb-3 text-sm font-semibold">{t.photos}</h2>
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {photoUrls.map((u, k) => (
+                <li key={k}>
+                  <a href={u} target="_blank" rel="noopener">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- link temporário do armazenamento */}
+                    <img src={u} alt="" className="aspect-square w-full rounded-lg object-cover" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="overflow-hidden rounded-xl border border-mist-200 bg-white">
           <h2 className="border-b border-mist-200 px-5 py-3 text-sm font-semibold">{t.items}</h2>

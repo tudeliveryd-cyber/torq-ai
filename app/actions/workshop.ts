@@ -573,3 +573,77 @@ export async function removeWorkshopLogo(): Promise<WsState> {
   refresh();
   return { ok: true };
 }
+
+// ---------- Pagamentos da OS ----------
+const paymentSchema = z.object({
+  order_id: uuid,
+  amount: z.preprocess((v) => parseMoney(String(v ?? "")), z.number().positive().max(1e12)),
+  method: z.enum(["cash", "transfer", "card", "other"]),
+  paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: opt(200),
+});
+
+export async function addOrderPayment(_: WsState, fd: FormData): Promise<WsState> {
+  const { supabase, ws } = await ctx();
+  if (!ws) return { error: "plan_required" };
+  const parsed = paymentSchema.safeParse(formObj(fd));
+  if (!parsed.success) return { error: "invalid" };
+  const { error } = await supabase.from("service_order_payments").insert({ ...parsed.data, workshop_id: ws.id });
+  if (error) return { error: workshopError(error.message) };
+  refresh();
+  return { ok: true };
+}
+
+/** Exclui um pagamento lançado por engano (só o responsável; regra também no banco). */
+export async function removeOrderPayment(id: string) {
+  const { supabase, isOwner } = await ctx();
+  if (!isOwner || !uuid.safeParse(id).success) return;
+  await supabase.from("service_order_payments").delete().eq("id", id);
+  refresh();
+}
+
+// ---------- Fotos da OS ----------
+const PHOTO_BUCKET = "order-photos";
+
+/** Recebe uma foto já reduzida no celular (JPEG/PNG/WebP até 1 MB) e guarda na pasta privada da oficina. */
+export async function uploadOrderPhoto(fd: FormData): Promise<WsState> {
+  const { supabase, ws } = await ctx();
+  if (!ws) return { error: "plan_required" };
+  const orderId = String(fd.get("order_id") ?? "");
+  const file = fd.get("photo");
+  if (!uuid.safeParse(orderId).success || !(file instanceof File) || file.size === 0) return { error: "invalid" };
+  if (file.size > 1024 * 1024) return { error: "invalid" };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const mime = bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : bytes.subarray(8, 12).toString() === "WEBP" ? "image/webp" : null;
+  if (!mime) return { error: "invalid" };
+  const { count } = await supabase.from("service_order_photos").select("id", { count: "exact", head: true }).eq("order_id", orderId);
+  if ((count ?? 0) >= 8) return { error: "photo_limit" };
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+  const path = `${ws.id}/${orderId}/${crypto.randomUUID()}.${ext}`;
+  const { error: upErr } = await supabase.storage.from(PHOTO_BUCKET).upload(path, bytes, { contentType: mime, upsert: false });
+  if (upErr) return { error: "generic" };
+  const { error } = await supabase.from("service_order_photos").insert({ order_id: orderId, workshop_id: ws.id, storage_path: path });
+  if (error) {
+    await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+    return { error: workshopError(error.message) };
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function toggleOrderPhoto(id: string, show: boolean) {
+  const { supabase } = await ctx();
+  if (!uuid.safeParse(id).success) return;
+  await supabase.from("service_order_photos").update({ show_client: show }).eq("id", id);
+  refresh();
+}
+
+export async function removeOrderPhoto(id: string) {
+  const { supabase } = await ctx();
+  if (!uuid.safeParse(id).success) return;
+  const { data } = await supabase.from("service_order_photos").select("storage_path").eq("id", id).maybeSingle();
+  if (!data) return;
+  const { error } = await supabase.from("service_order_photos").delete().eq("id", id);
+  if (!error) await supabase.storage.from(PHOTO_BUCKET).remove([data.storage_path]);
+  refresh();
+}

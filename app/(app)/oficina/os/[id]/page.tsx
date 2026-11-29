@@ -9,8 +9,9 @@ import { AddItemForm, EditItemForm, OrderEditForm, RemoveItem } from "@/componen
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { createClient, getUser } from "@/lib/supabase/server";
-import { getMyWorkshop, numTag, shopDate, shopMoney, shopVehicleLabel, usageUnit, workshopTz, type ShopVehicle } from "@/lib/workshop";
+import { getMyWorkshop, localDay, numTag, shopDate, shopMoney, shopVehicleLabel, usageUnit, workshopTz, type ShopVehicle } from "@/lib/workshop";
 import { ShareCard } from "@/components/workshop/share-card";
+import { OrderPhotos, PaymentForm, RemovePayment } from "@/components/workshop/order-extras";
 import { waNumber } from "@/lib/whatsapp";
 import { publicOrigin } from "@/lib/origin";
 import { quotePath } from "@/lib/quote-link";
@@ -59,6 +60,21 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const hasM21 = "quote_status" in order;
   let quoteLink: string | null = null;
   if (hasM21 && o21.quote_token) quoteLink = `${await publicOrigin()}${quotePath(ws.name, o21.quote_token)}`;
+  // Migração 22: pagamentos e fotos (sem as tabelas, as seções não aparecem)
+  const [{ data: payRows, error: payErr }, { data: photoRows, error: photoErr }] = await Promise.all([
+    supabase.from("service_order_payments").select("id, amount, method, paid_on, note, created_at").eq("order_id", order.id).order("paid_on").order("created_at"),
+    supabase.from("service_order_photos").select("id, storage_path, show_client, created_at").eq("order_id", order.id).order("created_at"),
+  ]);
+  const payments = (payRows ?? []) as { id: string; amount: number; method: string; paid_on: string; note: string | null }[];
+  const paidSum = payments.reduce((s, p) => s + Number(p.amount), 0);
+  const balance = Math.max(0, Number(order.total) - paidSum);
+  const payStatus = paidSum <= 0 ? "pending" : balance > 0 ? "partial" : "paid";
+  const photoList = (photoRows ?? []) as { id: string; storage_path: string; show_client: boolean }[];
+  let photoUrls = new Map<string, string>();
+  if (photoList.length) {
+    const { data: signed } = await supabase.storage.from("order-photos").createSignedUrls(photoList.map((p) => p.storage_path), 3600);
+    photoUrls = new Map((signed ?? []).filter((x) => x.signedUrl && x.path).map((x) => [x.path as string, x.signedUrl as string]));
+  }
   const qty = (n: number) => Number(n).toLocaleString(numTag(locale), { maximumFractionDigits: 2 });
 
   return (
@@ -175,6 +191,42 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </p>
         )}
       </section>
+
+      {!payErr && (
+        <section className="overflow-hidden rounded-xl border border-mist-200 bg-white" data-testid="order-payments" data-status={payStatus}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-mist-200 px-5 py-4">
+            <h2 className="font-semibold">{w.payments.title}</h2>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${payStatus === "paid" ? "bg-emerald-50 text-emerald-700" : payStatus === "partial" ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700"}`}>{w.payments.status[payStatus]}</span>
+          </div>
+          {payments.length === 0 ? (
+            <p className="px-5 py-4 text-sm text-graphite-600">{w.payments.empty}</p>
+          ) : (
+            <ul className="divide-y divide-mist-200">
+              {payments.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 px-5 py-3 text-sm" data-testid="payment-row">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{w.payments.methods[p.method] ?? p.method}</span>
+                    <span className="block text-graphite-500">{shopDate(`${String(p.paid_on).slice(0, 10)}T12:00:00Z`, locale, tz)}{p.note ? ` · ${p.note}` : ""}</span>
+                  </span>
+                  <span className="font-mono">{money(Number(p.amount))}</span>
+                  {isOwner && mine!.canWrite && <RemovePayment id={p.id} label={w.payments.remove} />}
+                </li>
+              ))}
+            </ul>
+          )}
+          <dl className="space-y-1 border-t border-mist-200 bg-mist px-5 py-3 text-sm">
+            <div className="flex justify-between"><dt>{w.payments.paid}</dt><dd className="font-mono" data-testid="payment-paid">{money(paidSum)}</dd></div>
+            <div className="flex justify-between font-semibold"><dt>{w.payments.balance}</dt><dd className={`font-mono ${balance > 0 ? "text-red-700" : "text-emerald-700"}`} data-testid="payment-balance">{money(balance)}</dd></div>
+          </dl>
+          {mine!.canWrite && order.status !== "canceled" && balance > 0 && (
+            <PaymentForm t={w} orderId={order.id} suggested={String(balance)} today={localDay(new Date(), tz)} />
+          )}
+        </section>
+      )}
+
+      {!photoErr && (
+        <OrderPhotos t={w} orderId={order.id} canWrite={mine!.canWrite && order.status !== "canceled"} photos={photoList.map((p) => ({ id: p.id, show_client: p.show_client, url: photoUrls.get(p.storage_path) ?? null }))} />
+      )}
 
       {hasM21 && mine!.canWrite && (
         <ShareCard
