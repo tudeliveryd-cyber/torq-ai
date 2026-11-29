@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { BadgeCheck, Bike, Car, Check, Gift, Minus, Tractor, Truck } from "lucide-react";
+import { BadgeCheck, Bike, Car, Check, ChevronDown, Gift, Minus, Tractor, Truck } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import type React from "react";
 import { FEATURED_BY_TYPE, FEATURED_PLAN, formatPyg, formatUsd, planAllows, priceFor, type BillingInterval } from "@/lib/config/plans";
@@ -52,6 +52,7 @@ export function Pricing({
   accountType,
   pyg,
   tone = "light",
+  segmented = false,
 }: {
   t: Dictionary["pricing"];
   plans: Plan[];
@@ -66,13 +67,20 @@ export function Pricing({
   pyg?: Pyg;
   /** Fundo da seção: "dark" ajusta as notas para texto claro (site com a identidade v2). */
   tone?: "light" | "dark";
+  /** Site: escolha do tipo de oficina (motos, autos…) mostra só os planos daquele tipo. */
+  segmented?: boolean;
 }) {
   const muted = tone === "dark" ? "text-white/60" : "text-graphite-500";
   const [interval, setInterval] = useState<BillingInterval>("month");
   // Só os planos da vitrine (os antigos seguem valendo para quem já assina, mas não são vendidos)
   const visible = plans.filter((p) => p.id !== "free" && p.price_monthly_usd > 0 && p.public_listed !== false && (!accountType || planAllows(p, accountType)));
   const hasSemester = visible.some((p) => p.price_semiannual_usd);
-  const featuredId = accountType ? FEATURED_BY_TYPE[accountType] : FEATURED_PLAN;
+  const [seg, setSeg] = useState<"all" | (typeof SPECIALTIES)[number]["key"]>("motos");
+  const shown = segmented && seg !== "all" ? visible.filter((p) => planCovers(p, seg)) : visible;
+  // Plano em destaque: o da especialidade escolhida (só ela), senão o padrão
+  const segPlan = segmented && seg !== "all" ? shown.find((p) => (planSpecialties(p) as string[]).length === 1) : undefined;
+  const featuredId = segPlan?.id ?? (accountType ? FEATURED_BY_TYPE[accountType] : FEATURED_PLAN);
+  const name = (p: Plan) => (locale === "es" ? p.name.replace("CAMINHÕES", "CAMIONES") : p.name);
   const periodParam = { month: "mensal", semester: "semestral", year: "anual" } as const;
   const hrefFor = (p: Plan) => `${basePath}?plano=${p.id}&periodo=${periodParam[interval]}`;
   const perLabel = { month: t.perMonth, semester: t.perSemester, year: t.perYear } as const;
@@ -136,8 +144,36 @@ export function Pricing({
       </div>
       {interval === "year" && <p className={clsx("mt-2 text-center text-xs", muted)}>{t.promoNote}</p>}
 
-      <div className="mx-auto mt-10 grid max-w-6xl gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {visible.map((p) => {
+      {segmented && (
+        <div className="mt-8 text-center" data-testid="plan-segments">
+          <p className={clsx("text-sm font-medium", tone === "dark" ? "text-white/80" : "text-graphite-600")}>{t.segmentsLabel}</p>
+          <div className="mt-3 inline-flex flex-wrap justify-center gap-2" role="group" aria-label={t.segmentsLabel}>
+            {[...SPECIALTIES.map(({ key, Icon }) => ({ key, Icon, label: t.specialtyNames[key] })), { key: "all" as const, Icon: null, label: t.segmentAll }].map(({ key, Icon, label }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSeg(key)}
+                aria-pressed={seg === key}
+                data-testid={`segment-${key}`}
+                className={clsx(
+                  "inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
+                  seg === key
+                    ? "border-accent bg-accent text-graphite"
+                    : tone === "dark"
+                      ? "border-white/20 bg-white/[0.04] text-white hover:border-white/50"
+                      : "border-mist-200 bg-white text-graphite hover:border-graphite-500",
+                )}
+              >
+                {Icon && <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className={clsx("mx-auto mt-10 grid gap-5 sm:grid-cols-2", shown.length <= 3 ? "max-w-5xl lg:grid-cols-3" : "max-w-6xl xl:grid-cols-4")}>
+        {shown.map((p) => {
           const featured = p.id === featuredId;
           const price = priceFor(p, interval) ?? p.price_monthly_usd;
           const monthly = p.price_monthly_usd;
@@ -152,10 +188,10 @@ export function Pricing({
                 featured ? (tone === "dark" ? "border-accent shadow-[0_0_0_1px_#FFC21A,0_24px_60px_rgba(138,18,214,.35)]" : "border-brand shadow-card ring-1 ring-brand") : "border-mist-200",
               )}
             >
-              {featured && visible.length > 1 && (
+              {featured && shown.length > 1 && (
                 <span className={clsx("eyebrow absolute -top-3 left-6 rounded px-2 py-1 text-[11px]", tone === "dark" ? "bg-accent text-graphite" : "bg-brand text-white")}>{t.popular}</span>
               )}
-              <h3 className="font-display text-lg font-bold tracking-wide">{p.name}</h3>
+              <h3 className="font-display text-lg font-bold tracking-wide">{name(p)}</h3>
               <p className="mt-1 min-h-[40px] text-sm text-graphite-600">{t.descriptions[p.id] ?? p.description}</p>
 
               <ul className="mt-4 flex flex-wrap gap-1.5" data-testid="plan-covers" aria-label={t.covers}>
@@ -222,7 +258,16 @@ export function Pricing({
           );
         })}
       </div>
-      {!accountType && visible.length > 1 && <CompareTable t={t} plans={visible} locale={locale} interval={interval} featuredId={featuredId} tone={tone} />}
+      {!accountType && visible.length > 1 && !segmented && <CompareTable t={t} plans={visible} locale={locale} interval={interval} featuredId={featuredId} tone={tone} />}
+      {!accountType && visible.length > 1 && segmented && (
+        <details className="group mx-auto mt-12 max-w-6xl">
+          <summary className={clsx("mx-auto flex min-h-[44px] w-fit cursor-pointer list-none items-center gap-2 rounded-full border px-5 text-sm font-semibold [&::-webkit-details-marker]:hidden", tone === "dark" ? "border-white/25 text-white hover:border-white/60" : "border-mist-200 text-graphite")} data-testid="compare-toggle">
+            {t.compareShow}
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" strokeWidth={2} aria-hidden="true" />
+          </summary>
+          <CompareTable t={t} plans={visible} locale={locale} interval={interval} featuredId={FEATURED_PLAN} tone={tone} />
+        </details>
+      )}
       <p className={clsx("mx-auto mt-6 max-w-3xl text-center text-xs", muted)}>{t.perDayNote}</p>
       <p className={clsx("mx-auto mt-1 max-w-3xl text-center text-xs", muted)}>{t.footnoteUsd}</p>
       {pyg && (
@@ -278,7 +323,7 @@ function CompareTable({
               <th scope="col" className="sticky left-0 z-10 bg-white px-4 py-4 text-left text-xs font-medium text-graphite-500">{c.feature}</th>
               {plans.map((p) => (
                 <th key={p.id} scope="col" className={clsx("px-3 py-4 text-center font-display text-[12px] font-bold tracking-wide", p.id === featuredId && "text-brand")}>
-                  {p.name.replace("TORQ ", "")}
+                  {(locale === "es" ? p.name.replace("CAMINHÕES", "CAMIONES") : p.name).replace("TORQ ", "")}
                 </th>
               ))}
             </tr>

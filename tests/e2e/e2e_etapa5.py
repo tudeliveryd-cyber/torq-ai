@@ -123,7 +123,10 @@ with sync_playwright() as p:
     check("site sem oferta grátis nem seção de motoristas", "começar grátis" not in txt.lower() and "conta gratuita" not in txt.lower() and "Para motoristas" not in txt)
     check("preço mensal do MOTOS em dólar", "US$39" in txt.replace(" ", "").replace("\n", "") or "US$ 39" in txt)
     ptxt = vis.inner_text("#planos")
-    check("site mostra os 8 planos novos, sem abas de segmento", vis.locator("#planos [data-testid^=plan-card-]").count() == 8 and "TORQ HEAVY PLUS" in ptxt and vis.locator("#planos [role=tab]").count() == 0)
+    # Seletor do tipo de oficina (29/11): começa em Motos (3 planos); "Todos los planes" mostra os 8
+    seg_motos = vis.locator("#planos [data-testid^=plan-card-]").count()
+    vis.click("#planos [data-testid=segment-all]"); vis.wait_for_timeout(300)
+    check("site: Motos mostra 3 planos e 'todos' mostra os 8", seg_motos == 3 and vis.locator("#planos [data-testid^=plan-card-]").count() == 8 and "TORQ HEAVY PLUS" in vis.inner_text("#planos") and vis.locator("#planos [role=tab]").count() == 0)
     check("seção de especialidades com motos, carros, caminhões e máquinas", vis.locator("#especialidades article").count() == 4 and "carretas" in vis.inner_text("#especialidades"))
     vis.click("#planos [data-testid=interval-year]")
     check("alternar para anual mostra preço anual", "390" in vis.inner_text("#planos [data-testid=plan-card-motos] [data-testid=plan-price]"))
