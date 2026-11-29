@@ -28,7 +28,7 @@ export default async function EditVehiclePage({ params }: { params: Promise<{ id
       <BackLink href={`/garagem/${id}`} label={`${vehicle.make} ${vehicle.model}`} />
       <PageHeader title={t.app.garage.editTitle} />
       <div className="rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
-        <VehicleForm t={t.app.garage} common={t.app.common} vehicle={vehicle} allowHeavy={features.allowHeavy} specialties={profile?.specialties} />
+        <VehicleForm t={t.app.garage} common={t.app.common} vehicle={vehicle} allowHeavy={features.allowHeavy} planSpecialties={features.planSpecialties} specialties={profile?.specialties} />
       </div>
     </div>
   );

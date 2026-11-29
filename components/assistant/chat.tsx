@@ -72,6 +72,8 @@ export function Chat({
   vehicleLabel,
   preselectedVehicleId,
   remaining,
+  limit = null,
+  perDiagnosis = false,
   allowMedia,
   allowReports,
 }: {
@@ -91,6 +93,10 @@ export function Chat({
   vehicleLabel: string | null;
   preselectedVehicleId: string | null;
   remaining: number | null;
+  /** Cota do mês (null = sem cota fixa): alertas em 80% e 100%. */
+  limit?: number | null;
+  /** Plano que conta por diagnóstico (acompanhamento grátis). */
+  perDiagnosis?: boolean;
 }) {
   const router = useRouter();
   const openHistory = useOpenHistory();
@@ -362,6 +368,7 @@ export function Chat({
       let received = "";
       let aborted = false;
       let createdId: string | null = null;
+      let counted = true;
 
       const undo = (code: ErrorCode) => {
         setMessages((m) => m.filter((x) => x.id !== userMsg.id && x.id !== botId));
@@ -391,6 +398,7 @@ export function Chat({
         }
 
         if (res.headers.get("X-Conversation-Created") === "1") createdId = res.headers.get("X-Conversation-Id");
+        counted = res.headers.get("X-Usage-Counted") !== "0";
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -426,7 +434,7 @@ export function Chat({
         return;
       }
 
-      setLeft((n) => (n === null ? null : Math.max(0, n - 1)));
+      if (counted) setLeft((n) => (n === null ? null : Math.max(0, n - 1)));
       if (createdId) {
         conversationId.current = createdId;
         router.replace(`/assistente/${createdId}`);
@@ -894,8 +902,23 @@ export function Chat({
           </form>
           <div className="flex flex-col gap-1 text-[11px] text-graphite-500 sm:flex-row sm:justify-between">
             <span>{t.disclaimer}</span>
-            {left !== null && <span className="shrink-0">{left === 1 ? t.remainingOne : fmt(t.remaining, { n: left })}</span>}
+            {left !== null && (
+              <span className="shrink-0">
+                {perDiagnosis ? (left === 1 ? t.remainingDiagOne : fmt(t.remainingDiag, { n: left })) : left === 1 ? t.remainingOne : fmt(t.remaining, { n: left })}
+              </span>
+            )}
           </div>
+          {left !== null && limit ? (
+            left <= 0 ? (
+              <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-800" role="status" data-testid="usage-alert-100">
+                {perDiagnosis ? t.usageFullDiag : t.usageFull} <a href="/conta/assinatura" className="font-medium underline">{t.seePlans}</a>
+              </p>
+            ) : (limit - left) / limit >= 0.8 ? (
+              <p className="rounded-md bg-accent/15 px-3 py-2 text-xs text-graphite" role="status" data-testid="usage-alert-80">
+                {fmt(perDiagnosis ? t.usageHighDiag : t.usageHigh, { p: Math.round(((limit - left) / limit) * 100), n: left })}
+              </p>
+            ) : null
+          ) : null}
         </div>
       </div>
 

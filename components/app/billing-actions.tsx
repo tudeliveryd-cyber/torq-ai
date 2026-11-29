@@ -12,7 +12,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
 type T = Dictionary["app"]["billing"];
 
-export function RequestForm({ t, plan, interval }: { t: T; plan: string; interval: "month" | "year" }) {
+export function RequestForm({ t, plan, interval }: { t: T; plan: string; interval: "month" | "semester" | "year" }) {
   const router = useRouter();
   const [state, action] = useActionState<BillingState, FormData>(async (prev, fd) => {
     const res = await requestSubscription(prev, fd);

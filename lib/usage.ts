@@ -1,12 +1,15 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Plan } from "@/lib/supabase/types";
+import { planSpecialties } from "@/lib/specialties";
 
 export interface Usage {
   plan: Plan;
   used: number;
   limit: number | null; // null = uso justo
   remaining: number | null;
+  /** Percentual usado da cota (null = sem cota fixa). Alertas em 80% e 100%. */
+  percent: number | null;
   periodStart: Date;
   resetsAt: Date;
 }
@@ -60,16 +63,24 @@ export async function usagePeriod(supabase: SupabaseClient) {
 export async function getUsage(supabase: SupabaseClient, userId: string): Promise<Usage | null> {
   const { periodStart, resetsAt } = await usagePeriod(supabase);
 
-  const [{ data: profile }, { count }, lapsed] = await Promise.all([
-    supabase.from("profiles").select("plan_id, plans(*)").eq("id", userId).maybeSingle(),
-    supabase
+  // Só contam as respostas que abriram um diagnóstico (acompanhamento é grátis, migração 17).
+  // Sem a coluna no banco (migração 17 não aplicada), cada resposta conta, como antes.
+  const countUsed = async (withFlag: boolean) => {
+    let q = supabase
       .from("usage_events")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .eq("kind", "assistant_reply")
-      .gte("created_at", periodStart.toISOString()),
+      .gte("created_at", periodStart.toISOString());
+    if (withFlag) q = q.eq("counts_quota", true);
+    return q;
+  };
+  const [{ data: profile }, flagged, lapsed] = await Promise.all([
+    supabase.from("profiles").select("plan_id, plans(*)").eq("id", userId).maybeSingle(),
+    countUsed(true),
     subscriptionLapsed(supabase, userId),
   ]);
+  const count = flagged.error ? (await countUsed(false)).count : flagged.count;
 
   let plan = (profile as { plans: Plan | null } | null)?.plans;
   if (!plan) return null;
@@ -86,6 +97,7 @@ export async function getUsage(supabase: SupabaseClient, userId: string): Promis
     used,
     limit,
     remaining: limit === null ? null : Math.max(0, limit - used),
+    percent: limit ? Math.min(100, Math.round((used / limit) * 100)) : null,
     periodStart,
     resetsAt,
   };
@@ -109,16 +121,22 @@ export const DIAGNOSES_PER_MINUTE = 6;
 
 export async function getPlanFeatures(supabase: SupabaseClient, userId: string) {
   const [{ data }, lapsed] = await Promise.all([
-    supabase.from("profiles").select("plan_id, plans(allow_media, allow_reports, allow_heavy)").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("plan_id, plans(*)").eq("id", userId).maybeSingle(),
     subscriptionLapsed(supabase, userId),
   ]);
-  const plan = lapsed ? null : (data as { plans: Pick<Plan, "allow_media" | "allow_reports" | "allow_heavy"> | null } | null)?.plans;
-  return { allowMedia: !!plan?.allow_media, allowReports: !!plan?.allow_reports, allowHeavy: !!plan?.allow_heavy };
+  const plan = lapsed ? null : (data as { plans: Plan | null } | null)?.plans;
+  return {
+    allowMedia: !!plan?.allow_media,
+    allowReports: !!plan?.allow_reports,
+    allowHeavy: !!plan?.allow_heavy,
+    /** Especialidades liberadas pelo plano (null = sem plano: vale a regra antiga dos leves). */
+    planSpecialties: plan && plan.id !== "free" ? planSpecialties(plan) : null,
+  };
 }
 
 export type UsageKind = "assistant_reply" | "diagnosis";
 export type UsageDenied = "unauthorized" | "account_suspended" | "no_plan" | "limit_reached" | "rate_limited" | "busy" | "no_new_reply";
-export type UsageReservation = { ok: true; ticket: number | null } | { ok: false; error: UsageDenied };
+export type UsageReservation = { ok: true; ticket: number | null; counts?: boolean } | { ok: false; error: UsageDenied };
 
 /**
  * Reserva uma chamada paga à IA no banco, antes de fazê-la. A reserva é feita sob trava por usuário,
@@ -129,8 +147,9 @@ export type UsageReservation = { ok: true; ticket: number | null } | { ok: false
 export async function beginUsage(supabase: SupabaseClient, kind: UsageKind = "assistant_reply", conversationId: string | null = null): Promise<UsageReservation> {
   const { data, error } = await supabase.rpc("usage_begin", { p_kind: kind, p_conversation: conversationId });
   if (error || !data) return { ok: true, ticket: null };
-  const r = data as { ok: boolean; id?: number; error?: UsageDenied };
-  if (r.ok && typeof r.id === "number") return { ok: true, ticket: r.id };
+  const r = data as { ok: boolean; id?: number; error?: UsageDenied; counts?: boolean };
+  // counts = false: acompanhamento grátis do mesmo diagnóstico (migração 17)
+  if (r.ok && typeof r.id === "number") return { ok: true, ticket: r.id, counts: r.counts !== false };
   if (!r.ok && r.error) return { ok: false, error: r.error };
   return { ok: true, ticket: null };
 }

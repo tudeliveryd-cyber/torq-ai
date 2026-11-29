@@ -4,14 +4,20 @@ import type { AccountType, Plan } from "@/lib/supabase/types";
  * Planos comerciais. Preços e limites vêm da tabela `plans` do banco (editáveis no
  * painel administrativo). Este arquivo só define a ordem e o plano em destaque.
  */
-export type PlanId = "free" | "plus" | "pro" | "business" | "heavy";
+/** Planos da oferta em dólar (migração 17), na ordem da vitrine. */
+export const NEW_PLANS = ["motos", "moto_carro", "carros", "caminhoes", "multi", "maquinas", "heavy_plus", "business_total"] as const;
+/** Planos antigos: não são mais vendidos, mas seguem válidos para quem já assina. */
+export const LEGACY_PLANS = ["plus", "pro", "business", "heavy"] as const;
+export type PlanId = "free" | (typeof NEW_PLANS)[number] | (typeof LEGACY_PLANS)[number];
 /** "free" = conta sem plano ativo (aguardando pagamento); não aparece para venda. */
-export const PLAN_ORDER: PlanId[] = ["free", "plus", "pro", "business", "heavy"];
-/** Planos vendidos (ids aceitos nos pedidos e no cadastro). */
-export const PAID_PLANS = ["plus", "pro", "business", "heavy"] as const;
-export const FEATURED_PLAN: PlanId = "pro";
+export const PLAN_ORDER: PlanId[] = ["free", ...NEW_PLANS, ...LEGACY_PLANS];
+/** Ids aceitos nos pedidos e no cadastro (o banco só aceita planos da vitrine ou o plano atual da conta). */
+export const PAID_PLANS = [...NEW_PLANS, ...LEGACY_PLANS] as const;
+export const FEATURED_PLAN: PlanId = "moto_carro";
 /** Plano em destaque para cada tipo de conta. */
-export const FEATURED_BY_TYPE: Record<AccountType, PlanId> = { mechanic: "pro", workshop: "business" };
+export const FEATURED_BY_TYPE: Record<AccountType, PlanId> = { mechanic: "moto_carro", workshop: "moto_carro" };
+
+export const BILLING_INTERVALS = ["month", "semester", "year"] as const;
 
 /** O plano pode ser contratado por este tipo de conta? (sem a informação no banco, vale para todos) */
 export function planAllows(plan: Pick<Plan, "account_types">, type: AccountType) {
@@ -49,4 +55,13 @@ export function formatPyg(usd: number, rate: number) {
 export function formatPrice(usd: number, locale: "pt" | "es", rate?: number | null) {
   const us = `US$ ${formatUsd(usd, locale)}`;
   return rate ? `${formatPyg(usd, rate)} (${us})` : us;
+}
+
+export type BillingInterval = "month" | "semester" | "year";
+
+/** Preço do plano na modalidade (null = modalidade não oferecida para o plano). */
+export function priceFor(plan: Pick<Plan, "price_monthly_usd" | "price_yearly_usd" | "price_semiannual_usd">, interval: BillingInterval): number | null {
+  if (interval === "year") return plan.price_yearly_usd || null;
+  if (interval === "semester") return plan.price_semiannual_usd ?? null;
+  return plan.price_monthly_usd;
 }

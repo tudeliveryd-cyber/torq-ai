@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonLink } from "@/components/ui/button";
 import { commonMakes } from "@/lib/validations/vehicle";
 import { fuelTypes, isHeavy, usesHours, vehicleCategories, type Vehicle } from "@/lib/supabase/types";
-import { sortCategoriesBySpecialty } from "@/lib/specialties";
+import { SPECIALTY_OF_CATEGORY, sortCategoriesBySpecialty } from "@/lib/specialties";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 
@@ -20,6 +20,7 @@ export function VehicleForm({
   conversationId,
   allowHeavy = true,
   specialties,
+  planSpecialties,
 }: {
   t: Dictionary["app"]["garage"];
   common: Dictionary["app"]["common"];
@@ -30,6 +31,8 @@ export function VehicleForm({
   allowHeavy?: boolean;
   /** Especialidades da conta: os tipos delas aparecem primeiro (todos continuam disponíveis). */
   specialties?: string[] | null;
+  /** Especialidades liberadas pelo plano: os outros tipos aparecem marcados como fora do plano. */
+  planSpecialties?: readonly string[] | null;
 }) {
   const action = vehicle ? updateVehicle.bind(null, vehicle.id) : createVehicle;
   const [state, formAction] = useActionState<VehicleState, FormData>(action, {});
@@ -49,7 +52,7 @@ export function VehicleForm({
       {state.error === "heavy" && (
         <Alert>
           {t.errors.heavy}{" "}
-          <a href="/conta/assinatura?plano=heavy&periodo=mensal" className="font-medium underline">TORQ HEAVY</a>
+          <a href="/conta/assinatura" className="font-medium underline">{t.seePlans}</a>
         </Alert>
       )}
 
@@ -59,7 +62,7 @@ export function VehicleForm({
             {categories.map((c) => (
               <option key={c} value={c}>
                 {t.categories[c]}
-                {!allowHeavy && isHeavy(c) ? ` · ${t.heavyOnly}` : ""}
+                {(planSpecialties ? !planSpecialties.includes(SPECIALTY_OF_CATEGORY[c]) : !allowHeavy && isHeavy(c)) ? ` · ${t.heavyOnly}` : ""}
               </option>
             ))}
           </Select>

@@ -64,8 +64,8 @@ export async function grantPlan(_: AdminState, fd: FormData): Promise<AdminState
   const parsed = z
     .object({
       user: uuid,
-      plan: z.enum(["free", "plus", "pro", "business", "heavy"]),
-      interval: z.enum(["month", "year"]),
+      plan: z.string().regex(/^[a-z0-9_]{2,40}$/),
+      interval: z.enum(["month", "semester", "year"]),
       periods: z.coerce.number().int().min(1).max(36),
       note: z.string().trim().max(300).optional(),
     })
@@ -117,7 +117,7 @@ export async function setSegment(_: AdminState, fd: FormData): Promise<AdminStat
 }
 
 const planSchema = z.object({
-  id: z.enum(["free", "plus", "pro", "business", "heavy"]),
+  id: z.string().regex(/^[a-z0-9_]{2,40}$/),
   name: z.string().trim().min(2).max(40),
   price_monthly_usd: z.coerce.number().min(0).max(100000),
   price_yearly_usd: z.coerce.number().min(0).max(1000000),
@@ -152,6 +152,8 @@ export async function updatePlan(_: AdminState, fd: FormData): Promise<AdminStat
       account_types: (["mechanic", "workshop"] as const).filter((k) => fd.get(`type_${k}`) === "on"),
       // "free" é o estado de conta sem plano: nunca aparece para venda
       active: d.id === "free" ? false : fd.get("active") === "on",
+      // Página de preços (migração 17): só quando o formulário traz o campo
+      ...(fd.has("has_listed") ? { public_listed: d.id !== "free" && fd.get("public_listed") === "on" } : {}),
     })
     .eq("id", d.id);
   if (error) return fail("Não foi possível salvar o plano.");
@@ -165,10 +167,17 @@ export async function updateBillingSettings(_: AdminState, fd: FormData): Promis
       payment_instructions: z.string().max(3000),
       grace_days: z.coerce.number().int().min(0).max(60),
       renewal_notice_days: z.coerce.number().int().min(1).max(30),
+      // Migração 17 (só quando o formulário traz os campos)
+      followup_free_replies: z.coerce.number().int().min(0).max(200).optional(),
+      followup_window_hours: z.coerce.number().int().min(1).max(720).optional(),
+      ai_input_usd_per_m: z.coerce.number().min(0).max(1000).optional(),
+      ai_output_usd_per_m: z.coerce.number().min(0).max(1000).optional(),
+      ai_estimate_usd_per_diagnosis: z.coerce.number().min(0).max(100).optional(),
     })
     .safeParse(Object.fromEntries(fd));
   if (!parsed.success) return fail("Valores inválidos.");
-  const { error } = await supabase.from("billing_settings").update({ ...parsed.data, updated_at: new Date().toISOString() }).eq("id", 1);
+  const values = Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined));
+  const { error } = await supabase.from("billing_settings").update({ ...values, updated_at: new Date().toISOString() }).eq("id", 1);
   if (error) return fail("Não foi possível salvar.");
   return done(["/admin/configuracoes"]);
 }

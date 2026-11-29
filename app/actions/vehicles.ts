@@ -40,7 +40,7 @@ export async function createVehicle(_: VehicleState, formData: FormData): Promis
   const { data, error } = await supabase.from("vehicles").insert(parsed.data).select("id").single();
   if (error) {
     if (error.message?.includes("vehicle_limit")) return { error: "limit", limit: Number(error.hint) || undefined };
-    if (error.message?.includes("heavy_plan_required")) return { error: "heavy" };
+    if (/heavy_plan_required|specialty_plan_required/.test(error.message ?? "")) return { error: "heavy" };
     return { error: "generic" };
   }
   revalidatePath("/garagem");
@@ -63,7 +63,7 @@ export async function updateVehicle(id: string, _: VehicleState, formData: FormD
 
   const supabase = await createClient();
   const { data, error } = await supabase.from("vehicles").update(parsed.data).eq("id", id).select("id");
-  if (error) return { error: error.message?.includes("heavy_plan_required") ? "heavy" : "generic" };
+  if (error) return { error: /heavy_plan_required|specialty_plan_required/.test(error.message ?? "") ? "heavy" : "generic" };
   if (!data?.length) return { error: "notFound" };
   revalidatePath("/garagem");
   revalidatePath(`/garagem/${id}`);

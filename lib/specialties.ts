@@ -37,3 +37,19 @@ export function sortCategoriesBySpecialty<T extends string>(categories: readonly
   const on = (c: T) => specialties.includes(SPECIALTY_OF_CATEGORY[c]);
   return [...categories.filter(on), ...categories.filter((c) => !on(c))];
 }
+
+/**
+ * O plano libera este tipo de veículo? Planos novos (migração 17) trazem a lista de especialidades;
+ * nos antigos vale a regra de antes: pesados só com o plano TORQ HEAVY.
+ */
+export function planAllowsCategory(plan: { specialties?: readonly string[] | null; allow_heavy?: boolean | null }, category?: string | null) {
+  const spec = SPECIALTY_OF_CATEGORY[category ?? "car"] ?? "carros";
+  if (plan.specialties?.length) return plan.specialties.includes(spec);
+  return !HEAVY_SPECIALTIES.includes(spec) || Boolean(plan.allow_heavy);
+}
+
+/** Especialidades que o plano libera (planos antigos: leves; HEAVY: as quatro). */
+export function planSpecialties(plan: { specialties?: readonly string[] | null; allow_heavy?: boolean | null }): Specialty[] {
+  if (plan.specialties?.length) return parseSpecialties([...plan.specialties]);
+  return plan.allow_heavy ? [...SPECIALTIES] : ["motos", "carros"];
+}

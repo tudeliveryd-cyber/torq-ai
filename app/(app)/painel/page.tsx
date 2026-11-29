@@ -108,7 +108,7 @@ export default async function DashboardPage() {
       {usage && usage.plan.id !== "free" && (
         <section className="rounded-xl border border-mist-200 bg-white p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="eyebrow text-graphite-500">{d.usageTitle}</p>
+            <p className="eyebrow text-graphite-500">{usage.plan.quota_unit === "diagnosis" ? d.usageTitleDiag : d.usageTitle}</p>
             <p className="text-sm text-graphite-600">{fmt(d.plan, { plan: usage.plan.name })}</p>
           </div>
           <p className="mt-3 h-display text-3xl">
@@ -122,6 +122,18 @@ export default async function DashboardPage() {
             </div>
           )}
           <p className="mt-3 text-xs text-graphite-500">{fmt(d.usageReset, { date: formatDate(usage.resetsAt, locale, "America/Asuncion") })}</p>
+          {usage.percent !== null && usage.percent >= 80 && (
+            <p
+              className={usage.percent >= 100 ? "mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800" : "mt-4 rounded-lg bg-accent/15 px-4 py-3 text-sm text-graphite"}
+              role="status"
+              data-testid={usage.percent >= 100 ? "usage-alert-100" : "usage-alert-80"}
+            >
+              {usage.percent >= 100
+                ? usage.plan.quota_unit === "diagnosis" ? d.usageFullDiag : d.usageFull
+                : fmt(usage.plan.quota_unit === "diagnosis" ? d.usageHighDiag : d.usageHigh, { p: usage.percent, n: usage.remaining ?? 0 })}{" "}
+              <a href="/conta/assinatura" className="font-medium underline">{d.seePlans}</a>
+            </p>
+          )}
         </section>
       )}
 

@@ -43,6 +43,7 @@ export function buildInstructions({
   accountType,
   allowHeavy = false,
   specialties = null,
+  planSpecialties = null,
 }: {
   locale: Locale;
   vehicle: Vehicle | null;
@@ -50,6 +51,8 @@ export function buildInstructions({
   allowHeavy?: boolean;
   /** Especialidades da conta (E1): orientam exemplos e prioridades, nunca bloqueiam. */
   specialties?: string[] | null;
+  /** Especialidades liberadas pelo plano (planos novos). Sem isso, vale a regra antiga (leves × HEAVY). */
+  planSpecialties?: readonly string[] | null;
 }) {
   const fallbackLanguage = locale === "es" ? "espanhol (Paraguai)" : "português do Brasil";
 
@@ -63,7 +66,19 @@ export function buildInstructions({
     ? `Veículo da garagem do usuário, já confirmado: ${vehicleContext(vehicle)}. Não pergunte de novo esses dados; use-os no raciocínio (motor, sistema de injeção e problemas conhecidos dessa geração, quando você tiver segurança sobre eles).`
     : `Nenhum veículo da garagem foi vinculado a esta conversa. Identifique o tipo de veículo (carro, caminhonete, caminhão, ônibus, moto ou máquina agrícola), marca, modelo, ano e motorização a partir do que o usuário disser. Se algum desses dados mudar o diagnóstico e não tiver sido informado, pergunte de forma natural, junto com as outras perguntas, sem transformar isso num formulário.`;
 
-  const planScope = allowHeavy
+  const scopeNames: Record<string, string> = {
+    motos: "motos",
+    carros: "carros, caminhonetes e SUVs",
+    caminhoes: "caminhões, carretas e ônibus",
+    maquinas: "tratores, máquinas agrícolas e máquinas pesadas",
+  };
+  const covered = (planSpecialties ?? []).filter((s) => s in scopeNames);
+  const notCovered = Object.keys(scopeNames).filter((s) => !covered.includes(s));
+  const planScope = covered.length
+    ? notCovered.length
+      ? `\n\nPlano do usuário: cobre somente ${covered.map((s) => scopeNames[s]).join("; ")}. Se a conversa for sobre ${notCovered.map((s) => scopeNames[s]).join("; ")}, explique em uma ou duas frases, com cordialidade, que esse tipo de veículo não faz parte do plano atual e que ele pode ver os planos em Conta > Assinatura; não faça o diagnóstico desse veículo. Caminhonetes (Hilux, Ranger, S10, Amarok e similares) contam como carros.`
+      : ""
+    : allowHeavy
     ? ""
     : `\n\nPlano do usuário: cobre veículos leves (carros, caminhonetes/SUVs e motos). Se a conversa for sobre caminhão, carreta, ônibus, trator, máquina agrícola ou máquina pesada, explique em uma ou duas frases, com cordialidade, que o atendimento de veículos pesados faz parte do plano TORQ HEAVY (Conta > Assinatura) e não faça o diagnóstico desses veículos. Caminhonetes (Hilux, Ranger, S10, Amarok e similares) são veículos leves e podem ser atendidas normalmente.`;
 

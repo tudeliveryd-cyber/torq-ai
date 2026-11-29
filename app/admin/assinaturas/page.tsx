@@ -28,7 +28,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
               <span className="block text-xs text-graphite-500">{r.email}</span>
             </td>
             <td className="px-4 py-3 font-medium uppercase">{r.plan_id}</td>
-            <td className="px-4 py-3">{r.billing_interval === "year" ? "Anual" : "Mensal"}</td>
+            <td className="px-4 py-3">{r.billing_interval === "year" ? "Anual" : r.billing_interval === "semester" ? "Semestral" : "Mensal"}</td>
             <td className="px-4 py-3">
               <Badge tone={statusTone(r.status)}>{subscriptionStatusLabel[r.status]}</Badge>
               {r.cancel_at_period_end && <span className="block text-xs text-graphite-500">cancela no fim</span>}

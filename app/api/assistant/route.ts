@@ -12,7 +12,8 @@ import { extractJ1939 } from "@/lib/obd/j1939";
 import { beginUsage, countLastMinute, FAIR_USE_MONTHLY, finishUsage, getUsage, PER_MINUTE_LIMIT } from "@/lib/usage";
 import { MAX_IMAGES_PER_MESSAGE } from "@/lib/media/config";
 import { downloadBytes, sniffImage, type AttachmentRow } from "@/lib/media/server";
-import { isHeavy, type Conversation, type Message, type Profile, type Vehicle } from "@/lib/supabase/types";
+import { type Conversation, type Message, type Profile, type Vehicle } from "@/lib/supabase/types";
+import { planAllowsCategory } from "@/lib/specialties";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,7 +83,9 @@ export async function POST(request: NextRequest) {
   // Sem plano gratuito: conta sem plano ativo não usa o assistente
   if (usage.plan.id === "free") return fail("no_plan", 402);
   const monthlyCap = usage.limit ?? FAIR_USE_MONTHLY;
-  if (usage.used >= monthlyCap) return fail("limit_reached", 402);
+  // Planos por diagnóstico: no limite, o acompanhamento de um diagnóstico aberto continua liberado
+  // (o banco decide em usage_begin). Planos antigos: cada resposta conta, bloqueia aqui.
+  if (usage.used >= monthlyCap && !(usage.plan.quota_unit === "diagnosis" && body.conversationId)) return fail("limit_reached", 402);
   if ((await countLastMinute(supabase, user.id)) >= PER_MINUTE_LIMIT) return fail("rate_limited", 429);
 
   const locale0 = await getLocale();
@@ -124,7 +127,7 @@ export async function POST(request: NextRequest) {
     if (body.vehicleId) {
       const { data } = await supabase.from("vehicles").select("id, category").eq("id", body.vehicleId).maybeSingle();
       if (!data) return fail("not_found", 404);
-      if (isHeavy((data as { category?: string }).category) && !usage.plan.allow_heavy) return fail("heavy_plan_required", 402);
+      if (!planAllowsCategory(usage.plan, (data as { category?: string }).category)) return fail("heavy_plan_required", 402);
     }
     const { data, error } = await supabase
       .from("conversations")
@@ -139,8 +142,8 @@ export async function POST(request: NextRequest) {
   if (conversation.vehicle_id) {
     const { data } = await supabase.from("vehicles").select("*").eq("id", conversation.vehicle_id).maybeSingle();
     vehicle = (data as Vehicle | null) ?? null;
-    // Caminhões, ônibus e máquinas agrícolas: só no plano TORQ HEAVY
-    if (vehicle && isHeavy(vehicle.category) && !usage.plan.allow_heavy) return fail("heavy_plan_required", 402);
+    // Tipo de veículo fora das especialidades do plano (planos antigos: pesados só no TORQ HEAVY)
+    if (vehicle && !planAllowsCategory(usage.plan, vehicle.category)) return fail("heavy_plan_required", 402);
   }
 
   const locale = locale0;
@@ -176,8 +179,10 @@ export async function POST(request: NextRequest) {
     locale,
     vehicle,
     accountType: (profile as Pick<Profile, "account_type"> | null)?.account_type ?? "mechanic",
-    specialties: (profile as Pick<Profile, "specialties"> | null)?.specialties ?? null,
+    // Planos novos: a IA trabalha com as especialidades do plano; antigos: as escolhidas pela conta
+    specialties: usage.plan.specialties?.length ? usage.plan.specialties : ((profile as Pick<Profile, "specialties"> | null)?.specialties ?? null),
     allowHeavy: usage.plan.allow_heavy === true,
+    planSpecialties: usage.plan.specialties ?? null,
     userId: user.id,
   });
 
@@ -225,7 +230,7 @@ export async function POST(request: NextRequest) {
 
   // Reserva a consulta no banco, sob trava por usuário: pedidos simultâneos não ultrapassam
   // a cota do plano nem o limite por minuto. Se a resposta falhar, a reserva é devolvida.
-  const reservation = await beginUsage(supabase);
+  const reservation = await beginUsage(supabase, "assistant_reply", conversation.id);
   if (!reservation.ok) {
     await rollbackMessage();
     const denied = reservation.error === "busy" || reservation.error === "no_new_reply" ? "rate_limited" : reservation.error;
@@ -306,6 +311,8 @@ export async function POST(request: NextRequest) {
       "Cache-Control": "no-store",
       "X-Conversation-Id": conversation.id,
       "X-Conversation-Created": createdConversation ? "1" : "0",
+      // 1 = esta resposta abriu um diagnóstico (conta na cota); 0 = acompanhamento grátis
+      "X-Usage-Counted": reservation.counts === false ? "0" : "1",
     },
   });
 }

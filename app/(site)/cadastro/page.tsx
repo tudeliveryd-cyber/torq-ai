@@ -19,9 +19,11 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const paid = (PAID_PLANS as readonly string[]).includes(sp.plano ?? "");
   // Tipo sugerido: ?perfil=oficina|mecanico, ou pelo plano escolhido (BUSINESS é para oficinas)
   const defaultType = sp.perfil === "oficina" || (sp.perfil !== "mecanico" && (sp.plano === "business" || sp.plano === "heavy")) ? "workshop" : "mechanic";
-  // Segmento sugerido: ?segmento=pesados ou o plano TORQ HEAVY
-  const defaultSegment = sp.segmento === "pesados" || sp.plano === "heavy" ? "heavy" : "light";
-  const next = paid ? `/conta/assinatura?plano=${sp.plano}&periodo=${sp.periodo === "anual" ? "anual" : "mensal"}` : "/conta/assinatura";
+  // Segmento sugerido: ?segmento=pesados ou um plano com caminhões/máquinas
+  const heavyPlans = ["heavy", "caminhoes", "multi", "maquinas", "heavy_plus", "business_total"];
+  const defaultSegment = sp.segmento === "pesados" || heavyPlans.includes(sp.plano ?? "") ? "heavy" : "light";
+  const periodo = sp.periodo === "anual" || sp.periodo === "semestral" ? sp.periodo : "mensal";
+  const next = paid ? `/conta/assinatura?plano=${sp.plano}&periodo=${periodo}` : "/conta/assinatura";
   return (
     <AuthCard
       title={t.auth.signup.title}

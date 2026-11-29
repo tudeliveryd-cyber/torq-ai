@@ -67,6 +67,8 @@ export default async function NewChatPage({ searchParams }: { searchParams: Prom
       vehicleLabel={null}
       preselectedVehicleId={preselected}
       remaining={usage?.remaining ?? null}
+      limit={usage?.limit ?? null}
+      perDiagnosis={usage?.plan.quota_unit === "diagnosis"}
       allowMedia={!!usage?.plan.allow_media}
       allowReports={!!usage?.plan.allow_reports}
     />

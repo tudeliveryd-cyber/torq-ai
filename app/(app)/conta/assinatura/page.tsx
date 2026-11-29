@@ -9,7 +9,7 @@ import { BillingActions, RequestForm } from "@/components/app/billing-actions";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
 import { formatDate } from "@/lib/format";
-import { formatPrice, formatUsd, planAllows } from "@/lib/config/plans";
+import { formatPrice, formatUsd, planAllows, priceFor, type BillingInterval } from "@/lib/config/plans";
 import { getPygRate } from "@/lib/currency";
 import { getPublicPlans } from "@/lib/plans";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 interface Sub {
   id: string;
   plan_id: string;
-  billing_interval: "month" | "year";
+  billing_interval: BillingInterval;
   status: "pending" | "active" | "past_due" | "canceled" | "expired";
   current_period_end: string | null;
   cancel_at_period_end: boolean;
@@ -88,8 +88,16 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const accountType = profile?.account_type ?? "mechanic";
   // Só aceita o pedido de um plano disponível para o tipo de conta (o banco também confere)
   const segment = profile?.segment ?? "light";
-  const wanted = plans.find((p) => p.id === sp.plano && p.price_monthly_usd > 0 && planAllows(p, accountType) && (p.segment ?? "light") === segment);
-  const wantedInterval = sp.periodo === "anual" ? "year" : "month";
+  // Planos da vitrine (ou o plano atual, para renovar); o segmento só vale para os planos antigos
+  const wanted = plans.find(
+    (p) =>
+      p.id === sp.plano &&
+      p.price_monthly_usd > 0 &&
+      planAllows(p, accountType) &&
+      (p.public_listed !== false || p.id === profile?.plan_id) &&
+      (p.specialties?.length || (p.segment ?? "light") === segment),
+  );
+  const wantedInterval: BillingInterval = sp.periodo === "anual" ? "year" : sp.periodo === "semestral" ? "semester" : "month";
   const showRequest = wanted && !(pending && pending.plan_id === wanted.id && pending.billing_interval === wantedInterval);
 
   return (
@@ -136,7 +144,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {fmt(b.requestText, {
               plan: wanted.name,
               interval: b.intervals[wantedInterval],
-              amount: priceOf(wantedInterval === "year" ? wanted.price_yearly_usd : wanted.price_monthly_usd),
+              amount: priceOf(priceFor(wanted, wantedInterval) ?? wanted.price_monthly_usd),
             })}
           </p>
           <RequestForm t={b} plan={wanted.id} interval={wantedInterval} />

@@ -33,12 +33,18 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const { ok } = await searchParams;
   if (!isUuid(id)) notFound();
   const { supabase, user: me } = await requireAdmin();
-  const [{ data }, { data: subs }, { data: pays }, { data: seg }] = await Promise.all([
+  const [{ data }, { data: subs }, { data: pays }, { data: seg }, { data: planRows }] = await Promise.all([
     supabase.rpc("admin_user_detail", { p_user: id }),
     supabase.from("subscriptions").select("*").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("payments").select("*").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
+    supabase.from("plans").select("*").neq("id", "free").eq("active", true).order("sort_order"),
   ]);
+  // Planos da vitrine primeiro; os antigos aparecem marcados, para atender quem já assina
+  const planOptions = ((planRows ?? []) as { id: string; name: string; public_listed?: boolean }[])
+    .sort((a, b) => Number(b.public_listed !== false) - Number(a.public_listed !== false))
+    .map((p) => [p.id, p.public_listed === false ? `${p.name} (antigo)` : p.name] as const);
+  const intervalLabel = (i: string) => (i === "year" ? "Anual" : i === "semester" ? "Semestral" : "Mensal");
   const segment = (seg as { segment?: string } | null)?.segment === "heavy" ? "heavy" : "light";
   // Especialidades (migração 16); sem a coluna, o admin mostra o seletor antigo de segmento.
   const specs = (seg as { specialties?: string[] | null } | null)?.specialties;
@@ -179,12 +185,13 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           <input type="hidden" name="user" value={u.id} />
           <Field label="Plano">
             <Select name="plan" defaultValue={u.plan_id}>
-              {([["plus", "TORQ START"], ["pro", "TORQ PRO"], ["business", "TORQ BUSINESS"], ["heavy", "TORQ HEAVY"], ["free", "Sem plano (remover acesso)"]] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {[...planOptions, ["free", "Sem plano (remover acesso)"] as const].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           </Field>
           <Field label="Período">
             <Select name="interval" defaultValue="month">
               <option value="month">Mensal</option>
+              <option value="semester">Semestral</option>
               <option value="year">Anual</option>
             </Select>
           </Field>
@@ -203,7 +210,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           {subscriptions.map((s) => (
             <tr key={s.id}>
               <td className="px-4 py-3 font-medium uppercase">{s.plan_id}</td>
-              <td className="px-4 py-3">{s.billing_interval === "year" ? "Anual" : "Mensal"}</td>
+              <td className="px-4 py-3">{intervalLabel(s.billing_interval)}</td>
               <td className="px-4 py-3">
                 <Badge tone={statusTone(s.status)}>{subscriptionStatusLabel[s.status]}</Badge>
                 {s.cancel_at_period_end && <span className="block text-xs text-graphite-500">cancela no fim do período</span>}

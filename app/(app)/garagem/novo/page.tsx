@@ -34,7 +34,7 @@ export default async function NewVehiclePage({
       <BackLink href={conversationId ? `/assistente/${conversationId}` : "/garagem"} label={conversationId ? t.app.assistant.title : t.app.garage.title} />
       <PageHeader title={t.app.garage.newTitle} />
       <div className="rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
-        <VehicleForm t={t.app.garage} common={t.app.common} prefill={prefill} conversationId={conversationId} allowHeavy={features.allowHeavy} specialties={profile?.specialties} />
+        <VehicleForm t={t.app.garage} common={t.app.common} prefill={prefill} conversationId={conversationId} allowHeavy={features.allowHeavy} planSpecialties={features.planSpecialties} specialties={profile?.specialties} />
       </div>
     </div>
   );

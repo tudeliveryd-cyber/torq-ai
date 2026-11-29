@@ -35,6 +35,15 @@ export interface Plan {
   allow_reports: boolean;
   active: boolean;
   sort_order: number;
+  /** Migração 17: especialidades liberadas pelo plano (planos antigos: null). */
+  specialties?: ("motos" | "carros" | "caminhoes" | "maquinas")[] | null;
+  /** Migração 17: preço semestral (5,5 mensalidades nos planos com preço automático). */
+  price_semiannual_usd?: number | null;
+  auto_pricing?: boolean;
+  /** Migração 17: aparece na página de preços (planos antigos ficam só para quem já assina). */
+  public_listed?: boolean;
+  /** Migração 17: "diagnosis" = conta por diagnóstico (acompanhamento grátis); "reply" = cada resposta. */
+  quota_unit?: "reply" | "diagnosis";
 }
 
 export interface Profile {

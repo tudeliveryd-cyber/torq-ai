@@ -77,6 +77,8 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
       vehicleLabel={vehicle ? vehicleLabel(vehicle) : null}
       preselectedVehicleId={null}
       remaining={usage?.remaining ?? null}
+      limit={usage?.limit ?? null}
+      perDiagnosis={usage?.plan.quota_unit === "diagnosis"}
       allowMedia={!!usage?.plan.allow_media}
       allowReports={!!usage?.plan.allow_reports}
     />

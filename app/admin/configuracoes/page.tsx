@@ -12,6 +12,8 @@ export default async function SettingsPage() {
   const { supabase } = await requireAdmin();
   const [{ data }, pyg] = await Promise.all([supabase.from("billing_settings").select("*").eq("id", 1).maybeSingle(), getPygRate()]);
   const s = (data ?? { payment_instructions: "", grace_days: 7, renewal_notice_days: 5, updated_at: null }) as { payment_instructions: string; grace_days: number; renewal_notice_days: number; updated_at: string | null };
+  // Regras do acompanhamento e preços da IA (migração 17); sem as colunas, os campos não aparecem
+  const extra = (data ?? {}) as { followup_free_replies?: number; followup_window_hours?: number; ai_input_usd_per_m?: number; ai_output_usd_per_m?: number; ai_estimate_usd_per_diagnosis?: number };
   const env = {
     openai: Boolean(process.env.OPENAI_API_KEY),
     cron: Boolean(process.env.CRON_SECRET),
@@ -42,6 +44,18 @@ export default async function SettingsPage() {
               <Field label="Carência após o vencimento (dias)"><Input name="grace_days" type="number" min={0} max={60} defaultValue={s.grace_days} /></Field>
               <Field label="Gerar renovação antes (dias)"><Input name="renewal_notice_days" type="number" min={1} max={30} defaultValue={s.renewal_notice_days} /></Field>
             </div>
+            {extra.followup_free_replies !== undefined && (
+              <fieldset className="space-y-3 rounded-lg border border-mist-200 p-4" data-testid="followup-settings">
+                <legend className="px-1 text-sm font-medium">Diagnósticos e custo da IA (planos novos)</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Respostas de acompanhamento grátis"><Input name="followup_free_replies" type="number" min={0} max={200} defaultValue={extra.followup_free_replies} /></Field>
+                  <Field label="Janela do acompanhamento (horas)"><Input name="followup_window_hours" type="number" min={1} max={720} defaultValue={extra.followup_window_hours} /></Field>
+                  <Field label="OpenAI: US$ por milhão (entrada)"><Input name="ai_input_usd_per_m" type="number" step="0.0001" min={0} defaultValue={extra.ai_input_usd_per_m} /></Field>
+                  <Field label="OpenAI: US$ por milhão (saída)"><Input name="ai_output_usd_per_m" type="number" step="0.0001" min={0} defaultValue={extra.ai_output_usd_per_m} /></Field>
+                  <Field label="Estimativa por diagnóstico (US$)"><Input name="ai_estimate_usd_per_diagnosis" type="number" step="0.0001" min={0} defaultValue={extra.ai_estimate_usd_per_diagnosis} /></Field>
+                </div>
+              </fieldset>
+            )}
           </AdminForm>
           <p className="mt-3 text-xs text-graphite-500">Última alteração: {dateTime(s.updated_at)}</p>
         </div>

@@ -59,7 +59,10 @@ export default async function AdminHome() {
   const p = aiPrices();
   const aiCost = (m.input_tokens_month / 1e6) * p.inputPerMTok + (m.output_tokens_month / 1e6) * p.outputPerMTok + (m.audio_seconds_month / 60) * p.transcribePerMinute;
   const revenueMonth = Object.entries(m.revenue_month);
-  const plans = ["plus", "pro", "business", "heavy"];
+  const plans = Object.keys(m.subscriptions_by_plan ?? {}).sort();
+  // Custo da IA por diagnóstico e por cliente (migração 17); sem a função, a seção não aparece
+  const { data: costData } = await supabase.rpc("admin_ai_costs", { p_days: 30 });
+  const costs = (costData ?? null) as AiCosts | null;
 
   return (
     <AdminPage title="Visão geral" subtitle="Números reais do banco de dados. Conteúdo de conversas não é exibido aqui.">
@@ -78,7 +81,7 @@ export default async function AdminHome() {
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Assinaturas ativas" value={num(m.subscriptions_active)} tone="brand" hint={plans.map((id) => `${id === "plus" ? "START" : id.toUpperCase()}: ${m.subscriptions_by_plan[id] ?? 0}`).join(" · ")} />
+        <Stat label="Assinaturas ativas" value={num(m.subscriptions_active)} tone="brand" hint={plans.length ? plans.map((id) => `${id === "plus" ? "START" : id.toUpperCase()}: ${m.subscriptions_by_plan[id] ?? 0}`).join(" · ") : undefined} />
         <Stat label="Em atraso" value={num(m.subscriptions_past_due)} tone={m.subscriptions_past_due ? "warn" : undefined} />
         <Link href="/admin/cobrancas?status=pending">
           <Stat label="Cobranças pendentes" value={num(m.payments_pending)} tone={m.payments_pending ? "warn" : undefined} hint={`${num(m.subscriptions_pending)} pedido(s) novo(s)`} />
@@ -108,6 +111,8 @@ export default async function AdminHome() {
             </span>
           </p>
         </div>
+
+        {costs && <AiCostsCard c={costs} />}
 
         <div className="rounded-xl border border-mist-200 bg-white p-6">
           <h2 className="font-semibold">Operação</h2>
@@ -139,5 +144,62 @@ export default async function AdminHome() {
         </Table>
       </section>
     </AdminPage>
+  );
+}
+
+type AiCosts = {
+  days: number;
+  price_in_per_m: number;
+  price_out_per_m: number;
+  estimate_per_diagnosis: number;
+  replies: number;
+  counted: number;
+  followups: number;
+  conversations: number;
+  measured_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  cost_per_conversation: number | null;
+  by_plan: { plan_id: string; users: number; conversations: number; cost_usd: number }[];
+  top_users: { user_id: string; name: string | null; plan_id: string | null; counted: number; conversations: number; input_tokens: number; output_tokens: number; cost_usd: number }[];
+};
+
+/** Custo real medido (tokens registrados) × estimativa conservadora usada nos planos. */
+function AiCostsCard({ c }: { c: AiCosts }) {
+  const usd = (v: number | null | undefined, d = 4) => (v == null ? "—" : `US$ ${Number(v).toFixed(d)}`);
+  const n = (v: number) => new Intl.NumberFormat("pt-BR").format(v);
+  return (
+    <div className="rounded-xl border border-mist-200 bg-white p-6 lg:col-span-2" data-testid="ai-costs">
+      <h2 className="font-semibold">Custo da IA por diagnóstico (últimos {c.days} dias)</h2>
+      <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+        <div><dt className="text-graphite-500">Conversas</dt><dd className="mt-1 font-mono text-lg">{n(c.conversations)}</dd></div>
+        <div><dt className="text-graphite-500">Diagnósticos contados</dt><dd className="mt-1 font-mono text-lg">{n(c.counted)}</dd></div>
+        <div><dt className="text-graphite-500">Respostas de acompanhamento (grátis)</dt><dd className="mt-1 font-mono text-lg">{n(c.followups)}</dd></div>
+        <div><dt className="text-graphite-500">Custo total medido</dt><dd className="mt-1 font-mono text-lg">{usd(c.cost_usd, 2)}</dd></div>
+      </dl>
+      <p className="mt-4 rounded-lg bg-mist p-3 text-sm" data-testid="ai-cost-per-diag">
+        <strong>Medido:</strong> {usd(c.cost_per_conversation)} por conversa ({n(c.input_tokens)} tokens de entrada e {n(c.output_tokens)} de saída, {n(c.measured_calls)} chamadas com tokens registrados).
+        <span className="mt-1 block"><strong>Estimativa usada nos planos:</strong> {usd(c.estimate_per_diagnosis, 2)} por diagnóstico, até haver uma amostra maior.</span>
+        <span className="mt-1 block text-xs text-graphite-500">Preços: US$ {c.price_in_per_m} (entrada) e US$ {c.price_out_per_m} (saída) por milhão de tokens. Inclui respostas de acompanhamento, fotos e fichas de diagnóstico.</span>
+      </p>
+      {c.by_plan.length > 0 && (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[420px] text-sm">
+            <thead><tr className="border-b border-mist-200 text-left text-xs text-graphite-500"><th className="py-2">Plano</th><th>Clientes</th><th>Conversas</th><th className="text-right">Custo</th></tr></thead>
+            <tbody>{c.by_plan.map((r) => <tr key={r.plan_id} className="border-b border-mist-200 last:border-0"><td className="py-2 uppercase">{r.plan_id}</td><td>{n(r.users)}</td><td>{n(r.conversations)}</td><td className="text-right font-mono">{usd(r.cost_usd)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      {c.top_users.length > 0 && (
+        <div className="mt-4 overflow-x-auto">
+          <p className="mb-2 text-xs font-medium text-graphite-500">Clientes com maior custo</p>
+          <table className="w-full min-w-[520px] text-sm">
+            <thead><tr className="border-b border-mist-200 text-left text-xs text-graphite-500"><th className="py-2">Cliente</th><th>Plano</th><th>Diagnósticos</th><th>Conversas</th><th className="text-right">Custo</th></tr></thead>
+            <tbody>{c.top_users.map((r) => <tr key={r.user_id} className="border-b border-mist-200 last:border-0"><td className="py-2"><Link href={`/admin/usuarios/${r.user_id}`} className="text-brand hover:text-brand-dark">{r.name || r.user_id.slice(0, 8)}</Link></td><td className="uppercase">{r.plan_id ?? "—"}</td><td>{n(r.counted)}</td><td>{n(r.conversations)}</td><td className="text-right font-mono">{usd(r.cost_usd)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

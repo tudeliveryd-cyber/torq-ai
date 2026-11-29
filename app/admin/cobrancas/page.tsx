@@ -27,7 +27,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
               <span className="font-medium">{r.full_name || r.email}</span>
               <span className="block text-xs text-graphite-500">{r.email}</span>
             </td>
-            <td className="px-4 py-3 uppercase">{r.plan_id ?? "—"} {r.billing_interval ? <span className="text-xs normal-case text-graphite-500">({r.billing_interval === "year" ? "anual" : "mensal"})</span> : null}</td>
+            <td className="px-4 py-3 uppercase">{r.plan_id ?? "—"} {r.billing_interval ? <span className="text-xs normal-case text-graphite-500">({r.billing_interval === "year" ? "anual" : r.billing_interval === "semester" ? "semestral" : "mensal"})</span> : null}</td>
             <td className="px-4 py-3">{r.kind === "renewal" ? "Renovação" : r.kind === "courtesy" ? "Cortesia" : "Assinatura"}</td>
             <td className="px-4 py-3 font-mono">{money(Number(r.amount), r.currency)}</td>
             <td className="px-4 py-3"><Badge tone={statusTone(r.status)}>{paymentStatusLabel[r.status]}</Badge></td>
