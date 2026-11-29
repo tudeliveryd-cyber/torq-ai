@@ -33,9 +33,16 @@ out = {
     R / "public/icons/v2/icon-512.png": icon(512, 0.9),
     R / "public/icons/v2/maskable-512.png": icon(512, 0.72),
     R / "public/icons/v2/apple-touch-icon.png": icon(180, 0.88),
-    R / "app/icon.png": icon(256, 0.92),
     R / "app/apple-icon.png": icon(180, 0.88),
 }
 for p, im in out.items():
     im.save(p, optimize=True); print(p.relative_to(R), im.size)
-icon(512, 0.92).save(R / "app/favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)]); print("app/favicon.ico")
+# Ícone da aba do navegador (favicon): símbolo simplificado, fundo transparente, nítido em 16-48 px.
+sim = Image.open(R / "public/brand/torq-ai-simbolo.png").convert("RGBA")
+sim = sim.crop(sim.getbbox())
+def fav(size):
+    k = size / max(sim.size); im = sim.resize((round(sim.width * k), round(sim.height * k)), Image.LANCZOS)
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0)); out.paste(im, ((size - im.width) // 2, (size - im.height) // 2), im)
+    return out
+fav(256).save(R / "app/icon.png", optimize=True); print("app/icon.png")
+fav(256).save(R / "app/favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)]); print("app/favicon.ico")
