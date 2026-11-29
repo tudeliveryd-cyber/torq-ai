@@ -80,7 +80,14 @@ export async function middleware(request: NextRequest) {
   // Renova a sessão e valida o usuário.
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
+  // Sessão encerrada porque a conta entrou em outro aparelho (uma sessão por conta): havia login
+  // neste navegador, mas o serviço de login não reconhece mais a sessão.
+  const hadSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  // (o cliente do Supabase descarta a sessão recusada e devolve "sessão ausente"; sair pelo botão
+  // apaga os cookies, então esse caso não mostra o aviso)
+  const endedElsewhere = !user && hadSession && Boolean(authError);
 
   const redirectTo = (target: string) => {
     const res = NextResponse.redirect(new URL(target, request.url));
@@ -89,7 +96,7 @@ export async function middleware(request: NextRequest) {
   };
 
   if (!user && matches(path, PROTECTED)) {
-    return redirectTo(`/entrar?next=${encodeURIComponent(path + request.nextUrl.search)}`);
+    return redirectTo(`/entrar?next=${encodeURIComponent(path + request.nextUrl.search)}${endedElsewhere ? "&sessao=encerrada" : ""}`);
   }
   if (user && matches(path, GUEST_ONLY)) {
     return redirectTo("/painel");

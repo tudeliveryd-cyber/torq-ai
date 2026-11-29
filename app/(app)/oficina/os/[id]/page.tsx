@@ -75,6 +75,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <FileDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             {w.orders.pdf}
           </a>
+          <a href={`/api/oficina/os/${order.id}/pdf?tipo=orcamento`} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")} data-testid="quote-pdf">
+            <FileDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            {w.orders.quotePdf}
+          </a>
         </div>
       </div>
 

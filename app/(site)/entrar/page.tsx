@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.auth.login.submit, robots: { index: false }, alternates: { canonical: t.auth.paths.login } };
 }
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string; sessao?: string }> }) {
   const { t } = await getDictionary();
   const sp = await searchParams;
   return (
@@ -27,7 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       }
     >
       {isSupabaseConfigured ? (
-        <LoginForm t={t.auth} next={safeNext(sp.next)} google={googleAuthEnabled} linkError={sp.erro === "link"} />
+        <LoginForm t={t.auth} next={safeNext(sp.next)} google={googleAuthEnabled} linkError={sp.erro === "link"} sessionEnded={sp.sessao === "encerrada"} />
       ) : (
         <NotConfigured t={t.auth} />
       )}

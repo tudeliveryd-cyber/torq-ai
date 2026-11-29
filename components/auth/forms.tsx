@@ -56,7 +56,7 @@ function GoogleButton({ t, next }: { t: T; next: string }) {
   );
 }
 
-export function LoginForm({ t, next, google, linkError }: { t: T; next: string; google: boolean; linkError?: boolean }) {
+export function LoginForm({ t, next, google, linkError, sessionEnded }: { t: T; next: string; google: boolean; linkError?: boolean; sessionEnded?: boolean }) {
   const [state, action] = useActionState<AuthState, FormData>(signIn, {});
   return (
     <>
@@ -65,6 +65,11 @@ export function LoginForm({ t, next, google, linkError }: { t: T; next: string; 
         <input type="hidden" name="next" value={next} />
         {state.error && <Alert>{t.errors[state.error]}</Alert>}
         {!state.error && linkError && <Alert>{t.errors.linkInvalid}</Alert>}
+        {!state.error && !linkError && sessionEnded && (
+          <p className="rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-graphite" role="status" data-testid="session-ended">
+            {t.login.sessionEnded}
+          </p>
+        )}
         <Field label={t.email}>
           <Input name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state.email} />
         </Field>

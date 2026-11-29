@@ -38,6 +38,9 @@ export async function GET(request: NextRequest) {
   // Rotina de cobrança: renovações, atrasos, bloqueios e pedidos abandonados
   const { data: billing, error: billingError } = await admin.rpc("billing_run_daily");
   if (billingError) console.error("[TORQ AI] Rotina de cobrança falhou:", billingError.message);
+  // Lembretes de renovação por e-mail (só com RESEND_API_KEY configurada)
+  const { sendRenewalReminders } = await import("@/lib/email");
+  const reminders = await sendRenewalReminders().catch(() => 0);
 
   // Registros técnicos: guardados por 90 dias (Política de privacidade)
   const { data: oldLogs } = await admin
@@ -49,7 +52,7 @@ export async function GET(request: NextRequest) {
 
   const rows = new Map<string, string>();
   for (const r of [...(expired ?? []), ...(abandoned ?? [])] as { id: string; storage_path: string }[]) rows.set(r.id, r.storage_path);
-  if (!rows.size) return NextResponse.json({ removed: 0, billing, logs });
+  if (!rows.size) return NextResponse.json({ removed: 0, billing, logs, reminders });
 
   const { error: storageError } = await admin.storage.from(ATTACHMENTS_BUCKET).remove([...rows.values()]);
   if (storageError) {
@@ -58,5 +61,5 @@ export async function GET(request: NextRequest) {
   }
   const { data: deleted } = await admin.from("attachments").delete().in("id", [...rows.keys()]).select("id");
   console.log(`[TORQ AI] Limpeza: ${deleted?.length ?? 0} arquivo(s) removido(s).`);
-  return NextResponse.json({ removed: deleted?.length ?? 0, billing, logs });
+  return NextResponse.json({ removed: deleted?.length ?? 0, billing, logs, reminders });
 }

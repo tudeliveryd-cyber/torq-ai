@@ -1,4 +1,5 @@
 import { WorkshopForm } from "@/components/workshop/workshop-form";
+import { LogoForm } from "@/components/workshop/logo-form";
 import { AddMemberForm, CancelInviteButton, LeaveWorkshop, RemoveMemberButton } from "@/components/workshop/team";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/format";
@@ -14,13 +15,15 @@ export default async function WorkshopSettings() {
   const w = t.app.workshop;
   const isOwner = mine!.role === "owner";
   const supabase = await createClient();
-  const [{ data: team }, { data: plan }, { data: sent }, { data: rows }] = await Promise.all([
+  const [{ data: team }, { data: plan }, { data: sent }, { data: rows }, { data: logoRow, error: logoErr }] = await Promise.all([
     supabase.rpc("workshop_team"),
     isOwner && profile ? supabase.from("plans").select("max_team_members, allow_heavy").eq("id", profile.plan_id).maybeSingle() : Promise.resolve({ data: null }),
     // Convites ainda não respondidos (função criada na migração 13; sem ela, a lista fica vazia)
     isOwner ? supabase.rpc("workshop_invites_sent") : Promise.resolve({ data: null }),
     // E2: especialidades por pessoa (coluna da migração 16; sem ela, o campo não existe e a seção some)
     isOwner ? supabase.from("workshop_members").select("*").eq("workshop_id", ws.id) : Promise.resolve({ data: null }),
+    // Logo para os PDFs (migração 19; sem a tabela, a seção não aparece)
+    isOwner ? supabase.from("workshop_logos").select("data").eq("workshop_id", ws.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   const wsSpecs = (ws as { specialties?: string[] | null }).specialties;
   const hasSpecs = isOwner && Array.isArray(wsSpecs);
@@ -40,6 +43,8 @@ export default async function WorkshopSettings() {
         <h1 className="mb-5 font-semibold">{w.settings.data}</h1>
         <WorkshopForm t={w} workshop={ws} submit={t.app.common.save} disabled={!isOwner} />
       </section>
+
+      {isOwner && !logoErr && <LogoForm t={w} logo={(logoRow as { data?: string } | null)?.data ?? null} />}
 
       <section className="space-y-5 rounded-xl border border-mist-200 bg-white p-5 sm:p-6">
         <div>

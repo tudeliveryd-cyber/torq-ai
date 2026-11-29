@@ -48,6 +48,9 @@ export async function recordPayment(_: AdminState, fd: FormData): Promise<AdminS
     p_currency: d.currency ?? null,
   });
   if (error) return fail(error.message.includes("payment_not_pending") ? "Esta cobrança não está mais pendente." : "Não foi possível registrar o pagamento.");
+  // E-mail de confirmação ao cliente (só com RESEND_API_KEY; nunca bloqueia a confirmação)
+  const { sendPaymentConfirmation } = await import("@/lib/email");
+  await sendPaymentConfirmation(d.payment).catch(() => false);
   return done(["/admin", "/admin/cobrancas", "/admin/assinaturas", "/admin/usuarios"]);
 }
 
@@ -202,10 +205,13 @@ export async function runBilling(): Promise<AdminState> {
   const { data, error } = await supabase.rpc("admin_run_billing");
   if (error) return fail("A rotina falhou.");
   const r = data as Record<string, number>;
+  // Lembretes de renovação por e-mail (só com RESEND_API_KEY configurada)
+  const { sendRenewalReminders } = await import("@/lib/email");
+  const reminders = await sendRenewalReminders().catch(() => 0);
   revalidatePath("/admin", "layout");
   return {
     ok: true,
-    message: `Renovações geradas: ${r.renewal_charges} · em atraso: ${r.past_due} · bloqueadas: ${r.expired} · encerradas: ${r.ended} · pedidos expirados: ${r.stale_requests}`,
+    message: `Renovações geradas: ${r.renewal_charges} · em atraso: ${r.past_due} · bloqueadas: ${r.expired} · encerradas: ${r.ended} · pedidos expirados: ${r.stale_requests} · lembretes por e-mail: ${reminders}`,
   };
 }
 

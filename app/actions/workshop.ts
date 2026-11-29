@@ -458,3 +458,32 @@ export async function updateMemberSpecialties(_: { ok?: boolean; error?: "requir
   revalidatePath("/oficina", "layout");
   return { ok: true };
 }
+
+/** Logo da oficina para o PDF (somente o dono). PNG ou JPEG até 300 KB, guardado como imagem embutida. */
+export async function saveWorkshopLogo(_: WsState, fd: FormData): Promise<WsState> {
+  const { supabase, ws } = await ctx();
+  const mine = await getMyWorkshop();
+  if (!ws || mine?.role !== "owner") return { error: "not_owner" };
+  const file = fd.get("logo");
+  if (!(file instanceof File) || file.size === 0) return { error: "logo_invalid" };
+  if (file.size > 300 * 1024) return { error: "logo_too_big" };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  // Confere pelo conteúdo, não só pela extensão
+  const mime = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg" : null;
+  if (!mime) return { error: "logo_invalid" };
+  const data = `data:${mime};base64,${bytes.toString("base64")}`;
+  const { error } = await supabase.from("workshop_logos").upsert({ workshop_id: ws.id, data, updated_at: new Date().toISOString() });
+  if (error) return { error: workshopError(error.message) };
+  refresh();
+  return { ok: true };
+}
+
+export async function removeWorkshopLogo(): Promise<WsState> {
+  const { supabase, ws } = await ctx();
+  const mine = await getMyWorkshop();
+  if (!ws || mine?.role !== "owner") return { error: "not_owner" };
+  const { error } = await supabase.from("workshop_logos").delete().eq("workshop_id", ws.id);
+  if (error) return { error: workshopError(error.message) };
+  refresh();
+  return { ok: true };
+}

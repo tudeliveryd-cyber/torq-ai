@@ -364,6 +364,9 @@ export interface OrderPdfStrings {
   total: string;
   noItems: string;
   signatureClient: string;
+  quoteTitle: string;
+  quoteNote: string;
+  quoteApproval: string;
   signatureWorkshop: string;
   footer: string;
   page: string;
@@ -375,6 +378,10 @@ export interface OrderPdfData {
   /** Conta do segmento de pesados: usa a marca TORQ AI HEAVY. */
   heavy?: boolean;
   number: string;
+  /** Orçamento: título próprio e nota de aprovação no lugar das assinaturas de entrega. */
+  quote?: boolean;
+  /** Logo da oficina (imagem embutida PNG/JPEG). */
+  logo?: string | null;
   issued: string;
   workshop: { name: string; lines: string[] };
   client: { name: string; lines: string[] };
@@ -419,18 +426,21 @@ export function OrderDocument({ t, data }: { t: OrderPdfStrings; data: OrderPdfD
   registerFonts();
   const col = { desc: { flex: 1 }, kind: { width: 74 }, qty: { width: 44, textAlign: "right" as const }, unit: { width: 86, textAlign: "right" as const }, sub: { width: 92, textAlign: "right" as const } };
   return (
-    <Document title={`${t.docTitle} ${data.number}`} author={data.workshop.name} creator="TORQ AI" producer="TORQ AI" language={data.lang === "es" ? "es" : "pt-BR"}>
+    <Document title={`${data.quote ? t.quoteTitle : t.docTitle} ${data.number}`} author={data.workshop.name} creator="TORQ AI" producer="TORQ AI" language={data.lang === "es" ? "es" : "pt-BR"}>
       <Page size="A4" style={s.page}>
         <View style={s.header} fixed>
-          <View>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            {data.logo ? <Image src={data.logo} style={{ height: 34, maxWidth: 90, objectFit: "contain", marginRight: 8 }} /> : null}
+            <View>
             <Text style={[s.wordmark, { marginLeft: 0, fontSize: 14, letterSpacing: 0.4 }]}>{data.workshop.name}</Text>
             <View style={[s.brandRow, { marginTop: 4 }]}>
               <LogoMark size={16} symbol heavy={data.heavy} />
               <Text style={{ color: "#A9AEB8", fontSize: 7, marginLeft: 4 }}>{data.heavy ? "TORQ AI HEAVY" : "TORQ AI"}</Text>
             </View>
+            </View>
           </View>
           <View style={s.headerRight}>
-            <Text style={s.headerTitle}>{t.docTitle} {t.number} {data.number}</Text>
+            <Text style={s.headerTitle}>{data.quote ? t.quoteTitle : t.docTitle} {t.number} {data.number}</Text>
             <Text style={s.headerMeta}>{data.issued}</Text>
           </View>
         </View>
@@ -504,8 +514,9 @@ export function OrderDocument({ t, data }: { t: OrderPdfStrings; data: OrderPdfD
 
         <TextSection label={t.notes} text={data.notes} />
 
-        <View style={{ flexDirection: "row", gap: 40, marginTop: 56 }} wrap={false}>
-          {[t.signatureClient, t.signatureWorkshop].map((l) => (
+        {data.quote && <Text style={[s.muted, { fontSize: 8.6, marginTop: 18 }]}>{t.quoteNote}</Text>}
+        <View style={{ flexDirection: "row", gap: 40, marginTop: data.quote ? 40 : 56 }} wrap={false}>
+          {(data.quote ? [t.quoteApproval, t.signatureWorkshop] : [t.signatureClient, t.signatureWorkshop]).map((l) => (
             <View key={l} style={{ flex: 1, borderTopWidth: 0.75, borderTopColor: C.g500, paddingTop: 5 }}>
               <Text style={[s.muted, { fontSize: 8 }]}>{l}</Text>
             </View>

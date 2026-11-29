@@ -32,6 +32,10 @@ function verify(token) {
   return payload;
 }
 const refreshTokens = new Map();
+// Uma sessão por conta (opção "Enforce single session per user" do Supabase), ligada nos testes por /__single
+const latestSid = new Map();
+const refreshSids = new Map();
+let singleSession = false;
 
 function userJson(row) {
   return {
@@ -46,11 +50,15 @@ function userJson(row) {
     created_at: new Date().toISOString(),
   };
 }
-function session(row) {
+function session(row, keepSid) {
   const now = Math.floor(Date.now() / 1000);
-  const access = sign({ sub: row.id, role: "authenticated", aud: "authenticated", email: row.email, exp: now + 3600, iat: now });
+  // Login novo cria a sessão mais recente; renovação mantém a sessão de origem
+  const sid = keepSid ?? crypto.randomUUID();
+  if (!keepSid) latestSid.set(row.id, sid);
+  const access = sign({ sub: row.id, role: "authenticated", aud: "authenticated", email: row.email, exp: now + 3600, iat: now, session_id: sid });
   const refresh = crypto.randomBytes(16).toString("hex");
   refreshTokens.set(refresh, row.id);
+  refreshSids.set(refresh, sid);
   return { access_token: access, token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: refresh, user: userJson(row) };
 }
 
@@ -186,14 +194,26 @@ async function auth(req, res, url) {
       if (!row) return send(res, 400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
     } else if (grant === "refresh_token") {
       const id = refreshTokens.get(body.refresh_token);
-      if (!id) return send(res, 400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
+      const sid = refreshSids.get(body.refresh_token);
+      if (!id || (singleSession && sid && latestSid.get(id) !== sid)) return send(res, 400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
       ({ rows: [row] } = await pool.query("select * from auth.users where id=$1", [id]));
+      return send(res, 200, session(row, sid));
     }
     return send(res, 200, session(row));
+  }
+  // Admin (chave secreta): dados de um usuário, como auth.admin.getUserById
+  const adminUser = path.match(/^\/admin\/users\/([0-9a-f-]{36})$/);
+  if (adminUser && req.method === "GET") {
+    if (!isService(req)) return send(res, 401, { code: 401, error_code: "no_authorization", msg: "service key required" });
+    const { rows } = await pool.query("select * from auth.users where id=$1", [adminUser[1]]);
+    return rows[0] ? send(res, 200, userJson(rows[0])) : send(res, 404, { code: 404, error_code: "user_not_found", msg: "User not found" });
   }
   const claims = authUser(req);
   if (path === "/user" && req.method === "GET") {
     if (!claims) return send(res, 401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" });
+    if (singleSession && claims.session_id && latestSid.get(claims.sub) !== claims.session_id) {
+      return send(res, 403, { code: 403, error_code: "session_not_found", msg: "Session from session_id claim in JWT does not exist" });
+    }
     const { rows } = await pool.query("select * from auth.users where id=$1", [claims.sub]);
     return rows[0] ? send(res, 200, userJson(rows[0])) : send(res, 403, { code: 403, error_code: "user_not_found", msg: "User not found" });
   }
@@ -446,6 +466,10 @@ http
     res.setHeader("Access-Control-Allow-Headers", req.headers["access-control-request-headers"] || "*");
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD");
     if (req.method === "OPTIONS") return res.writeHead(204).end();
+    if (url.pathname === "/__single") {
+      singleSession = url.searchParams.get("on") === "1";
+      return send(res, 200, { singleSession });
+    }
     try {
       if (url.pathname.startsWith("/auth/v1")) return await auth(req, res, url);
       if (url.pathname.startsWith("/rest/v1/rpc/")) return await rpc(req, res, url);

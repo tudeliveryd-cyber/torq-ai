@@ -15,7 +15,7 @@ export const maxDuration = 60;
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
 /** PDF da ordem de serviço (somente membros da oficina, via RLS). */
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!isSupabaseConfigured) return fail("not_configured", 503);
   const user = await getUser();
   if (!user) return fail("unauthorized", 401);
@@ -37,6 +37,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!order) return fail("not_found", 404);
 
   const { t, locale } = await getDictionary();
+  // Orçamento (?tipo=orcamento): mesmo documento, com título de orçamento e sem as assinaturas de entrega
+  const quote = req.nextUrl.searchParams.get("tipo") === "orcamento";
+  // Logo da oficina (migração 19; sem a tabela, o PDF sai sem logo)
+  const { data: logoRow } = await supabase.from("workshop_logos").select("data").eq("workshop_id", ws.id).maybeSingle();
+  const logo = (logoRow as { data?: string } | null)?.data ?? null;
   // Quem abriu a OS (B13)
   const { data: team } = await supabase.rpc("workshop_team");
   const opener = ((team ?? []) as { user_id: string; full_name: string | null; email: string }[]).find((m) => m.user_id === order.created_by);
@@ -56,6 +61,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     lang: locale,
     heavy: account?.segment === "heavy",
     number: String(order.number).padStart(5, "0"),
+    quote,
+    logo: logo && /^data:image\/(png|jpeg);base64,/.test(logo) ? logo : null,
     issued: new Intl.DateTimeFormat(numTag(locale), { dateStyle: "long", timeStyle: "short", timeZone: tz }).format(new Date()),
     workshop: { name: ws.name, lines: [ws.legal_id, ws.phone, ws.email, [ws.address, ws.city].filter(Boolean).join(" · ")].filter(Boolean) as string[] },
     client: { name: c.name, lines: [c.document, c.phone, c.email].filter(Boolean) as string[] },
