@@ -72,12 +72,14 @@ export function OrderEditForm({
   conversations,
   canWrite,
   submit,
+  nextService,
 }: {
   t: W;
   order: { id: string; status: string; complaint: string | null; diagnosis: string | null; notes: string | null; mileage: number | null; conversation_id: string | null };
   conversations: Conv[];
   canWrite: boolean;
   submit: string;
+  nextService?: { date: string | null; km: number | null; unit: string };
 }) {
   return (
     <WsForm action={updateOrder} errors={t.errors} saved={t.saved}>
@@ -105,6 +107,21 @@ export function OrderEditForm({
           <textarea name="notes" rows={2} maxLength={2000} defaultValue={order.notes ?? ""} className={textarea} />
         </Field>
         <ConversationSelect t={t} conversations={conversations} value={order.conversation_id} />
+        {nextService && (
+          <div className="rounded-lg border border-mist-200 bg-mist/60 p-4" data-testid="next-service">
+            <p className="text-sm font-medium">{t.returns.section}</p>
+            <p className="mt-0.5 text-xs text-graphite-500">{t.returns.sectionHint}</p>
+            <input type="hidden" name="next_service_prev" value={`${nextService.date ?? ""}|${nextService.km ?? ""}`} />
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label={t.fields.nextServiceDate}>
+                <Input name="next_service_date" type="date" defaultValue={nextService.date ?? ""} />
+              </Field>
+              <Field label={t.fields.nextServiceKm.replace("{unit}", nextService.unit)}>
+                <Input name="next_service_km" type="number" inputMode="numeric" min={0} defaultValue={nextService.km ?? ""} />
+              </Field>
+            </div>
+          </div>
+        )}
       </fieldset>
       {canWrite && <SubmitButton>{submit}</SubmitButton>}
     </WsForm>

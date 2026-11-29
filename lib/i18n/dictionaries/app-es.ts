@@ -417,7 +417,7 @@ export const appEs: typeof appPt = {
       mileage: "Kilometraje", client: "Cliente", vehicle: "Vehículo", conversation: "Consulta TORQ AI vinculada",
       none: "Ninguna", title: "Servicio", date: "Fecha", start: "Inicio", duration: "Duración",
       description: "Descripción", kind: "Tipo", quantity: "Cant.", unitPrice: "Valor unit.", subtotal: "Subtotal",
-      memberEmail: "Correo de quien ya tiene cuenta en TORQ AI", status: "Situación", month: "Mes",
+      memberEmail: "Correo de quien ya tiene cuenta en TORQ AI", status: "Situación", month: "Mes", nextServiceDate: "Fecha prevista", nextServiceKm: "O al llegar a ({unit})",
     },
     countries: { PY: "Paraguay", BR: "Brasil", AR: "Argentina", UY: "Uruguay", BO: "Bolivia", OTHER: "Otro" } as Record<string, string>,
     durations: { 30: "30 min", 60: "1 h", 90: "1 h 30", 120: "2 h", 180: "3 h", 240: "4 h", 480: "Todo el día" } as Record<string, string>,
@@ -433,6 +433,23 @@ export const appEs: typeof appPt = {
       status: { open: "Abierta", in_progress: "En ejecución", waiting_parts: "Esperando repuestos", ready: "Lista", delivered: "Entregada", canceled: "Cancelada" } as Record<string, string>,
       filterAll: "Todas", filterActive: "En curso",
     },
+    share: {
+      title: "Cliente por WhatsApp",
+      send: "Enviar presupuesto por WhatsApp", resend: "Reenviar presupuesto por WhatsApp", copy: "Copiar enlace del presupuesto", copied: "Enlace copiado",
+      ready: "Avisar que está listo", noItems: "Cargue los servicios y repuestos para enviar el presupuesto.", noPhone: "Cliente sin teléfono válido: WhatsApp se abrirá para que elija el contacto.",
+      none: "El cliente recibe un enlace con los ítems y el total y aprueba o rechaza desde el celular, sin necesidad de cuenta.",
+      pending: "Enviado el {date}. Esperando la respuesta del cliente.", approved: "Aprobado por {name} el {date} ({total}).", rejected: "Rechazado por {name} el {date} ({total}).",
+      changed: "El total cambió después de la respuesta del cliente. Reenvíe el presupuesto para que apruebe el nuevo valor.",
+      quoteMsg: "¡Hola, {client}! Le escribimos de {workshop}. Le enviamos el presupuesto de la OS n.º {n} de su {vehicle}: total {total}.\nVea los detalles y apruébelo aquí: {link}",
+      readyMsg: "¡Hola, {client}! Le escribimos de {workshop}. Su {vehicle} ya está listo para retirar. Total: {total}.",
+    },
+    returns: {
+      title: "Próximas revisiones", hint: "Clientes con revisión atrasada o prevista para los próximos 30 días.", empty: "No hay revisiones previstas para los próximos 30 días. Marque la próxima revisión al cerrar la OS.",
+      late: "Atrasada desde el {date}", due: "Revisión el {date}", km: "o a los {km}", notify: "Avisar por WhatsApp", done: "Ya avisé", notified: "Cliente avisado el {date}.",
+      msg: "¡Hola, {client}! Le escribimos de {workshop}. Se acerca la revisión de su {vehicle}{km}. ¿Quiere agendar un horario?", msgKm: " (prevista a los {km})",
+      section: "Próxima revisión", sectionHint: "Opcional. El cliente aparece en \"Próximas revisiones\" en el inicio del taller cuando se acerque la fecha.",
+    },
+
     agenda: {
       title: "Agenda", new: "Nuevo turno", edit: "Editar o reprogramar", delete: "Eliminar turno", deleteWarning: "El turno será eliminado.", prev: "Semana anterior", next: "Próxima semana", today: "Hoy", empty: "Sin turnos.",
       status: { scheduled: "Agendado", confirmed: "Confirmado", done: "Concluido", canceled: "Cancelado", no_show: "No asistió" } as Record<string, string>,
