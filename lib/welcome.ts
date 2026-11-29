@@ -2,7 +2,7 @@
  * Kit de boas-vindas para clientes novos (mensagem, manual e Central de Ajuda).
  * Só monta os textos: nada é enviado automaticamente. O envio é feito pelo admin, à mão.
  */
-import { MANUAL_MOBILE, MANUAL_PRINT } from "@/lib/help";
+import { manualFor } from "@/lib/help";
 
 export interface WelcomeKit {
   whatsapp: string;
@@ -13,8 +13,9 @@ export interface WelcomeKit {
 export function welcomeKit(locale: "pt" | "es", appUrl: string, name = ""): WelcomeKit {
   const base = appUrl.replace(/\/$/, "");
   const help = `${base}/ajuda`;
-  const manual = `${base}${MANUAL_MOBILE}`;
-  const print = `${base}${MANUAL_PRINT}`;
+  const m = manualFor(locale);
+  const manual = `${base}${m.mobile}`;
+  const print = `${base}${m.print}`;
   if (locale === "es") {
     const hi = name ? `¡Hola, ${name}!` : "¡Hola!";
     const text = [
@@ -44,7 +45,7 @@ export function welcomeKit(locale: "pt" | "es", appUrl: string, name = ""): Welc
     "3. Faça seu primeiro diagnóstico no Assistente: escolha o veículo, descreva o sintoma e os códigos do scanner e toque em Enviar.",
     "4. Abra a ficha de diagnóstico e toque em Gerar relatório PDF.",
     "",
-    `Manual oficial (celular, em espanhol): ${manual}`,
+    `Manual oficial (celular): ${manual}`,
     `Manual para imprimir: ${print}`,
     `Central de ajuda: ${help}`,
     "",

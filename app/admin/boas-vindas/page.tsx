@@ -1,7 +1,7 @@
 import { AdminPage } from "@/components/admin/ui";
 import { CopyText } from "@/components/admin/copy-text";
 import { requireAdmin } from "@/lib/admin";
-import { MANUAL_MOBILE, MANUAL_PRINT } from "@/lib/help";
+import { MANUALS } from "@/lib/help";
 import { welcomeKit } from "@/lib/welcome";
 
 export const metadata = { title: "Boas-vindas" };
@@ -18,8 +18,10 @@ export default async function WelcomePage() {
       <section className="rounded-xl border border-mist-200 bg-white p-6" data-testid="welcome-files">
         <h2 className="font-semibold">Manual oficial</h2>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          <a href={MANUAL_MOBILE} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">PDF para celular</a>
-          <a href={MANUAL_PRINT} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">PDF para imprimir</a>
+          <a href={MANUALS.pt.mobile} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Português · celular</a>
+          <a href={MANUALS.pt.print} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Português · imprimir</a>
+          <a href={MANUALS.es.mobile} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Espanhol · celular</a>
+          <a href={MANUALS.es.print} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Espanhol · imprimir</a>
           <a href="/ajuda" target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Central de ajuda</a>
         </div>
       </section>

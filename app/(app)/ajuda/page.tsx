@@ -4,7 +4,7 @@ import { BookOpen, ChevronDown, Download, Flag, Lightbulb, LifeBuoy, ListChecks,
 import { PageHeader } from "@/components/app/app-shell";
 import { getDictionary } from "@/lib/i18n/server";
 import { getProfile, requireUser } from "@/lib/supabase/server";
-import { MANUAL_MOBILE, MANUAL_PRINT, helpContent, type HelpGroup, type HelpItem } from "@/lib/help";
+import { manualFor, helpContent, type HelpGroup, type HelpItem } from "@/lib/help";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { locale } = await getDictionary();
@@ -15,6 +15,7 @@ export default async function HelpPage() {
   await requireUser("/ajuda");
   const [{ t, locale }, profile] = await Promise.all([getDictionary(), getProfile()]);
   const h = helpContent(locale);
+  const manual = manualFor(locale);
   const isWorkshop = profile?.account_type === "workshop";
   const whatsapp = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
   const tutorials = h.tutorials.filter((x) => !x.workshop || isWorkshop);
@@ -31,13 +32,12 @@ export default async function HelpPage() {
           <BookOpen className="h-6 w-6 text-accent" strokeWidth={1.75} aria-hidden="true" />
           <h2 className="mt-3 font-display text-xl font-bold tracking-wide">{h.manualTitle}</h2>
           <p className="mt-1 text-sm text-white/70">{h.manualText}</p>
-          {h.manualLangNote && <p className="mt-1 text-xs text-white/60">{h.manualLangNote}</p>}
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <a href={MANUAL_MOBILE} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg bg-white/10 p-4 hover:bg-white/15" data-testid="manual-mobile">
+            <a href={manual.mobile} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg bg-white/10 p-4 hover:bg-white/15" data-testid="manual-mobile">
               <Smartphone className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span><span className="block text-sm font-semibold">{h.manualMobile}</span><span className="block text-xs text-white/60">{h.manualMobileHint}</span></span>
             </a>
-            <a href={MANUAL_PRINT} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg bg-white/10 p-4 hover:bg-white/15" data-testid="manual-print">
+            <a href={manual.print} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg bg-white/10 p-4 hover:bg-white/15" data-testid="manual-print">
               <Download className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span><span className="block text-sm font-semibold">{h.manualPrint}</span><span className="block text-xs text-white/60">{h.manualPrintHint}</span></span>
             </a>

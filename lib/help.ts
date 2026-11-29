@@ -24,7 +24,6 @@ export interface HelpContent {
   manualPrintHint: string;
   manualMobile: string;
   manualMobileHint: string;
-  manualLangNote?: string;
   tutorialsTitle: string;
   navLabel: string;
   startTitle: string;
@@ -46,8 +45,14 @@ export interface HelpContent {
   tips: HelpItem[];
 }
 
-export const MANUAL_PRINT = "/manual/TORQ_AI_MANUAL_OFICIAL_DE_USUARIO_ES.pdf";
-export const MANUAL_MOBILE = "/manual/TORQ_AI_MANUAL_OFICIAL_DE_USUARIO_ES_CELULAR.pdf";
+/** PDFs do Manual Oficial, um por idioma: cada usuário recebe o do idioma da sua conta. */
+export const MANUALS = {
+  es: { print: "/manual/TORQ_AI_MANUAL_OFICIAL_DE_USUARIO_ES.pdf", mobile: "/manual/TORQ_AI_MANUAL_OFICIAL_DE_USUARIO_ES_CELULAR.pdf" },
+  pt: { print: "/manual/TORQ_AI_MANUAL_OFICIAL_DO_USUARIO_PT.pdf", mobile: "/manual/TORQ_AI_MANUAL_OFICIAL_DO_USUARIO_PT_CELULAR.pdf" },
+} as const;
+export function manualFor(locale: string) {
+  return locale === "es" ? MANUALS.es : MANUALS.pt;
+}
 
 const es: HelpContent = {
   title: "Centro de ayuda TORQ AI",
@@ -180,7 +185,6 @@ const pt: HelpContent = {
   manualPrintHint: "PDF tamanho A4",
   manualMobile: "Manual para celular",
   manualMobileHint: "PDF para ler na tela",
-  manualLangNote: "O manual está disponível em espanhol.",
   tutorialsTitle: "Tutoriais passo a passo",
   faqTitle: "Perguntas frequentes",
   tipsTitle: "Dicas para diagnósticos melhores",
