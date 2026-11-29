@@ -539,10 +539,21 @@ export async function saveWorkshopLogo(_: WsState, fd: FormData): Promise<WsStat
   const { supabase, ws } = await ctx();
   const mine = await getMyWorkshop();
   if (!ws || mine?.role !== "owner") return { error: "not_owner" };
-  const file = fd.get("logo");
-  if (!(file instanceof File) || file.size === 0) return { error: "logo_invalid" };
-  if (file.size > 300 * 1024) return { error: "logo_too_big" };
-  const bytes = Buffer.from(await file.arrayBuffer());
+  // A tela já reduz a imagem no celular e envia como texto (logo_data); o arquivo direto continua aceito
+  const raw = fd.get("logo_data");
+  let bytes: Buffer;
+  if (typeof raw === "string" && raw) {
+    const m = /^data:image\/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+    if (!m) return { error: "logo_invalid" };
+    bytes = Buffer.from(m[1], "base64");
+  } else {
+    const file = fd.get("logo");
+    if (!(file instanceof File) || file.size === 0) return { error: "logo_invalid" };
+    if (file.size > 300 * 1024) return { error: "logo_too_big" };
+    bytes = Buffer.from(await file.arrayBuffer());
+  }
+  if (bytes.length === 0) return { error: "logo_invalid" };
+  if (bytes.length > 300 * 1024) return { error: "logo_too_big" };
   // Confere pelo conteúdo, não só pela extensão
   const mime = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg" : null;
   if (!mime) return { error: "logo_invalid" };

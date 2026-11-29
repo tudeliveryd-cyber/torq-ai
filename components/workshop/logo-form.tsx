@@ -11,6 +11,8 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/pt";
 export function LogoForm({ t, logo }: { t: Dictionary["app"]["workshop"]; logo: string | null }) {
   const s = t.settings;
   const [preview, setPreview] = useState<string | null>(null);
+  const [data, setData] = useState("");
+  const [busy, setBusy] = useState(false);
   const [pending, start] = useTransition();
   const shown = preview ?? logo;
   return (
@@ -26,22 +28,31 @@ export function LogoForm({ t, logo }: { t: Dictionary["app"]["workshop"]; logo: 
         )}
       </div>
       <WsForm action={saveWorkshopLogo} errors={t.errors} saved={t.saved} className="mt-4 space-y-3">
+        <input type="hidden" name="logo_data" value={data} />
         <input
           type="file"
-          name="logo"
-          accept="image/png,image/jpeg"
-          required
+          accept="image/png,image/jpeg,image/*"
+          required={!data}
+          data-testid="logo-file"
           className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-soft file:px-3 file:py-2 file:text-sm file:font-medium file:text-graphite"
-          onChange={(e) => {
+          onChange={async (e) => {
             const f = e.target.files?.[0];
-            if (!f) return setPreview(null);
-            const r = new FileReader();
-            r.onload = () => setPreview(typeof r.result === "string" ? r.result : null);
-            r.readAsDataURL(f);
+            if (!f) { setPreview(null); setData(""); return; }
+            setBusy(true);
+            try {
+              const out = await shrinkLogo(f);
+              setPreview(out);
+              setData(out);
+            } catch {
+              setPreview(null);
+              setData("");
+            } finally {
+              setBusy(false);
+            }
           }}
         />
         <div className="flex flex-wrap gap-2">
-          <SubmitButton size="sm">
+          <SubmitButton size="sm" disabled={busy || !data}>
             <ImageUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             {s.logoUpload}
           </SubmitButton>
@@ -60,4 +71,44 @@ export function LogoForm({ t, logo }: { t: Dictionary["app"]["workshop"]; logo: 
       </WsForm>
     </section>
   );
+}
+
+/**
+ * Reduz a imagem no próprio celular antes de enviar (fotos do iPhone passam de vários MB).
+ * Até 600 px no lado maior; PNG quando cabe (mantém fundo transparente), senão JPEG com fundo branco. Limite: 300 KB.
+ */
+async function shrinkLogo(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, fail) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = fail;
+      i.src = url;
+    });
+    const LIMIT = 290 * 1024;
+    const size = (d: string) => Math.ceil(((d.length - d.indexOf(",") - 1) * 3) / 4);
+    for (const max of [600, 420, 300]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * k));
+      const h = Math.max(1, Math.round(img.naturalHeight * k));
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d")!;
+      g.drawImage(img, 0, 0, w, h);
+      const png = c.toDataURL("image/png");
+      if (size(png) <= LIMIT) return png;
+      g.globalCompositeOperation = "destination-over";
+      g.fillStyle = "#FFFFFF";
+      g.fillRect(0, 0, w, h);
+      for (const q of [0.9, 0.8, 0.7]) {
+        const jpg = c.toDataURL("image/jpeg", q);
+        if (size(jpg) <= LIMIT) return jpg;
+      }
+    }
+    throw new Error("too_big");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
