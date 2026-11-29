@@ -67,6 +67,15 @@ http
         res.writeHead(200, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ text: mode === "nospeech" ? "" : "[TESTE] transcrição do ditado: o motor falha ao acelerar" }));
       }
+      if (req.url === "/v1/chat/completions") {
+        // análise de ruído: registra o pedido sem o áudio
+        const j = JSON.parse(body);
+        const parts = (j.messages || []).flatMap((m) => (Array.isArray(m.content) ? m.content : [{ type: "text", text: m.content }]));
+        const audio = parts.find((c) => c.type === "input_audio");
+        fs.appendFileSync(LOG, JSON.stringify({ endpoint: "chat.completions", model: j.model, modalities: j.modalities, audioFormat: audio?.input_audio?.format, audioBytes: audio ? Buffer.from(audio.input_audio.data, "base64").length : 0, context: parts.find((c) => c.type === "text" && c.text !== j.messages[0].content)?.text }) + "\n");
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ id: "chatcmpl_test", object: "chat.completion", model: j.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "- Tipo de som: [TESTE] batida metálica ritmada\n- Ritmo: acompanha a rotação" } }], usage: { prompt_tokens: 10, completion_tokens: 10 } }));
+      }
       if (req.url !== "/v1/responses") return res.writeHead(404).end();
       const json = JSON.parse(body);
       fs.appendFileSync(LOG, JSON.stringify({ auth: req.headers.authorization, ...json }) + "\n");
