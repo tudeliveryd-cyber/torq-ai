@@ -3,7 +3,7 @@ import { Mail, MessageCircle } from "lucide-react";
 import { ContactForm } from "@/components/site/contact-form";
 import { getDictionary } from "@/lib/i18n/server";
 import { getProfile, getUser } from "@/lib/supabase/server";
-import { supportWhatsapp } from "@/lib/support";
+import { supportEmail, supportWhatsapp } from "@/lib/support";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ assunto?: string }> }) {
   const [{ t }, user, profile, sp] = await Promise.all([getDictionary(), getUser(), getProfile(), searchParams]);
   const c = t.contact;
-  const email = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
+  const email = supportEmail();
   const whatsapp = supportWhatsapp();
   return (
     <section className="bg-mist">

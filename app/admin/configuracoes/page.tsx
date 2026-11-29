@@ -5,7 +5,7 @@ import { runBilling, updateBillingSettings, updatePygRate } from "@/app/actions/
 import { formatPyg } from "@/lib/config/plans";
 import { getPygRate } from "@/lib/currency";
 import { dateTime, requireAdmin } from "@/lib/admin";
-import { supportWhatsapp } from "@/lib/support";
+import { supportEmail, supportWhatsapp } from "@/lib/support";
 
 export const metadata = { title: "Configurações" };
 
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
     secret: Boolean(process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY),
     appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "",
-    email: process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "",
+    email: supportEmail(),
     whatsapp: supportWhatsapp(),
   };
   const row = (label: string, ok: boolean, value?: string) => (
