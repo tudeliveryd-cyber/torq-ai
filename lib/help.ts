@@ -86,7 +86,7 @@ const es: HelpContent = {
     { id: "diagnostico", group: "diagnosis", title: "Hacer un diagnóstico con IA", steps: [
       "Toque Asistente (o Nueva consulta en el Panel).",
       "Elija el vehículo en el campo Vehículo, o escriba marca, modelo y año en el mensaje.",
-      "Describa el síntoma, cuándo aparece, qué ya revisó y los códigos del escáner.",
+      "Describa el síntoma, cuándo aparece, qué ya revisó y los códigos de su escáner.",
       "Toque Enviar y lea las posibles causas y las pruebas sugeridas.",
       "Responda las preguntas del asistente en la misma conversación hasta concluir.",
     ] },
@@ -165,7 +165,7 @@ const es: HelpContent = {
     { id: "cuando", title: "Diga cuándo empezó", text: "Desde cuándo ocurre y si apareció después de algún servicio o golpe." },
     { id: "condiciones", title: "Explique en qué condiciones aparece", text: "En frío o caliente, en ralentí o en carga, con lluvia, en subidas, a cierta velocidad." },
     { id: "codigos", title: "Escriba los códigos tal como aparecen", text: "Ejemplos: P0301, P0171 o SPN 110 FMI 0." },
-    { id: "fotos", title: "Adjunte fotos útiles", text: "Tablero, pantalla del escáner, la pieza o la fuga. Hasta 4 fotos por mensaje." },
+    { id: "fotos", title: "Adjunte fotos útiles", text: "Tablero, pantalla de su escáner, la pieza o la fuga. Hasta 4 fotos por mensaje." },
     { id: "pruebas", title: "Cuente lo que ya probó", text: "Piezas cambiadas, mediciones y resultados. Evita que el asistente sugiera lo mismo." },
     { id: "preguntas", title: "Haga preguntas claras", text: "Una pregunta por mensaje, en la misma conversación del vehículo." },
   ],
