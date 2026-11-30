@@ -4,6 +4,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { requireSales } from "@/lib/sales-auth";
 import { saveProduct } from "@/app/actions/sales";
 import type { SalesProduct } from "@/lib/sales";
+import { deckForProduct } from "@/lib/presentations";
 
 export const metadata = { title: "Sistemas para apresentar" };
 export const dynamic = "force-dynamic";
@@ -46,6 +47,11 @@ export default async function SalesProducts() {
               <span className="flex gap-1">{p.demo && <Badge tone="warn">Exemplo</Badge>}{!p.active && <Badge>Oculto</Badge>}</span>
             </summary>
             {p.description && <p className="mt-2 text-sm text-graphite-600">{p.description}</p>}
+            {deckForProduct(p.name) ? (
+              <p className="mt-2 text-sm text-emerald-800">Apresentação pronta ligada automaticamente. <a href={`/presentacion/${deckForProduct(p.name)!.slug}`} target="_blank" rel="noopener noreferrer" className="underline">Ver</a></p>
+            ) : (
+              <p className="mt-2 text-sm text-graphite-500">Sem apresentação pronta: cole um link de material, se tiver.</p>
+            )}
             <div className="mt-3"><AdminForm action={saveProduct} submitLabel="Salvar"><ProductFields p={p} /></AdminForm></div>
           </details>
         ))}

@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { AlarmClock, Briefcase, CalendarCheck, CalendarClock, History } from "lucide-react";
+import { AlarmClock, Briefcase, CalendarCheck, CalendarClock, History, Presentation } from "lucide-react";
+import { presentationHref } from "@/lib/presentations";
 import { Badge } from "@/components/admin/ui";
 import Link from "next/link";
 import { RepVisitCard } from "@/components/sales/rep-visit-card";
@@ -73,6 +74,23 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
         )}
         {!overdue.length && !nextOne && <p className="rounded-2xl border border-mist-200 bg-white px-4 py-3 text-[14px] text-graphite-600">No tiene más actividades para hoy.</p>}
       </div>
+
+      {(() => {
+        const decks = data.products.filter((p) => p.active && presentationHref(p));
+        return decks.length ? (
+          <section className="rounded-2xl border border-mist-200 bg-white p-4" data-testid="rep-presentations">
+            <h2 className="text-[13px] font-semibold text-graphite-600">Presentaciones para el cliente</h2>
+            <div className="mt-2.5 grid gap-2">
+              {decks.map((p) => (
+                <a key={p.id} href={presentationHref(p)!} target="_blank" rel="noopener noreferrer" className="flex min-h-[48px] items-center gap-3 rounded-xl border border-mist-200 px-4 text-[15px] font-semibold">
+                  <Presentation className="h-5 w-5 text-brand" strokeWidth={1.75} aria-hidden="true" />
+                  {p.name}
+                </a>
+              ))}
+            </div>
+          </section>
+        ) : null;
+      })()}
 
       <nav className="grid grid-cols-4 gap-1 rounded-xl bg-mist-200/70 p-1" aria-label="Agenda">
         {TABS.map(([k, label]) => (

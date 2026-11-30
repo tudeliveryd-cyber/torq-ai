@@ -1,4 +1,5 @@
-import { ArrowLeft, ExternalLink, MapPin, MessageCircle, Phone } from "lucide-react";
+import { ArrowLeft, ExternalLink, MapPin, MessageCircle, Phone, Presentation } from "lucide-react";
+import { presentationHref } from "@/lib/presentations";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/admin/ui";
@@ -83,10 +84,16 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
               <li key={p.id} className="rounded-xl border border-mist-200 p-3">
                 <p className="font-semibold">{p.name}</p>
                 {p.description && <p className="mt-0.5 text-[13px] text-graphite-600">{p.description}</p>}
-                {p.link && (
-                  <a href={p.link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 text-[14px] font-semibold text-brand">
+                {presentationHref(p) && (
+                  <a href={presentationHref(p)!} target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-graphite text-[15px] font-semibold text-white" data-testid="present-open">
+                    <Presentation className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    Mostrar presentación
+                  </a>
+                )}
+                {p.link && presentationHref(p) !== p.link && (
+                  <a href={p.link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 text-[14px] font-medium text-brand">
                     <ExternalLink className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    Abrir material
+                    Abrir sitio
                   </a>
                 )}
               </li>

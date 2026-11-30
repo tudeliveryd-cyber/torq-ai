@@ -171,3 +171,18 @@ export const DECKS: Deck[] = [
 ];
 
 export const deckOf = (slug: string) => DECKS.find((d) => d.slug === slug) ?? null;
+
+/** Liga um sistema cadastrado à apresentação pronta pelo nome (ex.: "Torq Aí" → TORQ AI, "Guia de Santa Rita" → Guía). */
+export function deckForProduct(name: string): Deck | null {
+  const n = name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (n.includes("torq")) return deckOf("torq-ai");
+  if (n.includes("guia")) return deckOf("guia-santa-rita");
+  if (n.includes("vitrix")) return deckOf("vitrix");
+  return null;
+}
+
+/** Endereço da apresentação de um sistema: a pronta (automática) ou o link colado no cadastro. */
+export function presentationHref(p: { name: string; link: string | null }): string | null {
+  const d = deckForProduct(p.name);
+  return d ? `/presentacion/${d.slug}` : p.link;
+}
