@@ -84,7 +84,7 @@ export async function WorkshopOverview({ supabase, ws, isOwner, canWrite, d, act
         {kpis.map(({ id, label, value, href, tone }) => (
           <Link key={id} href={href} className="rounded-xl border border-mist-200 bg-white px-4 py-3.5 transition-colors hover:border-graphite-500 sm:px-5 sm:py-4" data-testid={`kpi-${id}`}>
             <span className="block text-[12.5px] font-medium leading-snug text-graphite-500">{label}</span>
-            <span className={`mt-1.5 block truncate text-[26px] font-semibold tabular-nums tracking-tight ${tone ?? "text-graphite"}`}>{value}</span>
+            <span className={`mt-1.5 block break-words text-[clamp(18px,5.2vw,26px)] leading-tight font-semibold tabular-nums tracking-tight ${tone ?? "text-graphite"}`}>{value}</span>
           </Link>
         ))}
       </div>
