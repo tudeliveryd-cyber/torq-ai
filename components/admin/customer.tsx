@@ -114,6 +114,7 @@ export type CustomerDraft = { id: string; data: Record<string, unknown> };
 
 export function CreateCustomerForm({ plans, pending }: { plans: PlanOpt[]; pending?: CustomerDraft | null }) {
   const [draftId, setDraftId] = useState(pending?.id ?? "");
+  const [mode, setMode] = useState<"email" | "username">(pending?.data.login_mode === "username" ? "username" : "email");
   const [saved, saveAction] = useActionState<AdminState & { draftId?: string }, FormData>(saveCustomerDraft, {});
   useEffect(() => {
     if (saved.ok && saved.draftId) {
@@ -146,7 +147,7 @@ export function CreateCustomerForm({ plans, pending }: { plans: PlanOpt[]; pendi
     const draft: Record<string, string> = {};
     for (const [k, v] of fd.entries()) if (typeof v === "string" && k !== "password" && k !== "specialties" && k !== "logo_data") draft[k] = v;
     try {
-      const filled = ["name", "email", "phone", "shop_name", "shop_phone", "shop_city"].some((k) => draft[k]?.trim()) || !!logo;
+      const filled = ["name", "email", "username", "phone", "shop_name", "shop_phone", "shop_city"].some((k) => draft[k]?.trim()) || !!logo;
       if (filled) localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, specialties: marked, plan, logo }));
       else localStorage.removeItem(DRAFT_KEY);
     } catch {
@@ -164,6 +165,7 @@ export function CreateCustomerForm({ plans, pending }: { plans: PlanOpt[]; pendi
         }
         if (Array.isArray(d.specialties)) setMarked(d.specialties.filter((x): x is string => typeof x === "string"));
         if (typeof d.plan === "string") setPlan(d.plan);
+        if (d.login_mode === "username") setMode("username");
         if (typeof d.logo === "string") setLogo(d.logo);
         setRestored(true);
       }
@@ -172,7 +174,7 @@ export function CreateCustomerForm({ plans, pending }: { plans: PlanOpt[]; pendi
     }
     ready.current = true;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- só na montagem
-  useEffect(save, [marked, plan, logo]);
+  useEffect(save, [marked, plan, logo, mode]);
   useEffect(() => {
     if (!state.n) return;
     try {
@@ -180,6 +182,7 @@ export function CreateCustomerForm({ plans, pending }: { plans: PlanOpt[]; pendi
     } catch {}
     setRestored(false);
     setDraftId("");
+    setMode("email");
     setLogo("");
     setMarked(["motos", "carros"]);
     setPlan(suggestPlan(plans, ["motos", "carros"]));
@@ -192,6 +195,7 @@ export function CreateCustomerForm({ plans, pending }: { plans: PlanOpt[]; pendi
     setLogo("");
     setMarked(["motos", "carros"]);
     setPlan(suggestPlan(plans, ["motos", "carros"]));
+    setMode("email");
     setRestored(false);
   };
 
@@ -207,11 +211,40 @@ export function CreateCustomerForm({ plans, pending }: { plans: PlanOpt[]; pendi
         <Field label="Nome completo">
           <Input name="name" required minLength={2} maxLength={120} autoComplete="off" />
         </Field>
-        <Field label="E-mail (vai ser o usuário)">
-          <Input name="email" type="email" required maxLength={200} autoComplete="off" />
-        </Field>
-        <Field label="Senha (opcional)" hint="Com senha, você já entra e mostra o sistema. Sem senha, o cliente recebe um link para criar a dele.">
-          <Input name="password" type="text" minLength={8} maxLength={72} autoComplete="new-password" data-testid="customer-password" />
+        <fieldset className="sm:col-span-2">
+          <legend className="text-sm font-medium">Como o cliente vai entrar</legend>
+          <input type="hidden" name="login_mode" value={mode} />
+          <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-mist-200/70 p-1 sm:max-w-md" role="radiogroup">
+            {([["email", "Com e-mail"], ["username", "Sem e-mail (usuário)"]] as const).map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={mode === v}
+                onClick={() => setMode(v)}
+                className={`min-h-[44px] rounded-lg px-2 text-[13px] font-semibold ${mode === v ? "bg-white text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)]" : "text-graphite-600"}`}
+                data-testid={`login-mode-${v}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className={mode === "email" ? "" : "hidden"}>
+          <Field label="E-mail (vai ser o login)">
+            <Input name="email" type="email" required={mode === "email"} maxLength={200} autoComplete="off" />
+          </Field>
+        </div>
+        <div className={mode === "username" ? "" : "hidden"}>
+          <Field label="Usuário" hint="Sem espaços nem acentos. Ex.: procar ou procar.santarita">
+            <Input name="username" required={mode === "username"} minLength={3} maxLength={30} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} data-testid="customer-username" />
+          </Field>
+        </div>
+        <Field
+          label={mode === "username" ? "Senha" : "Senha (opcional)"}
+          hint={mode === "username" ? "Obrigatória sem e-mail. Anote e entregue ao cliente junto com o usuário." : "Com senha, você já entra e mostra o sistema. Sem senha, o cliente recebe um link para criar a dele."}
+        >
+          <Input name="password" type="text" required={mode === "username"} minLength={8} maxLength={72} autoComplete="new-password" data-testid="customer-password" />
         </Field>
         <Field label="WhatsApp do cliente (opcional)" hint="Para abrir a conversa já com o número.">
           <Input name="phone" type="tel" maxLength={30} autoComplete="off" />

@@ -3,9 +3,10 @@ import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { AdminForm, ConfirmAction } from "@/components/admin/forms";
 import { BackLink } from "@/components/app/back-link";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
-import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, resetUserData, setAccountType, setSegment, setSpecialtiesAdmin, setSuspended } from "@/app/actions/admin";
+import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, resetUserData, setAccountType, setCustomerPassword, setSegment, setSpecialtiesAdmin, setSuspended } from "@/app/actions/admin";
 import { AccessLinkForm } from "@/components/admin/customer";
 import { planLabel } from "@/lib/plan-label";
+import { displayLogin, isUsernameEmail } from "@/lib/login-id";
 import { ProgressBar, StepList } from "@/components/admin/progress";
 import { needsHelp, progressSteps, type ProgressRow } from "@/lib/customer-progress";
 import { date, dateTime, methodLabel, money, num, paymentStatusLabel, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
@@ -63,7 +64,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const progRow = ((progRows ?? []) as ProgressRow[])[0];
   const progress = progRow ? progressSteps(progRow) : null;
   return (
-    <AdminPage title={u.full_name || u.email} subtitle={u.email}>
+    <AdminPage title={u.full_name || displayLogin(u.email)} subtitle={isUsernameEmail(u.email) ? `Usuário: ${displayLogin(u.email)} (conta sem e-mail)` : u.email}>
       {ok === "pagamento" && <Alert tone="success">Pagamento confirmado e assinatura atualizada.</Alert>}
       <BackLink href="/admin/usuarios" label="Usuários" />
 
@@ -201,10 +202,22 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-mist-200 bg-white p-6" data-testid="access-section">
           <h2 className="font-semibold">Acesso do cliente</h2>
-          <p className="mt-1 text-sm text-graphite-600">Gera um link para o cliente criar ou trocar a senha, pronto para mandar pelo WhatsApp. Não abra o link você mesmo: ele entra na conta do cliente.</p>
-          <div className="mt-4">
-            <AccessLinkForm user={u.id} />
-          </div>
+          {isUsernameEmail(u.email) ? (
+            <p className="mt-1 text-sm text-graphite-600">Conta sem e-mail: entra com o usuário <b>{displayLogin(u.email)}</b> e a senha. Se esquecer, defina uma nova senha abaixo e passe ao cliente.</p>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-graphite-600">Gera um link para o cliente criar ou trocar a senha, pronto para mandar pelo WhatsApp. Não abra o link você mesmo: ele entra na conta do cliente.</p>
+              <div className="mt-4">
+                <AccessLinkForm user={u.id} />
+              </div>
+            </>
+          )}
+          <AdminForm action={setCustomerPassword} submitLabel="Definir nova senha" variant="secondary" className="mt-5 space-y-3 border-t border-mist-200 pt-4" successText="Senha trocada.">
+            <input type="hidden" name="user" value={u.id} />
+            <Field label="Nova senha" hint="Mínimo 8 caracteres. Passe ao cliente.">
+              <Input name="password" type="text" minLength={8} maxLength={72} required autoComplete="new-password" data-testid="set-password" />
+            </Field>
+          </AdminForm>
         </div>
         <div className="rounded-xl border border-red-200 bg-white p-6" data-testid="reset-section">
           <h2 className="font-semibold">Zerar dados da conta</h2>

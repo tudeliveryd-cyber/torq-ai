@@ -8,7 +8,7 @@ export const authPt = {
   login: {
     title: "Entrar no TORQ AI",
     subtitle: "Acesse seu painel, os veículos e o assistente técnico.",
-    forgot: "Esqueci minha senha",
+    loginId: "E-mail ou usuário", forgot: "Esqueci minha senha",
     submit: "Entrar",
     noAccount: "Ainda não tem conta?",
     create: "Criar conta",
@@ -69,7 +69,7 @@ export const authPt = {
     text: "O Supabase ainda não foi configurado neste servidor. Preencha NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY no arquivo .env.local, conforme o README.",
   },
   errors: {
-    invalidCredentials: "E-mail ou senha incorretos.",
+    invalidCredentials: "E-mail, usuário ou senha incorretos.", usernameNoReset: "Contas com usuário (sem e-mail) não recuperam a senha por e-mail. Peça uma nova senha ao suporte pelo WhatsApp.",
     emailNotConfirmed: "Confirme seu e-mail antes de entrar. Verifique a caixa de entrada.",
     userExists: "Já existe uma conta com este e-mail.",
     weakPassword: "A senha precisa ter pelo menos 8 caracteres.",
@@ -504,7 +504,7 @@ export const appPt = {
     subtitle: "Seus dados, idioma e plano.",
     profile: "Perfil",
     fullName: "Nome completo",
-    email: "E-mail",
+    email: "E-mail", usernameLabel: "Usuário",
     accountType: "Tipo de conta",
     accountTypes: { mechanic: "Mecânico", workshop: "Oficina" } as Record<string, string>,
     accountTypeHint: "Para mudar o tipo de conta, fale com o suporte.",

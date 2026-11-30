@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { displayLogin } from "@/lib/login-id";
 import { Hourglass, MessageCircle, Search } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Badge } from "@/components/admin/ui";
@@ -70,8 +71,8 @@ export default async function TrialsPage({ searchParams }: { searchParams: Promi
               <li key={t.user_id} className="min-w-0 rounded-xl border border-mist-200 bg-white p-5" data-testid="trial-item">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">{t.workshop_name || t.full_name || t.email}</p>
-                    <p className="truncate text-sm text-graphite-600">{[t.workshop_name ? t.full_name : null, t.email].filter(Boolean).join(" · ")}</p>
+                    <p className="truncate font-semibold">{t.workshop_name || t.full_name || displayLogin(t.email)}</p>
+                    <p className="truncate text-sm text-graphite-600">{[t.workshop_name ? t.full_name : null, displayLogin(t.email)].filter(Boolean).join(" · ")}</p>
                   </div>
                   <Badge tone={daysTone(t.days_left)}>{daysText(t.days_left)}</Badge>
                 </div>
