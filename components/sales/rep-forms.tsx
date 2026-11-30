@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { FollowFields, StageFields, stageNeedsFollow } from "@/components/sales/stage-fields";
 import type { Stage } from "@/lib/sales";
-import { reportVisit, rescheduleVisit, type RepState } from "@/app/actions/sales-rep";
+import { createRepVisit, reportVisit, rescheduleVisit, type RepState } from "@/app/actions/sales-rep";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 
@@ -119,6 +119,50 @@ export function RescheduleForm({ token, visit, date, time, minDate }: { token: s
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert tone="success">{state.message}</Alert>}
       <SubmitButton disabled={busy} variant="secondary" className="w-full" data-testid="resched-submit">Reprogramar</SubmitButton>
+    </form>
+  );
+}
+
+/** Nueva visita agendada por el propio vendedor. */
+export function NewVisitForm({ token, minDate, products }: { token: string; minDate: string; products: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [kind, setKind] = useState<"visit" | "call" | "whatsapp">("visit");
+  const [state, action, busy] = useActionState<RepState, FormData>(async (p, fd) => {
+    const r = await createRepVisit(p, fd);
+    if (r.ok && r.newVisitId) router.replace(`/v/${token}/${r.newVisitId}`);
+    return r;
+  }, {});
+  return (
+    <form onSubmit={keepForm(action)} className="space-y-4" data-testid="new-visit-form">
+      <input type="hidden" name="t" value={token} />
+      <Seg name="kind" value={kind} onChange={setKind} options={[["visit", "Visita"], ["call", "Llamada"], ["whatsapp", "WhatsApp"]]} />
+      <Field label="Empresa"><Input name="business_name" required minLength={2} maxLength={160} data-testid="nv-business" /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Fecha"><Input type="date" name="date" min={minDate} defaultValue={minDate} required data-testid="nv-date" /></Field>
+        <Field label="Hora"><Input type="time" name="time" defaultValue="09:00" required data-testid="nv-time" /></Field>
+      </div>
+      <Field label="Contacto (nombre)"><Input name="contact_name" maxLength={120} /></Field>
+      <Field label="Teléfono / WhatsApp"><Input name="contact_phone" type="tel" maxLength={30} /></Field>
+      <Field label="Dirección"><Input name="address" maxLength={240} /></Field>
+      <Field label="Ciudad"><Input name="city" maxLength={80} defaultValue="Santa Rita" /></Field>
+      <Field label="Link del mapa (opcional)"><Input name="maps_url" type="url" maxLength={500} placeholder="https://maps.app.goo.gl/..." /></Field>
+      {products.length > 0 && (
+        <fieldset>
+          <legend className="text-sm font-medium">¿Qué va a presentar?</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {products.map((p) => (
+              <label key={p.id} className="flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-lg border border-mist-200 bg-white px-3 text-[14px] has-[:checked]:border-brand has-[:checked]:bg-brand-soft/50">
+                <input type="checkbox" name="product_ids" value={p.id} className="h-5 w-5 accent-brand" /> {p.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <Field label="Observaciones (opcional)">
+        <textarea name="instructions" rows={2} maxLength={1000} className={area} placeholder="Ej.: el dueño atiende a la tarde." />
+      </Field>
+      {state.error && <Alert>{state.error}</Alert>}
+      <SubmitButton disabled={busy} className="w-full" data-testid="nv-submit">Agendar visita</SubmitButton>
     </form>
   );
 }

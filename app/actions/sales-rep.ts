@@ -132,3 +132,41 @@ export async function rescheduleVisit(_: RepState, fd: FormData): Promise<RepSta
   refresh(token);
   return { ok: true, message: "Reprogramada." };
 }
+
+/** O vendedor agenda uma visita por conta própria (empresa nova no funil, já com ele como responsável). */
+export async function createRepVisit(_: RepState, fd: FormData): Promise<RepState> {
+  const { repFromToken, asuncionInstant } = await import("@/lib/sales");
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const token = String(fd.get("t") ?? "");
+  const rep = await repFromToken(token);
+  const admin = adminClient();
+  if (!rep || !admin) return { error: BAD_LINK };
+  const business = String(fd.get("business_name") ?? "").trim();
+  if (business.length < 2) return { error: "Escriba el nombre de la empresa." };
+  const when = asuncionInstant(String(fd.get("date") ?? ""), String(fd.get("time") ?? ""));
+  if (!when) return { error: "Elija la fecha y el horario." };
+  if (new Date(when).getTime() < Date.now() - 12 * 3600e3) return { error: "La fecha no puede ser de días anteriores." };
+  const mapsRaw = opt(fd, "maps_url", 500);
+  if (mapsRaw && !/^https:\/\/\S+$/.test(mapsRaw)) return { error: "El link del mapa tiene que empezar con https://" };
+  const kind = ["visit", "call", "whatsapp"].includes(String(fd.get("kind"))) ? String(fd.get("kind")) : "visit";
+  const { data: prods } = await admin.from("sales_products").select("id").eq("active", true);
+  const valid = new Set((prods ?? []).map((p) => p.id as string));
+  const products = fd.getAll("product_ids").map(String).filter((x) => valid.has(x));
+  const info = {
+    business_name: business.slice(0, 160), contact_name: opt(fd, "contact_name", 120), contact_phone: opt(fd, "contact_phone", 30),
+    address: opt(fd, "address", 240), city: opt(fd, "city", 80), maps_url: mapsRaw,
+  };
+  const { data: deal, error: e1 } = await admin.from("sales_deals").insert({ ...info, rep_id: rep.id, product_ids: products }).select("id").single();
+  if (e1 || !deal) return { error: "No fue posible guardar. Intente de nuevo." };
+  const { data: visit, error: e2 } = await admin
+    .from("sales_visits")
+    .insert({ ...info, rep_id: rep.id, deal_id: deal.id, kind, scheduled_at: when, product_ids: products, instructions: opt(fd, "instructions", 1000) })
+    .select("id")
+    .single();
+  if (e2 || !visit) return { error: "No fue posible guardar. Intente de nuevo." };
+  const { fmtDateTime } = await import("@/lib/sales-labels");
+  await admin.from("sales_deal_log").insert({ deal_id: deal.id, visit_id: visit.id, actor: "rep", actor_name: rep.name, to_stage: "new", detail: `Agendada por el vendedor · ${fmtDateTime(when, "es")}` });
+  await admin.from("sales_visit_log").insert({ visit_id: visit.id, actor: "rep", actor_name: rep.name, action: "created", detail: "Agendada por el vendedor" });
+  refresh(token);
+  return { ok: true, message: "Visita agendada.", newVisitId: visit.id as string };
+}
