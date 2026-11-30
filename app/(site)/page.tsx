@@ -12,6 +12,10 @@ import {
   FileText,
   History,
   BadgeCheck,
+  CalendarClock,
+  Camera,
+  CheckCircle2,
+  Wallet,
   Headset,
   Layers,
   MapPin,
@@ -34,7 +38,6 @@ import { getPygRate } from "@/lib/currency";
 import { Pricing } from "@/components/site/pricing";
 import { PhoneShot } from "@/components/site/phone-shot";
 import { supportWhatsapp } from "@/lib/support";
-import Image from "next/image";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -210,31 +213,40 @@ export default async function HomePage() {
       </section>
 
       {/* WHATSAPP: orçamento, fotos, cobrança e revisões */}
-      <section id="whatsapp" className="scroll-mt-20 bg-mist py-20 sm:py-28" data-testid="wa-section">
-        <div className="container">
-          <SectionHeading eyebrow={t.wa.eyebrow} title={t.wa.title} subtitle={t.wa.subtitle} center />
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {t.wa.items.map((it) => (
-              <article key={it.title} className="flex flex-col overflow-hidden rounded-2xl border border-mist-200 bg-white" data-reveal>
-                <div className="flex h-[210px] items-center justify-center bg-gradient-to-b from-brand-soft/60 to-white p-4">
-                  <Image src={shot(it.img)} alt="" width={780} height={400} sizes="(min-width: 1024px) 280px, 90vw" className="h-auto max-h-full w-full rounded-lg border border-mist-200 object-contain shadow-card" />
-                </div>
-                <div className="flex-1 p-6">
-                  <h3 className="text-[17px] font-semibold">{it.title}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-graphite-600">{it.text}</p>
-                </div>
-              </article>
-            ))}
+      <section id="whatsapp" className="scroll-mt-20 overflow-hidden bg-mist py-20 sm:py-28" data-testid="wa-section">
+        <div className="container grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr]">
+          <div>
+            <SectionHeading eyebrow={t.wa.eyebrow} title={t.wa.title} subtitle={t.wa.subtitle} />
+            <ol className="mt-10 space-y-6">
+              {t.wa.items.map((it, i) => {
+                const Icon = [CheckCircle2, Camera, Wallet, CalendarClock][i] ?? CheckCircle2;
+                return (
+                  <li key={it.title} className="flex gap-4" data-reveal>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep text-accent">
+                      <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <span>
+                      <span className="block text-[17px] font-semibold">{it.title}</span>
+                      <span className="mt-1 block text-[15px] leading-relaxed text-graphite-600">{it.text}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href="#planos" size="lg">
+                {t.nav.pricing}
+                <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </ButtonLink>
+              <ButtonLink href={demoHref} size="lg" variant="secondary">
+                <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                {t.hero.demo}
+              </ButtonLink>
+            </div>
           </div>
-          <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-            <ButtonLink href="#planos" size="lg">
-              {t.nav.pricing}
-              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </ButtonLink>
-            <ButtonLink href={demoHref} size="lg" variant="secondary">
-              <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              {t.hero.demo}
-            </ButtonLink>
+          <div className="relative flex justify-center" data-reveal>
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[75%] w-[75%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/20 blur-3xl" aria-hidden="true" />
+            <PhoneShot src={shot("hero-presupuesto")} alt={t.hero.shotQuote} className="relative w-[250px] sm:w-[280px]" />
           </div>
         </div>
       </section>

@@ -1,6 +1,7 @@
 import Link from "@/components/app/app-link";
-import { AlertCircle, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, FileClock, PackageCheck, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { AlertCircle, CalendarDays, CalendarPlus, FilePlus2, UserPlus, CheckCircle2, ChevronRight, ClipboardList, FileClock, PackageCheck, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ButtonLink } from "@/components/ui/button";
 import { addDays, localDay, shopMoney, shopVehicleLabel, workshopTz, zonedToUtc, type Workshop } from "@/lib/workshop";
 import type { getDictionary } from "@/lib/i18n/server";
 
@@ -8,7 +9,7 @@ type D = Awaited<ReturnType<typeof getDictionary>>["t"]["app"]["dashboard"]["ove
 type Row = { id: string; number: number; status: string; quote_status?: string | null; clients: { name: string } | null; shop_vehicles: { make: string; model: string; year: number | null; plate: string | null } | null };
 
 /** Painel da oficina: números do dia e o que precisa de atenção (a partir das OS, agenda e cobranças). */
-export async function WorkshopOverview({ supabase, ws, isOwner, d, locale }: { supabase: SupabaseClient; ws: Workshop; isOwner: boolean; d: D; locale: "pt" | "es" }) {
+export async function WorkshopOverview({ supabase, ws, isOwner, canWrite, d, actions, locale }: { supabase: SupabaseClient; ws: Workshop; isOwner: boolean; canWrite: boolean; d: D; actions: { newOrder: string; newClient: string; schedule: string }; locale: "pt" | "es" }) {
   const tz = workshopTz(ws.country);
   const today = localDay(new Date(), tz);
   const [{ data: open }, { count: todayCount }, rec] = await Promise.all([
@@ -59,13 +60,20 @@ export async function WorkshopOverview({ supabase, ws, isOwner, d, locale }: { s
 
   return (
     <section className="space-y-4" data-testid="workshop-overview">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{d.title}</h2>
         <Link href="/oficina" className="tap inline-flex items-center gap-1 text-sm font-medium text-brand hover:text-brand-dark">
           <Wrench className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           {d.shop}
         </Link>
       </div>
+      {canWrite && (
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" data-testid="quick-actions">
+          <ButtonLink href="/oficina/os/nova" size="sm" className="h-auto min-h-[44px] flex-col gap-1 py-2 text-xs sm:flex-row sm:text-sm"><FilePlus2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{actions.newOrder}</ButtonLink>
+          <ButtonLink href="/oficina/clientes/novo" size="sm" variant="secondary" className="h-auto min-h-[44px] flex-col gap-1 py-2 text-xs sm:flex-row sm:text-sm"><UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{actions.newClient}</ButtonLink>
+          <ButtonLink href="/oficina/agenda" size="sm" variant="ghost" className="h-auto min-h-[44px] flex-col gap-1 border border-mist-200 bg-white py-2 text-xs sm:flex-row sm:text-sm"><CalendarPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{actions.schedule}</ButtonLink>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map(({ id, label, value, Icon, href, tone }) => (
           <Link key={id} href={href} className="group rounded-xl border border-mist-200 bg-white p-4 transition-colors hover:border-graphite-500 sm:p-5" data-testid={`kpi-${id}`}>
