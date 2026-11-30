@@ -2,12 +2,13 @@
 
 import { PasswordInput } from "@/components/ui/password-input";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useKeepFormValues } from "@/lib/use-keep-form-values";
 import clsx from "clsx";
 import { Bike, Building2, Car, Check, MailCheck, Tractor, Truck, Wrench, type LucideIcon } from "lucide-react";
 import { SPECIALTIES, segmentFor, type Specialty } from "@/lib/specialties";
 
+const LAST_LOGIN_KEY = "torq-ultimo-login";
 const SPECIALTY_ICONS: Record<Specialty, LucideIcon> = { motos: Bike, carros: Car, caminhoes: Truck, maquinas: Tractor };
 import { requestPasswordReset, signIn, signUp, updatePassword, type AuthState } from "@/app/actions/auth";
 import { Alert, Field, Input } from "@/components/ui/field";
@@ -58,10 +59,28 @@ function GoogleButton({ t, next }: { t: T; next: string }) {
 
 export function LoginForm({ t, next, google, linkError, sessionEnded }: { t: T; next: string; google: boolean; linkError?: boolean; sessionEnded?: boolean }) {
   const [state, action] = useActionState<AuthState, FormData>(signIn, {});
+  // Lembra o último e-mail ou usuário neste aparelho (nunca a senha): depois de sair, é só tocar na senha
+  const idRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    try {
+      const last = localStorage.getItem(LAST_LOGIN_KEY);
+      if (last && idRef.current && !idRef.current.value) idRef.current.value = last;
+    } catch {}
+  }, []);
   return (
     <>
       {google && <GoogleButton t={t} next={next} />}
-      <form action={action} className="space-y-5" noValidate>
+      <form
+        action={action}
+        className="space-y-5"
+        noValidate
+        onSubmit={() => {
+          try {
+            const v = idRef.current?.value.trim();
+            if (v) localStorage.setItem(LAST_LOGIN_KEY, v.slice(0, 200));
+          } catch {}
+        }}
+      >
         <input type="hidden" name="next" value={next} />
         {state.error && <Alert>{t.errors[state.error]}</Alert>}
         {!state.error && linkError && <Alert>{t.errors.linkInvalid}</Alert>}
@@ -71,7 +90,7 @@ export function LoginForm({ t, next, google, linkError, sessionEnded }: { t: T; 
           </p>
         )}
         <Field label={t.login.loginId}>
-          <Input name="email" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required defaultValue={state.email} />
+          <Input ref={idRef} name="email" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required defaultValue={state.email} data-testid="login-id" />
         </Field>
         <Field label={t.password}>
           <PasswordInput name="password" autoComplete="current-password" required />
