@@ -108,6 +108,42 @@ export function Deck({ deck, whatsapp, plans, back, lang = "es", slug }: { deck:
                   ))}
                 </div>
               )}
+              {s.chips && (
+                <div className="flex flex-wrap gap-2">
+                  {s.chips.map((c) => <span key={c} className="rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-2 text-[14px] text-white/90">{c}</span>)}
+                </div>
+              )}
+              {s.cards && (
+                <div className="space-y-3" data-testid="deck-cards">
+                  {s.cards.map((c) => (
+                    <div key={c.title} className={clsx("rounded-2xl border p-4", c.highlight ? "border-[#FFC21A]/70 bg-[#FFC21A]/[0.06]" : "border-white/10 bg-white/[0.04]")}>
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <p className="text-[17px] font-semibold">{c.title}</p>
+                        {c.price && <p className="text-[16px] font-semibold text-[#FFC21A]">{c.price}</p>}
+                      </div>
+                      {c.note && <p className="mt-0.5 text-right text-[12px] text-white/55">{c.note}</p>}
+                      <ul className="mt-2.5 space-y-1.5">
+                        {c.items.map((it) => (
+                          <li key={it} className="flex items-start gap-2 text-[14px] leading-snug text-white/85">
+                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FFC21A]" strokeWidth={2} aria-hidden="true" />
+                            {it}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {s.faq && (
+                <dl className="space-y-2.5">
+                  {s.faq.map((f) => (
+                    <div key={f.q} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                      <dt className="text-[15px] font-semibold">{f.q}</dt>
+                      <dd className="mt-1 text-[14px] leading-snug text-white/75">{f.a}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               {s.kind === "plans" && plans && (
                 <div className="space-y-2" data-testid="deck-plans">
                   {plans.map((p) => (
