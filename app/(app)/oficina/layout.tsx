@@ -52,13 +52,13 @@ export default async function WorkshopLayout({ children }: { children: React.Rea
   }
 
   const nav = [
-    { href: "/oficina", label: w.nav.home },
-    { href: "/oficina/clientes", label: w.nav.clients },
-    { href: "/oficina/os", label: w.nav.orders },
-    { href: "/oficina/agenda", label: w.nav.agenda },
+    { href: "/oficina", label: w.nav.home, icon: "home" },
+    { href: "/oficina/clientes", label: w.nav.clients, icon: "clients" },
+    { href: "/oficina/os", label: w.nav.orders, short: w.nav.ordersShort, icon: "orders" },
+    { href: "/oficina/agenda", label: w.nav.agenda, icon: "agenda" },
     // Relatórios financeiros: somente o responsável
-    ...(mine?.role === "owner" ? [{ href: "/oficina/relatorios", label: w.nav.reports }] : []),
-    { href: "/oficina/configuracoes", label: w.nav.settings },
+    ...(mine?.role === "owner" ? [{ href: "/oficina/relatorios", label: w.nav.reports, icon: "reports" }] : []),
+    { href: "/oficina/configuracoes", label: w.nav.settings, icon: "settings" },
   ];
 
   return (

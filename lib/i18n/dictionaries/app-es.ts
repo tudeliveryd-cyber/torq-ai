@@ -406,7 +406,7 @@ export const appEs: typeof appPt = {
     contact: "Contactar al soporte",
   },
   workshop: {
-    nav: { home: "Panel", clients: "Clientes", orders: "Órdenes de servicio", agenda: "Agenda", reports: "Informes", settings: "Configuración" },
+    nav: { ordersShort: "Órdenes", home: "Panel", clients: "Clientes", orders: "Órdenes de servicio", agenda: "Agenda", reports: "Informes", settings: "Configuración" },
     title: "Taller",
     planRequired: "El área de taller forma parte de todos los planes. Elija un plan en Cuenta > Suscripción.",
     planRequiredHeavy: "El área de taller forma parte de todos los planes. Elija un plan en Cuenta > Suscripción.",

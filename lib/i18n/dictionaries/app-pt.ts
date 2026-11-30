@@ -405,7 +405,7 @@ export const appPt = {
     contact: "Fale com o suporte",
   },
   workshop: {
-    nav: { home: "Painel", clients: "Clientes", orders: "Ordens de serviço", agenda: "Agenda", reports: "Relatórios", settings: "Configurações" },
+    nav: { ordersShort: "Ordens", home: "Painel", clients: "Clientes", orders: "Ordens de serviço", agenda: "Agenda", reports: "Relatórios", settings: "Configurações" },
     title: "Oficina",
     planRequired: "A área da oficina faz parte de todos os planos. Escolha um plano em Conta > Assinatura.",
     planRequiredHeavy: "A área da oficina faz parte de todos os planos. Escolha um plano em Conta > Assinatura.",
