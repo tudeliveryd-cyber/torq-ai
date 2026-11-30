@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Agenda de visitas · Araújo Tech",
+  title: { absolute: "Agenda de visitas · Araújo Tech Sistemas" },
+  description: "Sus visitas del día, las presentaciones de cada sistema y el registro de cada venta.",
+  openGraph: {
+    title: "Agenda de visitas · Araújo Tech Sistemas",
+    description: "Sus visitas del día, las presentaciones de cada sistema y el registro de cada venta.",
+    siteName: "Araújo Tech Sistemas",
+    locale: "es_PY",
+    type: "website",
+  },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
