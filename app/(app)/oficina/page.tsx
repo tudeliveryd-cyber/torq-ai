@@ -109,7 +109,7 @@ export default async function WorkshopHome() {
         {stats.map((s, i) => (
           <div key={s.label} className={`rounded-xl border border-mist-200 bg-white px-4 py-3.5 sm:px-5 sm:py-4 ${stats.length === 3 && i === 2 ? "col-span-2 flex items-center justify-between sm:col-span-1 sm:block" : ""}`}>
             <dt className="text-[12.5px] font-medium leading-snug text-graphite-500">{s.label}</dt>
-            <dd className={`truncate text-[26px] font-semibold tabular-nums tracking-tight ${stats.length === 3 && i === 2 ? "sm:mt-1.5" : "mt-1.5"}`}>{s.value}</dd>
+            <dd className={`break-words text-[clamp(18px,5.2vw,26px)] leading-tight font-semibold tabular-nums tracking-tight ${stats.length === 3 && i === 2 ? "sm:mt-1.5" : "mt-1.5"}`}>{s.value}</dd>
           </div>
         ))}
       </dl>
