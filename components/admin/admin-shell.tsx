@@ -136,7 +136,7 @@ export function AdminShell({ email, children, alerts }: { email: string; childre
         </div>
       )}
 
-      <main className="lg:pl-64">
+      <main className="min-w-0 overflow-x-clip lg:pl-64">
         {banner}
         {children}
       </main>

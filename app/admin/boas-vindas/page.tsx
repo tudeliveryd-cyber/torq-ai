@@ -32,7 +32,7 @@ export default async function WelcomePage() {
             <CopyText text={kit.whatsapp} label="Copiar mensagem" />
           </div>
           <p className="mt-1 text-xs text-graphite-500">Assunto para e-mail: {kit.emailSubject}</p>
-          <pre className="mt-4 whitespace-pre-wrap rounded-lg bg-mist p-4 font-sans text-sm leading-relaxed">{kit.whatsapp}</pre>
+          <pre className="mt-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-mist p-4 font-sans text-sm leading-relaxed">{kit.whatsapp}</pre>
         </section>
       ))}
     </AdminPage>
