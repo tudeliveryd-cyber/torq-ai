@@ -47,8 +47,8 @@ export interface HelpContent {
 
 /** PDFs do Manual Oficial, um por idioma: cada usuário recebe o do idioma da sua conta. */
 export const MANUALS = {
-  es: { print: "/manual/TORQ_AI_MANUAL_OFICIAL_DE_USUARIO_ES.pdf", mobile: "/manual/TORQ_AI_MANUAL_OFICIAL_DE_USUARIO_ES_CELULAR.pdf" },
-  pt: { print: "/manual/TORQ_AI_MANUAL_OFICIAL_DO_USUARIO_PT.pdf", mobile: "/manual/TORQ_AI_MANUAL_OFICIAL_DO_USUARIO_PT_CELULAR.pdf" },
+  es: { print: "/manual/TORQ_AI_MANUAL_OFICIAL_DE_USUARIO_ES.pdf", mobile: "/manual/TORQ_AI_MANUAL_OFICIAL_DE_USUARIO_ES_CELULAR.pdf", booklet: "/manual/TORQ_AI_MANUAL_ES_IMPRENTA_A5.pdf" },
+  pt: { print: "/manual/TORQ_AI_MANUAL_OFICIAL_DO_USUARIO_PT.pdf", mobile: "/manual/TORQ_AI_MANUAL_OFICIAL_DO_USUARIO_PT_CELULAR.pdf", booklet: "/manual/TORQ_AI_MANUAL_PT_GRAFICA_A5.pdf" },
 } as const;
 export function manualFor(locale: string) {
   return locale === "es" ? MANUALS.es : MANUALS.pt;

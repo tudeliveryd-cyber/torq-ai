@@ -22,6 +22,8 @@ export default async function WelcomePage() {
           <a href={MANUALS.pt.print} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Português · imprimir</a>
           <a href={MANUALS.es.mobile} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Espanhol · celular</a>
           <a href={MANUALS.es.print} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Espanhol · imprimir</a>
+          <a href={MANUALS.pt.booklet} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Gráfica A5 · português</a>
+          <a href={MANUALS.es.booklet} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Gráfica A5 · espanhol</a>
           <a href="/ajuda" target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3.5 hover:border-graphite-500">Central de ajuda</a>
         </div>
       </section>
