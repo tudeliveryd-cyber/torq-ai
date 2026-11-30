@@ -209,6 +209,18 @@ async function auth(req, res, url) {
     const { rows } = await pool.query("select * from auth.users where id=$1", [adminUser[1]]);
     return rows[0] ? send(res, 200, userJson(rows[0])) : send(res, 404, { code: 404, error_code: "user_not_found", msg: "User not found" });
   }
+  if (adminUser && req.method === "PUT") {
+    if (!isService(req)) return send(res, 401, { code: 401, error_code: "no_authorization", msg: "service key required" });
+    const { rows } = await pool.query("update auth.users set encrypted_password = coalesce($2, encrypted_password) where id=$1 returning *", [adminUser[1], body.password ?? null]);
+    return rows[0] ? send(res, 200, userJson(rows[0])) : send(res, 404, { code: 404, error_code: "user_not_found", msg: "User not found" });
+  }
+  if (path === "/admin/users" && req.method === "GET") {
+    if (!isService(req)) return send(res, 401, { code: 401, error_code: "no_authorization", msg: "service key required" });
+    const per = Math.min(1000, Number(url.searchParams.get("per_page") || 50));
+    const page = Math.max(1, Number(url.searchParams.get("page") || 1));
+    const { rows } = await pool.query("select * from auth.users order by email limit $1 offset $2", [per, (page - 1) * per]);
+    return send(res, 200, { users: rows.map(userJson), aud: "authenticated" });
+  }
   // Admin: criar usuário sem senha e gerar link de acesso (auth.admin.createUser / generateLink)
   if (path === "/admin/users" && req.method === "POST") {
     if (!isService(req)) return send(res, 401, { code: 401, error_code: "no_authorization", msg: "service key required" });

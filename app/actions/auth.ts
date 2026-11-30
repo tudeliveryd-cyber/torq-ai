@@ -12,6 +12,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { parseSpecialties, segmentFor } from "@/lib/specialties";
 import { emailSchema, mapAuthError, passwordSchema, safeNext, type AuthErrorKey } from "@/lib/validations/auth";
+import { isUsernameEmail, loginFromInput } from "@/lib/login-id";
 
 export interface AuthState {
   error?: AuthErrorKey;
@@ -30,14 +31,16 @@ async function origin() {
 
 export async function signIn(_: AuthState, formData: FormData): Promise<AuthState> {
   if (!isSupabaseConfigured) return { error: "generic" };
-  const email = emailSchema.safeParse(formData.get("email"));
+  // Aceita e-mail ou usuário (contas sem e-mail criadas pelo administrador)
+  const typed = String(formData.get("email") ?? "").trim();
+  const login = loginFromInput(typed);
   const password = z.string().min(1).safeParse(formData.get("password"));
-  if (!email.success) return { error: "invalidEmail" };
-  if (!password.success) return { error: "invalidCredentials" };
+  if (!login) return { error: "invalidEmail", email: typed };
+  if (!password.success) return { error: "invalidCredentials", email: typed };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: email.data, password: password.data });
-  if (error) return { error: mapAuthError(error), email: email.data };
+  const { error } = await supabase.auth.signInWithPassword({ email: login, password: password.data });
+  if (error) return { error: mapAuthError(error), email: typed };
 
   redirect(safeNext(formData.get("next")));
 }
@@ -95,6 +98,9 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
 
 export async function requestPasswordReset(_: AuthState, formData: FormData): Promise<AuthState> {
   if (!isSupabaseConfigured) return { error: "generic" };
+  // Conta com usuário (sem e-mail): não há para onde mandar o link
+  const typed = String(formData.get("email") ?? "").trim();
+  if (typed && (!typed.includes("@") || isUsernameEmail(typed))) return { error: "usernameNoReset", email: typed };
   const email = emailSchema.safeParse(formData.get("email"));
   if (!email.success) return { error: "invalidEmail" };
 

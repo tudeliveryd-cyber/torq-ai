@@ -70,8 +70,8 @@ export function LoginForm({ t, next, google, linkError, sessionEnded }: { t: T; 
             {t.login.sessionEnded}
           </p>
         )}
-        <Field label={t.email}>
-          <Input name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state.email} />
+        <Field label={t.login.loginId}>
+          <Input name="email" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required defaultValue={state.email} />
         </Field>
         <Field label={t.password}>
           <PasswordInput name="password" autoComplete="current-password" required />

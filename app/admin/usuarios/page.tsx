@@ -1,4 +1,5 @@
 import Link from "@/components/app/app-link";
+import { displayLogin } from "@/lib/login-id";
 import { Clock3, UserPlus } from "lucide-react";
 import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { dateTime, date, num, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
@@ -59,7 +60,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           <tr key={r.id} className="hover:bg-mist/40">
             <td className="px-4 py-3">
               <Link href={`/admin/usuarios/${r.id}`} className="font-medium text-brand hover:text-brand-dark">{r.full_name || "—"}</Link>
-              <span className="block text-xs text-graphite-500">{r.email}</span>
+              <span className="block text-xs text-graphite-500">{displayLogin(r.email)}</span>
               {r.suspended && <Badge tone="bad">Suspenso</Badge>}
             </td>
             <td className="px-4 py-3">{r.account_type === "workshop" ? "Oficina" : "Mecânico"}</td>

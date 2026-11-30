@@ -304,6 +304,13 @@ export async function setSpecialtiesAdmin(_: AdminState, fd: FormData): Promise<
  */
 export async function createCustomer(_: AdminState, fd: FormData): Promise<AdminState> {
   const { supabase, user: me } = await requireAdmin();
+  // Cliente sem e-mail: entra com usuário e senha (o login interno usa um endereço que nunca recebe mensagens)
+  const { usernameEmail, usernameSchema } = await import("@/lib/login-id");
+  const usernameMode = fd.get("login_mode") === "username";
+  const uParsed = usernameMode ? usernameSchema.safeParse(fd.get("username")) : null;
+  if (usernameMode && !uParsed?.success) return fail("Usuário inválido: use de 3 a 30 letras, números, ponto ou hífen, sem espaços (ex.: procar).");
+  const username = uParsed?.success ? uParsed.data : null;
+  if (usernameMode && String(fd.get("password") ?? "").length < 8) return fail("Sem e-mail, a senha é obrigatória (mínimo 8 caracteres).");
   const parsed = z
     .object({
       name: z.string().trim().min(2).max(120),
@@ -319,7 +326,7 @@ export async function createCustomer(_: AdminState, fd: FormData): Promise<Admin
     })
     .safeParse({
       name: fd.get("name"),
-      email: fd.get("email"),
+      email: usernameMode ? usernameEmail(username ?? "x") : fd.get("email"),
       phone: fd.get("phone") || undefined,
       country: fd.get("country"),
       locale: fd.get("locale"),
@@ -349,7 +356,7 @@ export async function createCustomer(_: AdminState, fd: FormData): Promise<Admin
   });
   if (error || !created.user) {
     const m = `${error?.message ?? ""} ${(error as { code?: string } | null)?.code ?? ""}`.toLowerCase();
-    if (m.includes("already") || m.includes("exists") || m.includes("registered")) return fail("Já existe uma conta com este e-mail. Procure o cliente na lista de usuários.");
+    if (m.includes("already") || m.includes("exists") || m.includes("registered")) return fail(usernameMode ? "Esse usuário já existe. Escolha outro (ex.: acrescente a cidade: procar.santarita)." : "Já existe uma conta com este e-mail. Procure o cliente na lista de usuários.");
     console.error("[TORQ AI] admin criar cliente:", error?.message);
     return fail("Não foi possível criar a conta.");
   }
@@ -369,7 +376,7 @@ export async function createCustomer(_: AdminState, fd: FormData): Promise<Admin
     const currency = d.country === "BR" ? "BRL" : d.country === "PY" ? "PYG" : "USD";
     const { data: shop, error: wErr } = await admin
       .from("workshops")
-      .insert({ owner_id: id, name: shopName, phone: opt("shop_phone", 30), city: opt("shop_city", 80), email: d.email.slice(0, 120), country: d.country, currency, specialties })
+      .insert({ owner_id: id, name: shopName, phone: opt("shop_phone", 30), city: opt("shop_city", 80), email: usernameMode ? null : d.email.slice(0, 120), country: d.country, currency, specialties })
       .select("id")
       .single();
     if (wErr || !shop) {
@@ -402,7 +409,7 @@ export async function createCustomer(_: AdminState, fd: FormData): Promise<Admin
   revalidatePath("/admin/usuarios");
   revalidatePath("/admin/usuarios/pendentes");
   revalidatePath("/admin");
-  if (d.password) return { ok: true, userId: id, message: `Conta criada.${planNote} Já pode entrar com o e-mail e a senha que você definiu.` };
+  if (d.password) return { ok: true, userId: id, message: username ? `Conta criada.${planNote} Para entrar: usuário ${username} e a senha que você definiu.` : `Conta criada.${planNote} Já pode entrar com o e-mail e a senha que você definiu.` };
   if (!link) return { ok: true, userId: id, message: `Conta criada.${planNote} Não foi possível gerar o link agora: abra a página do cliente e gere o link de acesso.` };
   return { ok: true, userId: id, message: `Conta criada.${planNote}`, link, waText: accessMessage(d.name, d.email, link, d.locale), waPhone: d.phone, waCountry: d.country };
 }
@@ -427,6 +434,49 @@ export async function newAccessLink(_: AdminState, fd: FormData): Promise<AdminS
  * veículos, consultas, relatórios, fotos e gravações; na oficina do responsável, clientes, ordens, agenda e fotos.
  * Os dados da oficina (nome, logo, equipe) continuam. Opcionalmente zera o contador de consultas.
  */
+
+type AdminDb = NonNullable<ReturnType<(typeof import("@/lib/supabase/admin"))["adminClient"]>>;
+/** Apaga os dados de uso de uma conta (veículos, consultas, arquivos e, na oficina dela, clientes, ordens e agenda). */
+async function wipeUserData(admin: AdminDb, user: string, usage: boolean) {
+  const step = async (label: string, run: () => PromiseLike<{ error: { message: string } | null }>) => {
+    const { error } = await run();
+    if (error) throw new Error(`${label}: ${error.message}`);
+  };
+    // 1) Oficina do responsável: fotos das ordens, ordens (itens e pagamentos vão junto), agenda, veículos e clientes
+  const { data: shops } = await admin.from("workshops").select("id").eq("owner_id", user);
+  const ids = (shops ?? []).map((w: { id: string }) => w.id);
+  if (ids.length) {
+    for (let i = 0; i < 50; i++) {
+      const { data: photos } = await admin.from("service_order_photos").select("id, storage_path").in("workshop_id", ids).limit(200);
+      if (!photos?.length) break;
+      await admin.storage.from("order-photos").remove(photos.map((p: { storage_path: string }) => p.storage_path));
+      await step("fotos", () => admin.from("service_order_photos").delete().in("id", photos.map((p: { id: string }) => p.id)));
+    }
+    await step("ordens", () => admin.from("service_orders").delete().in("workshop_id", ids));
+    await step("agenda", () => admin.from("appointments").delete().in("workshop_id", ids));
+    await step("veículos da oficina", () => admin.from("shop_vehicles").delete().in("workshop_id", ids));
+    await step("clientes", () => admin.from("clients").delete().in("workshop_id", ids));
+  }
+  // 2) Fotos e gravações do assistente (arquivo e registro)
+  const { removeAttachments } = await import("@/lib/media/server");
+  for (let i = 0; i < 50; i++) {
+    const { data: files } = await admin.from("attachments").select("id, storage_path, uploaded").eq("user_id", user).limit(200);
+    if (!files?.length) break;
+    await removeAttachments(admin, files);
+    await step("arquivos", () => admin.from("attachments").delete().in("id", files.map((f: { id: string }) => f.id)));
+  }
+  // 3) Consultas (mensagens e relatórios vão junto) e veículos
+  await step("consultas", () => admin.from("conversations").delete().eq("user_id", user));
+  await step("mensagens", () => admin.from("messages").delete().eq("user_id", user));
+  await step("relatórios", () => admin.from("reports").delete().eq("user_id", user));
+  await step("veículos", () => admin.from("vehicles").delete().eq("user_id", user));
+  // 4) Contador de consultas (opcional)
+  if (usage) {
+    await step("contador", () => admin.from("usage_events").delete().eq("user_id", user));
+    await step("contador da equipe", () => admin.from("usage_events").delete().eq("billed_to", user));
+  }
+}
+
 export async function resetUserData(_: AdminState, fd: FormData): Promise<AdminState> {
   const { user: me } = await requireAdmin();
   const user = String(fd.get("user") ?? "");
@@ -436,44 +486,8 @@ export async function resetUserData(_: AdminState, fd: FormData): Promise<AdminS
   const { adminClient } = await import("@/lib/supabase/admin");
   const admin = adminClient();
   if (!admin) return fail("Configuração do servidor incompleta (chave secreta do Supabase).");
-  const step = async (label: string, run: () => PromiseLike<{ error: { message: string } | null }>) => {
-    const { error } = await run();
-    if (error) throw new Error(`${label}: ${error.message}`);
-  };
   try {
-    // 1) Oficina do responsável: fotos das ordens, ordens (itens e pagamentos vão junto), agenda, veículos e clientes
-    const { data: shops } = await admin.from("workshops").select("id").eq("owner_id", user);
-    const ids = (shops ?? []).map((w: { id: string }) => w.id);
-    if (ids.length) {
-      for (let i = 0; i < 50; i++) {
-        const { data: photos } = await admin.from("service_order_photos").select("id, storage_path").in("workshop_id", ids).limit(200);
-        if (!photos?.length) break;
-        await admin.storage.from("order-photos").remove(photos.map((p: { storage_path: string }) => p.storage_path));
-        await step("fotos", () => admin.from("service_order_photos").delete().in("id", photos.map((p: { id: string }) => p.id)));
-      }
-      await step("ordens", () => admin.from("service_orders").delete().in("workshop_id", ids));
-      await step("agenda", () => admin.from("appointments").delete().in("workshop_id", ids));
-      await step("veículos da oficina", () => admin.from("shop_vehicles").delete().in("workshop_id", ids));
-      await step("clientes", () => admin.from("clients").delete().in("workshop_id", ids));
-    }
-    // 2) Fotos e gravações do assistente (arquivo e registro)
-    const { removeAttachments } = await import("@/lib/media/server");
-    for (let i = 0; i < 50; i++) {
-      const { data: files } = await admin.from("attachments").select("id, storage_path, uploaded").eq("user_id", user).limit(200);
-      if (!files?.length) break;
-      await removeAttachments(admin, files);
-      await step("arquivos", () => admin.from("attachments").delete().in("id", files.map((f: { id: string }) => f.id)));
-    }
-    // 3) Consultas (mensagens e relatórios vão junto) e veículos
-    await step("consultas", () => admin.from("conversations").delete().eq("user_id", user));
-    await step("mensagens", () => admin.from("messages").delete().eq("user_id", user));
-    await step("relatórios", () => admin.from("reports").delete().eq("user_id", user));
-    await step("veículos", () => admin.from("vehicles").delete().eq("user_id", user));
-    // 4) Contador de consultas (opcional)
-    if (usage) {
-      await step("contador", () => admin.from("usage_events").delete().eq("user_id", user));
-      await step("contador da equipe", () => admin.from("usage_events").delete().eq("billed_to", user));
-    }
+    await wipeUserData(admin, user, usage);
   } catch (e) {
     const { logEvent } = await import("@/lib/log");
     await logEvent("error", "admin_reset_user", (e as Error).message, { user, by: me.id });
@@ -486,7 +500,7 @@ export async function resetUserData(_: AdminState, fd: FormData): Promise<AdminS
 
 /* ---------------- Cadastros pendentes (Novo cliente salvo para terminar depois) ---------------- */
 
-const DRAFT_FIELDS = ["name", "email", "phone", "country", "locale", "type", "plan", "interval", "periods", "shop_name", "shop_phone", "shop_city"] as const;
+const DRAFT_FIELDS = ["login_mode", "username", "name", "email", "phone", "country", "locale", "type", "plan", "interval", "periods", "shop_name", "shop_phone", "shop_city"] as const;
 
 /** Guarda o formulário de Novo cliente como pendente (nunca a senha). Pode ser retomado de qualquer aparelho. */
 export async function saveCustomerDraft(_: AdminState, fd: FormData): Promise<AdminState & { draftId?: string }> {
@@ -500,8 +514,8 @@ export async function saveCustomerDraft(_: AdminState, fd: FormData): Promise<Ad
   data.specialties = parseSpecialties(fd.getAll("specialties"));
   const logo = String(fd.get("logo_data") ?? "");
   if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo) && logo.length < 420_000) data.logo = logo;
-  if (!data.name && !data.email && !data.shop_name) return fail("Preencha pelo menos o nome, o e-mail ou o nome da oficina.");
-  const label = String(data.shop_name ?? data.name ?? data.email).slice(0, 160);
+  if (!data.name && !data.email && !data.shop_name && !data.username) return fail("Preencha pelo menos o nome, o e-mail ou o nome da oficina.");
+  const label = String(data.shop_name ?? data.name ?? data.email ?? data.username).slice(0, 160);
   const id = String(fd.get("draft_id") ?? "");
   if (uuid.safeParse(id).success) {
     const { error } = await supabase.from("admin_customer_drafts").update({ data, label, updated_at: new Date().toISOString() }).eq("id", id);
@@ -530,4 +544,103 @@ export async function removeCustomerDraft(id: string) {
   const fd = new FormData();
   fd.set("id", id);
   return deleteCustomerDraft({}, fd);
+}
+
+/** Define uma nova senha para o cliente (ex.: conta sem e-mail que esqueceu a senha). */
+export async function setCustomerPassword(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { user: me } = await requireAdmin();
+  const user = String(fd.get("user") ?? "");
+  const password = String(fd.get("password") ?? "");
+  if (!uuid.safeParse(user).success) return fail("Usuário inválido.");
+  if (password.length < 8 || password.length > 72) return fail("A senha precisa ter de 8 a 72 caracteres.");
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  if (!admin) return fail("Configuração do servidor incompleta (chave secreta do Supabase).");
+  const { error } = await admin.auth.admin.updateUserById(user, { password });
+  if (error) return fail("Não foi possível trocar a senha.");
+  const { logEvent } = await import("@/lib/log");
+  await logEvent("info", "admin_set_password", "senha definida pelo administrador", { user, by: me.id });
+  return { ok: true, message: "Senha trocada. Passe a nova senha ao cliente." };
+}
+
+/* ---------------- Conta de demonstração (painel pronto para mostrar nas oficinas) ---------------- */
+
+/** A conta de demonstração é marcada com user_metadata.demo = true. */
+export async function findDemoUser(): Promise<{ id: string; email: string; locale?: string } | null> {
+  await requireAdmin();
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  if (!admin) return null;
+  for (let page = 1; page <= 10; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data?.users?.length) break;
+    const u = data.users.find((x) => (x.user_metadata as { demo?: boolean } | null)?.demo === true);
+    if (u) return { id: u.id, email: u.email ?? "", locale: (u.user_metadata as { locale?: string }).locale };
+    if (data.users.length < 1000) break;
+  }
+  return null;
+}
+
+/** Cria a conta de demonstração com usuário e senha, plano completo por 1 ano (cortesia) e dados de exemplo. */
+export async function createDemoAccount(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase, user: me } = await requireAdmin();
+  const { usernameEmail, usernameSchema } = await import("@/lib/login-id");
+  const u = usernameSchema.safeParse(fd.get("username"));
+  const password = String(fd.get("password") ?? "");
+  const locale = fd.get("locale") === "pt" ? "pt" : "es";
+  const shop = String(fd.get("shop_name") ?? "").trim().slice(0, 120) || "Taller San Miguel";
+  if (!u.success) return fail("Usuário inválido: de 3 a 30 letras, números, ponto ou hífen, sem espaços (ex.: demo.torq).");
+  if (password.length < 8 || password.length > 72) return fail("A senha precisa ter de 8 a 72 caracteres.");
+  if (await findDemoUser()) return fail("A conta de demonstração já existe. Use Restaurar dados.");
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  if (!admin) return fail("Configuração do servidor incompleta (chave secreta do Supabase).");
+  const specialties = ["motos", "carros", "caminhoes", "maquinas"];
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email: usernameEmail(u.data),
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: "Carlos Benítez", account_type: "workshop", segment: "heavy", locale, specialties, demo: true },
+  });
+  if (error || !created.user) {
+    const m = (error?.message ?? "").toLowerCase();
+    return fail(m.includes("already") || m.includes("exists") || m.includes("registered") ? "Esse usuário já existe. Escolha outro." : "Não foi possível criar a conta de demonstração.");
+  }
+  const id = created.user.id;
+  const { error: pErr } = await supabase.rpc("admin_grant_plan", { p_user: id, p_plan: "business_total", p_interval: "year", p_periods: 1, p_note: "Conta de demonstração" });
+  if (pErr) return fail("Conta criada, mas o plano não foi aplicado. Aplique o BUSINESS TOTAL na página da conta e toque em Restaurar dados.");
+  try {
+    const { seedDemo } = await import("@/lib/demo-seed");
+    await seedDemo(admin, id, shop);
+  } catch (e) {
+    const { logEvent } = await import("@/lib/log");
+    await logEvent("error", "admin_demo", (e as Error).message, { user: id, by: me.id });
+    return fail("A conta foi criada, mas os dados de exemplo não terminaram. Toque em Restaurar dados.");
+  }
+  const { logEvent } = await import("@/lib/log");
+  await logEvent("info", "admin_demo", "conta de demonstração criada", { user: id, by: me.id });
+  revalidatePath("/admin/demonstracao");
+  return { ok: true, userId: id, message: `Pronto. Entre com o usuário ${u.data} e a senha que você definiu.` };
+}
+
+/** Apaga o que foi feito na demonstração e coloca os dados de exemplo de novo (conta, senha, plano e oficina continuam). */
+export async function restoreDemoData(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { user: me } = await requireAdmin();
+  void fd;
+  const demo = await findDemoUser();
+  if (!demo) return fail("Não há conta de demonstração.");
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  if (!admin) return fail("Configuração do servidor incompleta (chave secreta do Supabase).");
+  try {
+    await wipeUserData(admin, demo.id, true);
+    const { seedDemo } = await import("@/lib/demo-seed");
+    await seedDemo(admin, demo.id, "Taller San Miguel");
+  } catch (e) {
+    const { logEvent } = await import("@/lib/log");
+    await logEvent("error", "admin_demo", (e as Error).message, { user: demo.id, by: me.id });
+    return fail("A restauração parou no meio. Tente de novo.");
+  }
+  revalidatePath("/admin/demonstracao");
+  return { ok: true, message: "Dados de demonstração restaurados." };
 }

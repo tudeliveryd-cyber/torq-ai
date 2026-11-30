@@ -2,6 +2,7 @@ import "server-only";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/env";
 import { formatPyg, formatUsd } from "@/lib/config/plans";
+import { isUsernameEmail } from "@/lib/login-id";
 
 /**
  * E-mails transacionais ao cliente (Resend). Só funciona com RESEND_API_KEY configurada no servidor;
@@ -12,7 +13,8 @@ export const emailEnabled = () => Boolean(process.env.RESEND_API_KEY);
 
 export async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
-  if (!key || !to) return false;
+  // Contas sem e-mail (usuário criado pelo admin): endereço interno, nunca recebe mensagens
+  if (!key || !to || isUsernameEmail(to)) return false;
   const from = process.env.NOTIFY_FROM || "TORQ AI <no-reply@torqaiassist.com>";
   try {
     const res = await fetch(process.env.RESEND_API_URL || "https://api.resend.com/emails", {

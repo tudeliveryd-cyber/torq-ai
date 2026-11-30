@@ -9,7 +9,7 @@ export const authEs: typeof authPt = {
   login: {
     title: "Ingresar a TORQ AI",
     subtitle: "Acceda a su panel, los vehículos y el asistente técnico.",
-    forgot: "Olvidé mi contraseña",
+    loginId: "Correo electrónico o usuario", forgot: "Olvidé mi contraseña",
     submit: "Ingresar",
     noAccount: "¿Todavía no tiene cuenta?",
     create: "Crear cuenta",
@@ -70,7 +70,7 @@ export const authEs: typeof authPt = {
     text: "Supabase todavía no fue configurado en este servidor. Complete NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en el archivo .env.local, según el README.",
   },
   errors: {
-    invalidCredentials: "Correo o contraseña incorrectos.",
+    invalidCredentials: "Correo, usuario o contraseña incorrectos.", usernameNoReset: "Las cuentas con usuario (sin correo) no recuperan la contraseña por correo. Pida una nueva contraseña al soporte por WhatsApp.",
     emailNotConfirmed: "Confirme su correo antes de ingresar. Revise la bandeja de entrada.",
     userExists: "Ya existe una cuenta con este correo.",
     weakPassword: "La contraseña debe tener al menos 8 caracteres.",
@@ -505,7 +505,7 @@ export const appEs: typeof appPt = {
     subtitle: "Sus datos, idioma y plan.",
     profile: "Perfil",
     fullName: "Nombre completo",
-    email: "Correo electrónico",
+    email: "Correo electrónico", usernameLabel: "Usuario",
     accountType: "Tipo de cuenta",
     accountTypes: { mechanic: "Mecánico", workshop: "Taller" } as Record<string, string>,
     accountTypeHint: "Para cambiar el tipo de cuenta, contacte al soporte.",

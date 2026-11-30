@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { displayLogin } from "@/lib/login-id";
 import Link from "@/components/app/app-link";
 import clsx from "clsx";
 import { MessageCircle } from "lucide-react";
@@ -193,7 +194,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                     plan: planName(pending.plan_id),
                     interval: b.intervals[pending.billing_interval],
                     amount: priceOf(pendingPayment.amount, pendingPayment.currency),
-                    email: user.email ?? "",
+                    email: displayLogin(user.email),
                   }),
                 )}`}
                 target="_blank"
@@ -255,7 +256,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   {whatsapp && (
                     <a
                       href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
-                        fmt(b.extras.proofMessage, { name: packName(pendingExtra.pack_id), amount: priceOf(pendingExtra.amount, pendingExtra.currency), email: user.email ?? "" }),
+                        fmt(b.extras.proofMessage, { name: packName(pendingExtra.pack_id), amount: priceOf(pendingExtra.amount, pendingExtra.currency), email: displayLogin(user.email) }),
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"

@@ -1,5 +1,6 @@
 "use client";
 
+import { displayLogin, isUsernameEmail } from "@/lib/login-id";
 import { useActionState } from "react";
 import { useKeepFormValues } from "@/lib/use-keep-form-values";
 import { updateAccount, type AccountState } from "@/app/actions/account";
@@ -32,8 +33,8 @@ export function AccountForm({
         <Field label={t.fullName}>
           <Input name="fullName" defaultValue={profile.full_name} maxLength={120} autoComplete="name" required />
         </Field>
-        <Field label={t.email}>
-          <Input value={email} disabled readOnly />
+        <Field label={isUsernameEmail(email) ? t.usernameLabel : t.email}>
+          <Input value={displayLogin(email)} disabled readOnly />
         </Field>
         <Field label={t.accountType} hint={t.accountTypeHint}>
           <Input value={t.accountTypes[profile.account_type] ?? t.accountTypes.mechanic} disabled readOnly />

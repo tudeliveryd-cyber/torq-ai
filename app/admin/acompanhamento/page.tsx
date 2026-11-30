@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { displayLogin } from "@/lib/login-id";
 import { Search, UserCheck } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Badge } from "@/components/admin/ui";
@@ -80,8 +81,8 @@ export default async function FollowUpPage({ searchParams }: { searchParams: Pro
               <li key={u.id} className="min-w-0 rounded-xl border border-mist-200 bg-white p-5" data-testid="follow-item">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">{byUser.get(u.id)?.workshop_name || u.full_name || u.email}</p>
-                    <p className="truncate text-sm text-graphite-600">{u.email}</p>
+                    <p className="truncate font-semibold">{byUser.get(u.id)?.workshop_name || u.full_name || displayLogin(u.email)}</p>
+                    <p className="truncate text-sm text-graphite-600">{displayLogin(u.email)}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     {needsHelp(steps!) && <Badge tone="warn">Precisa de ajuda</Badge>}
