@@ -393,9 +393,14 @@ export async function createCustomer(_: AdminState, fd: FormData): Promise<Admin
 
   const { accessLink, accessMessage } = await import("@/lib/access-link");
   const link = d.password ? null : await accessLink(d.email, d.locale);
+  // Contato para oferecer o plano depois (só o admin vê) e pendente concluído
+  if (d.phone) await supabase.from("admin_customer_contacts").upsert({ user_id: id, phone: d.phone, country: d.country });
+  const draftId = String(fd.get("draft_id") ?? "");
+  if (uuid.safeParse(draftId).success) await supabase.from("admin_customer_drafts").delete().eq("id", draftId);
   const { logEvent } = await import("@/lib/log");
   await logEvent("info", "admin_create_customer", "conta criada pelo administrador", { user: id, by: me.id });
   revalidatePath("/admin/usuarios");
+  revalidatePath("/admin/usuarios/pendentes");
   revalidatePath("/admin");
   if (d.password) return { ok: true, userId: id, message: `Conta criada.${planNote} Já pode entrar com o e-mail e a senha que você definiu.` };
   if (!link) return { ok: true, userId: id, message: `Conta criada.${planNote} Não foi possível gerar o link agora: abra a página do cliente e gere o link de acesso.` };
@@ -477,4 +482,52 @@ export async function resetUserData(_: AdminState, fd: FormData): Promise<AdminS
   const { logEvent } = await import("@/lib/log");
   await logEvent("info", "admin_reset_user", "dados da conta zerados pelo administrador", { user, by: me.id, usage });
   return { ...done([`/admin/usuarios/${user}`, "/admin/usuarios", "/admin"]), message: "Pronto: os dados foram zerados. A conta, o plano e a oficina continuam." };
+}
+
+/* ---------------- Cadastros pendentes (Novo cliente salvo para terminar depois) ---------------- */
+
+const DRAFT_FIELDS = ["name", "email", "phone", "country", "locale", "type", "plan", "interval", "periods", "shop_name", "shop_phone", "shop_city"] as const;
+
+/** Guarda o formulário de Novo cliente como pendente (nunca a senha). Pode ser retomado de qualquer aparelho. */
+export async function saveCustomerDraft(_: AdminState, fd: FormData): Promise<AdminState & { draftId?: string }> {
+  const { supabase } = await requireAdmin();
+  const data: Record<string, unknown> = {};
+  for (const k of DRAFT_FIELDS) {
+    const v = String(fd.get(k) ?? "").trim().slice(0, 200);
+    if (v) data[k] = v;
+  }
+  const { parseSpecialties } = await import("@/lib/specialties");
+  data.specialties = parseSpecialties(fd.getAll("specialties"));
+  const logo = String(fd.get("logo_data") ?? "");
+  if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo) && logo.length < 420_000) data.logo = logo;
+  if (!data.name && !data.email && !data.shop_name) return fail("Preencha pelo menos o nome, o e-mail ou o nome da oficina.");
+  const label = String(data.shop_name ?? data.name ?? data.email).slice(0, 160);
+  const id = String(fd.get("draft_id") ?? "");
+  if (uuid.safeParse(id).success) {
+    const { error } = await supabase.from("admin_customer_drafts").update({ data, label, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) return fail("Não foi possível salvar o pendente.");
+    revalidatePath("/admin/usuarios/pendentes");
+    return { ok: true, message: "Pendente atualizado.", draftId: id };
+  }
+  const { data: row, error } = await supabase.from("admin_customer_drafts").insert({ data, label }).select("id").single();
+  if (error || !row) return fail(error?.message.includes("admin_customer_drafts") || error?.code === "42P01" ? "Falta rodar a migração 23 no Supabase." : "Não foi possível salvar o pendente.");
+  revalidatePath("/admin/usuarios/pendentes");
+  revalidatePath("/admin");
+  return { ok: true, message: "Salvo como pendente.", draftId: row.id };
+}
+
+export async function deleteCustomerDraft(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return fail("Pendente inválido.");
+  const { error } = await supabase.from("admin_customer_drafts").delete().eq("id", id);
+  if (error) return fail("Não foi possível excluir.");
+  return done(["/admin/usuarios/pendentes", "/admin"]);
+}
+
+/** Excluir um pendente (botão com confirmação na lista). */
+export async function removeCustomerDraft(id: string) {
+  const fd = new FormData();
+  fd.set("id", id);
+  return deleteCustomerDraft({}, fd);
 }

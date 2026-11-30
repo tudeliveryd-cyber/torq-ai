@@ -7,6 +7,9 @@ import clsx from "clsx";
 import {
   ArrowLeft,
   ArrowUpRight,
+  Clock3,
+  Hourglass,
+  UserCheck,
   BarChart3,
   BookOpen,
   CreditCard,
@@ -23,7 +26,10 @@ import { LogoV2 } from "@/components/brand/logo-v2";
 
 const items = [
   { href: "/admin", label: "Visão geral", Icon: BarChart3, exact: true },
-  { href: "/admin/usuarios", label: "Usuários", Icon: Users },
+  { href: "/admin/usuarios", label: "Usuários", Icon: Users, exclude: "/admin/usuarios/pendentes" },
+  { href: "/admin/usuarios/pendentes", label: "Pendentes", Icon: Clock3 },
+  { href: "/admin/testes", label: "Testes", Icon: Hourglass },
+  { href: "/admin/acompanhamento", label: "Acompanhamento", Icon: UserCheck },
   { href: "/admin/assinaturas", label: "Assinaturas", Icon: CreditCard },
   { href: "/admin/cobrancas", label: "Cobranças", Icon: Receipt },
   { href: "/admin/planos", label: "Planos", Icon: Layers },
@@ -42,29 +48,34 @@ export interface AdminAlerts {
   tickets: number;
   /** Cadastros dos últimos 7 dias ainda sem plano. */
   signups?: number;
+  /** Testes que terminam em até 3 dias. */
+  trials?: number;
+  /** Cadastros pendentes (Novo cliente salvo para terminar depois). */
+  drafts?: number;
 }
 
 export function AdminShell({ email, children, alerts }: { email: string; children: ReactNode; alerts?: AdminAlerts }) {
-  const badge: Record<string, number> = { "/admin/cobrancas": alerts?.payments ?? 0, "/admin/suporte": alerts?.tickets ?? 0, "/admin/usuarios": alerts?.signups ?? 0 };
-  const total = (alerts?.payments ?? 0) + (alerts?.tickets ?? 0) + (alerts?.signups ?? 0);
+  const badge: Record<string, number> = { "/admin/cobrancas": alerts?.payments ?? 0, "/admin/suporte": alerts?.tickets ?? 0, "/admin/usuarios": alerts?.signups ?? 0, "/admin/testes": alerts?.trials ?? 0, "/admin/usuarios/pendentes": alerts?.drafts ?? 0 };
+  const total = (alerts?.payments ?? 0) + (alerts?.tickets ?? 0) + (alerts?.signups ?? 0) + (alerts?.trials ?? 0);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  const active = (href: string, exact?: boolean, exclude?: string) =>
+    exact ? pathname === href : (pathname === href || pathname.startsWith(`${href}/`)) && !(exclude && pathname.startsWith(exclude));
 
   const nav = (
     <nav className="space-y-1 p-3" aria-label="Administração">
-      {items.map(({ href, label, Icon, exact }) => (
+      {items.map(({ href, label, Icon, exact, exclude }: { href: string; label: string; Icon: typeof Users; exact?: boolean; exclude?: string }) => (
         <Link
           key={href}
           href={href}
           onClick={() => setOpen(false)}
-          aria-current={active(href, exact) ? "page" : undefined}
+          aria-current={active(href, exact, exclude) ? "page" : undefined}
           className={clsx(
             "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
-            active(href, exact) ? "bg-white/[0.08] text-white" : "text-white/60 hover:bg-white/[0.04] hover:text-white",
+            active(href, exact, exclude) ? "bg-white/[0.08] text-white" : "text-white/60 hover:bg-white/[0.04] hover:text-white",
           )}
         >
-          <Icon className={clsx("h-[18px] w-[18px]", active(href, exact) && "text-brand")} strokeWidth={1.75} aria-hidden="true" />
+          <Icon className={clsx("h-[18px] w-[18px]", active(href, exact, exclude) && "text-brand")} strokeWidth={1.75} aria-hidden="true" />
           {label}
           {badge[href] > 0 && (
             <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-graphite" data-testid={`admin-badge-${href.split("/").pop()}`} aria-label={`${badge[href]} pendente(s)`}>
@@ -76,7 +87,7 @@ export function AdminShell({ email, children, alerts }: { email: string; childre
     </nav>
   );
   const banner =
-    alerts && (alerts.payments > 0 || alerts.tickets > 0 || (alerts.signups ?? 0) > 0) ? (
+    alerts && (alerts.payments > 0 || alerts.tickets > 0 || (alerts.signups ?? 0) > 0 || (alerts.trials ?? 0) > 0) ? (
       <div className="border-b border-accent/40 bg-accent/15 px-4 py-2.5 text-sm text-graphite sm:px-6" role="status" data-testid="admin-alert">
         <span className="font-semibold">Atenção:</span>{" "}
         {[
@@ -93,6 +104,11 @@ export function AdminShell({ email, children, alerts }: { email: string; childre
           (alerts.signups ?? 0) > 0 && (
             <Link key="s" href="/admin/usuarios" className="underline" data-testid="admin-alert-signups">
               {alerts.signups} cadastro(s) novo(s) sem plano
+            </Link>
+          ),
+          (alerts.trials ?? 0) > 0 && (
+            <Link key="tr" href="/admin/testes?f=vencendo" className="underline" data-testid="admin-alert-trials">
+              {alerts.trials === 1 ? "1 teste termina" : `${alerts.trials} testes terminam`} em até 3 dias
             </Link>
           ),
         ]

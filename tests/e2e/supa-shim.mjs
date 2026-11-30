@@ -191,7 +191,7 @@ async function auth(req, res, url) {
     const grant = url.searchParams.get("grant_type");
     let row;
     if (grant === "password") {
-      ({ rows: [row] } = await pool.query("select * from auth.users where email=$1 and encrypted_password=$2", [body.email, body.password]));
+      ({ rows: [row] } = await pool.query("update auth.users set last_sign_in_at = now() where email=$1 and encrypted_password=$2 returning *", [body.email, body.password]));
       if (!row) return send(res, 400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
     } else if (grant === "refresh_token") {
       const id = refreshTokens.get(body.refresh_token);

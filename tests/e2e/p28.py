@@ -39,7 +39,7 @@ with sync_playwright() as p:
     record(A,"Carros + Caminhões sugere TORQ MULTI", f.locator("[data-testid=customer-plan]").input_value()=="multi", f.locator("[data-testid=customer-plan]").input_value())
     f.locator("input[value=motos]").check()
     f.locator("select[name=plan]").select_option("moto_carro")
-    f.locator("button[type=submit]").click()
+    f.locator("button[type=submit]").first.click()
     pg.wait_for_selector("[data-testid=access-result]",timeout=20000)
     link=pg.locator("[data-testid=access-link]").inner_text().strip()
     href=pg.locator("[data-testid=access-whatsapp]").get_attribute("href"); txt=urllib.parse.unquote(href.split("text=",1)[1])
@@ -56,7 +56,7 @@ with sync_playwright() as p:
     f.locator("[data-testid=shop-name]").fill("Taller Pedro"); f.locator("input[name=shop_city]").fill("Santa Rita")
     from PIL import Image as _I; _I.new("RGB",(1200,600),"#7A1FD1").save("/tmp/logo28.png")
     f.locator("[data-testid=shop-logo-file]").set_input_files("/tmp/logo28.png"); pg.wait_for_selector("[data-testid=shop-logo-preview]",timeout=10000)
-    f.locator("button[type=submit]").click(); pg.wait_for_timeout(4000)
+    f.locator("button[type=submit]").first.click(); pg.wait_for_timeout(4000)
     pid0=sql("select id from auth.users where email='pedro@taller.test'").splitlines()[0]
     shop=sql(f"select w.name||'|'||coalesce(w.city,'')||'|'||w.currency||'|'||(select count(*) from workshop_logos l where l.workshop_id=w.id)||'|'||(select count(*) from workshop_members m where m.workshop_id=w.id and m.role='owner') from workshops w where owner_id='{pid0}'")
     record(A,"Oficina criada com nome, cidade, moeda, logo e dono", shop.strip()=="Taller Pedro|Santa Rita|PYG|1|1" and "Oficina criada" in body(pg), shop)
@@ -75,7 +75,7 @@ with sync_playwright() as p:
     record(A,"Depois de criar, o formulário volta limpo", pg.evaluate("localStorage.getItem('torq-admin-novo-cliente')") is None, str(pg.evaluate("localStorage.getItem('torq-admin-novo-cliente')"))[:80])
     # repetir o e-mail
     pg.goto(BASE+"/admin/usuarios/novo",wait_until="networkidle")
-    f=pg.locator("[data-testid=create-customer]"); f.locator("input[name=name]").fill("Juan"); f.locator("input[name=email]").fill("juan@tallerjuan.test"); f.locator("button[type=submit]").click(); pg.wait_for_timeout(2500)
+    f=pg.locator("[data-testid=create-customer]"); f.locator("input[name=name]").fill("Juan"); f.locator("input[name=email]").fill("juan@tallerjuan.test"); f.locator("button[type=submit]").first.click(); pg.wait_for_timeout(2500)
     record(A,"E-mail repetido avisa", "Já existe uma conta" in body(pg), "")
     # cliente abre o link (outro aparelho)
     c2=ctx(b,390,844,locale="es-PY",mobile=True); q=c2.new_page()
