@@ -39,10 +39,13 @@ export async function signIn(_: AuthState, formData: FormData): Promise<AuthStat
   if (!password.success) return { error: "invalidCredentials", email: typed };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: login, password: password.data });
+  const { data: signed, error } = await supabase.auth.signInWithPassword({ email: login, password: password.data });
   if (error) return { error: mapAuthError(error), email: typed };
 
-  redirect(safeNext(formData.get("next")));
+  // Equipe comercial (ex.: o sócio) entra direto no Comercial
+  const next = safeNext(formData.get("next"));
+  if (signed.user?.user_metadata?.sales_only === true && !next.startsWith("/comercial")) redirect("/comercial/funil");
+  redirect(next);
 }
 
 const signUpSchema = z.object({

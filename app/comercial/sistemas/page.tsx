@@ -1,7 +1,7 @@
 import { AdminPage, Badge } from "@/components/admin/ui";
 import { AdminForm } from "@/components/admin/forms";
 import { Field, Input, Select } from "@/components/ui/field";
-import { requireAdmin } from "@/lib/admin";
+import { requireSales } from "@/lib/sales-auth";
 import { saveProduct } from "@/app/actions/sales";
 import type { SalesProduct } from "@/lib/sales";
 
@@ -29,7 +29,7 @@ function ProductFields({ p }: { p?: SalesProduct }) {
 }
 
 export default async function SalesProducts() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const { data } = await supabase.from("sales_products").select("*").order("sort").order("name");
   const items = (data ?? []) as SalesProduct[];
   return (
@@ -43,7 +43,7 @@ export default async function SalesProducts() {
           <details key={p.id} className="rounded-xl border border-mist-200 bg-white p-4">
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
               <span className="font-semibold">{p.name}</span>
-              {!p.active && <Badge>Oculto</Badge>}
+              <span className="flex gap-1">{p.demo && <Badge tone="warn">Exemplo</Badge>}{!p.active && <Badge>Oculto</Badge>}</span>
             </summary>
             {p.description && <p className="mt-2 text-sm text-graphite-600">{p.description}</p>}
             <div className="mt-3"><AdminForm action={saveProduct} submitLabel="Salvar"><ProductFields p={p} /></AdminForm></div>

@@ -1,17 +1,20 @@
 import clsx from "clsx";
-import { AlarmClock, CalendarCheck, CalendarClock, History } from "lucide-react";
+import { AlarmClock, Briefcase, CalendarCheck, CalendarClock, History } from "lucide-react";
+import { Badge } from "@/components/admin/ui";
 import Link from "next/link";
 import { RepVisitCard } from "@/components/sales/rep-visit-card";
 import { RepInvalid } from "@/components/sales/rep-invalid";
 import { repFromToken, todayAsuncion, asuncionParts } from "@/lib/sales";
 import { chainDates, chainOf, repData } from "@/lib/sales-data";
-import { fmtDateShort, fmtDayLong } from "@/lib/sales-labels";
+import { STAGE, fmtDateShort, fmtDateTime, fmtDayLong, fmtGs, stageTone } from "@/lib/sales-labels";
+import { STAGES } from "@/lib/sales";
 
 export const dynamic = "force-dynamic";
 
 const TABS = [
   ["hoy", "Hoy", CalendarCheck],
   ["proximas", "Próximas", CalendarClock],
+  ["negocios", "Negocios", Briefcase],
   ["historial", "Historial", History],
 ] as const;
 
@@ -36,7 +39,7 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
     const { last } = chainDates(chainOf(v, visits));
     return last ? fmtDateShort(last, "es") : null;
   };
-  const counts = { hoy: todayList.length + overdue.filter((v) => asuncionParts(v.scheduled_at).date < today).length, proximas: upcoming.length, historial: history.length };
+  const counts = { hoy: todayList.length + overdue.filter((v) => asuncionParts(v.scheduled_at).date < today).length, proximas: upcoming.length, historial: history.length, negocios: data.deals.filter((d) => d.stage !== "won" && d.stage !== "lost").length };
 
   // Agrupa as próximas por dia
   const byDay = new Map<string, typeof upcoming>();
@@ -71,12 +74,12 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
         {!overdue.length && !nextOne && <p className="rounded-2xl border border-mist-200 bg-white px-4 py-3 text-[14px] text-graphite-600">No tiene más actividades para hoy.</p>}
       </div>
 
-      <nav className="grid grid-cols-3 gap-1 rounded-xl bg-mist-200/70 p-1" aria-label="Agenda">
+      <nav className="grid grid-cols-4 gap-1 rounded-xl bg-mist-200/70 p-1" aria-label="Agenda">
         {TABS.map(([k, label]) => (
           <Link
             key={k}
             href={`/v/${token}?tab=${k}`}
-            className={clsx("flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg text-[14px] font-semibold", tab === k ? "bg-white text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)]" : "text-graphite-600")}
+            className={clsx("flex min-h-[44px] items-center justify-center gap-1 rounded-lg text-[13px] font-semibold", tab === k ? "bg-white text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)]" : "text-graphite-600")}
             data-testid={`rep-tab-${k}`}
           >
             {label}
@@ -105,6 +108,36 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
             </div>
           ))}
           {!upcoming.length && <Empty text="No hay actividades en los próximos días." />}
+        </section>
+      )}
+      {tab === "negocios" && (
+        <section className="space-y-5" data-testid="rep-deals">
+          {STAGES.map((st) => {
+            const list = data.deals.filter((d) => d.stage === st);
+            if (!list.length) return null;
+            return (
+              <div key={st} className="space-y-2.5">
+                <h2 className="text-[13px] font-semibold text-graphite-600">{STAGE.es[st]} <span className="tabular-nums text-graphite-500">{list.length}</span></h2>
+                {list.map((d) => {
+                  const dv = visits.filter((x) => x.deal_id === d.id);
+                  const nxt = dv.find((x) => x.status === "scheduled");
+                  const target = nxt ?? dv[dv.length - 1];
+                  return (
+                    <Link key={d.id} href={target ? `/v/${token}/${target.id}` : `/v/${token}`} className="block rounded-2xl border border-mist-200 bg-white p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold">{d.business_name}</p>
+                        <Badge tone={stageTone(d.stage)}>{STAGE.es[d.stage]}</Badge>
+                      </div>
+                      <p className="mt-1 text-[13px] text-graphite-600">
+                        {d.stage === "won" ? `Cerrado ${d.won_at ? fmtDateShort(d.won_at, "es") : ""}${d.won_amount ? ` · ${fmtGs(d.won_amount)}` : ""}` : d.stage === "lost" ? `Motivo: ${d.lost_reason ?? "—"}` : nxt ? `Próximo contacto: ${fmtDateTime(nxt.scheduled_at, "es")}` : "Sin próximo contacto"}
+                      </p>
+                    </Link>
+                  );
+                })}
+              </div>
+            );
+          })}
+          {!data.deals.length && <Empty text="Todavía no tiene negocios asignados." />}
         </section>
       )}
       {tab === "historial" && (

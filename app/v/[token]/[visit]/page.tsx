@@ -5,8 +5,8 @@ import { Badge } from "@/components/admin/ui";
 import { RepInvalid } from "@/components/sales/rep-invalid";
 import { ReportForm, RescheduleForm } from "@/components/sales/rep-forms";
 import { asuncionParts, mapsLink, repFromToken, todayAsuncion } from "@/lib/sales";
-import { chainDates, chainOf, logsOf, repData } from "@/lib/sales-data";
-import { ACTION, INTEREST, KIND, STATUS, fmtDateShort, fmtDateTime, fmtDayLong, fmtTime, interestTone, statusTone } from "@/lib/sales-labels";
+import { chainDates, chainOf, dealLogsOf, logsOf, repData } from "@/lib/sales-data";
+import { ACTION, INTEREST, KIND, STAGE, STATUS, stageTone, fmtDateShort, fmtDateTime, fmtDayLong, fmtTime, interestTone, statusTone } from "@/lib/sales-labels";
 import { waLink } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,8 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
   if (!data || !v) notFound();
   const chain = chainOf(v, data.visits);
   const { last, next } = chainDates(chain);
-  const logs = await logsOf(chain.map((x) => x.id));
+  const deal = v.deal_id ? data.deals.find((d) => d.id === v.deal_id) ?? null : null;
+  const [logs, dealLogs] = await Promise.all([logsOf(chain.map((x) => x.id)), deal ? dealLogsOf([deal.id]) : Promise.resolve([])]);
   const products = data.products.filter((p) => v.product_ids.includes(p.id));
   const map = mapsLink(v);
   const { date, time } = asuncionParts(v.scheduled_at);
@@ -38,6 +39,7 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
           <Badge tone={statusTone(v.status)}>{STATUS.es[v.status]}</Badge>
           <Badge>{KIND.es[v.kind]}</Badge>
           {v.parent_id && <Badge tone="brand">Retorno</Badge>}
+          {deal && <span data-testid="deal-stage"><Badge tone={stageTone(deal.stage)}>{STAGE.es[deal.stage]}</Badge></span>}
         </div>
         <h1 className="h-display mt-3 text-[22px] leading-tight" data-testid="visit-title">{v.business_name}</h1>
         <p className="mt-1 text-[15px] text-graphite-600">{fmtDayLong(v.scheduled_at, "es")} · {fmtTime(v.scheduled_at)}</p>
@@ -102,7 +104,7 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
             </p>
           )}
           <div className="mt-4">
-            <ReportForm token={token} visit={v.id} minDate={today} defaults={{ interest: v.interest, notes: v.result_notes }} />
+            <ReportForm token={token} visit={v.id} minDate={today} defaults={{ interest: v.interest, notes: v.result_notes }} dealStage={deal?.stage ?? null} products={data.products.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))} />
           </div>
         </section>
       )}
@@ -124,7 +126,13 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
                 <Link href={`/v/${token}/${x.id}`} className="text-[14px] font-semibold">{KIND.es[x.kind]} · {fmtDateTime(x.scheduled_at, "es")}</Link>
                 <Badge tone={statusTone(x.status)}>{STATUS.es[x.status]}</Badge>
               </div>
-              {x.interest && <p className="mt-1"><Badge tone={interestTone(x.interest)}>{INTEREST.es[x.interest]}</Badge></p>}
+              {(x.interest || x.did_demo || x.sent_proposal) && (
+                <p className="mt-1 flex flex-wrap gap-1.5">
+                  {x.interest && <Badge tone={interestTone(x.interest)}>{INTEREST.es[x.interest]}</Badge>}
+                  {x.did_demo && <Badge>Demostración</Badge>}
+                  {x.sent_proposal && <Badge>Propuesta enviada</Badge>}
+                </p>
+              )}
               {x.result_notes && <p className="mt-1.5 whitespace-pre-line text-[14px] text-graphite">{x.result_notes}</p>}
               <ul className="mt-2 space-y-1 border-t border-mist-200 pt-2 text-[12px] text-graphite-500">
                 {logs.filter((l) => l.visit_id === x.id).map((l) => (
@@ -134,6 +142,16 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
             </li>
           ))}
         </ol>
+        {dealLogs.some((l) => l.to_stage) && (
+          <div className="mt-4 border-t border-mist-200 pt-3" data-testid="deal-stage-history">
+            <h3 className="text-[13px] font-semibold text-graphite-600">Etapas del negocio</h3>
+            <ul className="mt-2 space-y-1 text-[12px] text-graphite-500">
+              {dealLogs.filter((l) => l.to_stage).map((l) => (
+                <li key={l.id}>{fmtDateTime(l.created_at, "es")} · {l.detail}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
     </div>
   );

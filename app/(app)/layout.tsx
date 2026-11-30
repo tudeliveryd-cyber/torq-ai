@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import Link from "@/components/app/app-link";
 import { AppShell } from "@/components/app/app-shell";
 import { fmt } from "@/lib/i18n/format";
@@ -11,6 +12,8 @@ export const metadata: Metadata = { robots: { index: false } };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // Acesso só do Comercial (ex.: o sócio): não usa o aplicativo das oficinas
+  if (user.user_metadata?.sales_only === true) redirect("/comercial/funil");
   const supabase = await createClient();
 
   // Assinatura: situação conferida a cada tela. Se o período pago terminou (ou está perto de terminar

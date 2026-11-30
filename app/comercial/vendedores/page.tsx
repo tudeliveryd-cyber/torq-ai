@@ -2,7 +2,7 @@ import { AdminPage, Badge } from "@/components/admin/ui";
 import { AdminForm, ConfirmAction } from "@/components/admin/forms";
 import { RepLinkForm } from "@/components/admin/sales-forms";
 import { Field, Input, Select } from "@/components/ui/field";
-import { requireAdmin } from "@/lib/admin";
+import { requireSales } from "@/lib/sales-auth";
 import { revokeRepLinkById, saveRep } from "@/app/actions/sales";
 import type { SalesRep } from "@/lib/sales";
 import { fmtDateShort } from "@/lib/sales-labels";
@@ -28,7 +28,7 @@ function RepFields({ r }: { r?: SalesRep }) {
 }
 
 export default async function SalesReps() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const { data } = await supabase.from("sales_reps").select("*").order("active", { ascending: false }).order("name");
   const reps = (data ?? []) as SalesRep[];
   const now = Date.now();
@@ -61,7 +61,7 @@ export default async function SalesReps() {
                 </div>
                 {r.active && <RepLinkForm id={r.id} phone={r.phone} hasLink={!!valid} />}
                 <div className="flex flex-wrap items-center gap-2 border-t border-mist-200 pt-3">
-                  <a href={`/admin/comercial?rep=${r.id}`} className="text-sm font-medium text-brand underline">Ver agenda</a>
+                  <a href={`/comercial?rep=${r.id}`} className="text-sm font-medium text-brand underline">Ver agenda</a>
                   {r.token_hash && <ConfirmAction label="Cancelar link" confirmLabel="Confirmar: cancelar link" danger action={revokeRepLinkById.bind(null, r.id)} />}
                 </div>
                 <details>

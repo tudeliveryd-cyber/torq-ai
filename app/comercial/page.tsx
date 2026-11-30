@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Stat } from "@/components/admin/ui";
 import { AdminVisitRow } from "@/components/admin/sales-visit-row";
-import { requireAdmin } from "@/lib/admin";
+import { requireSales } from "@/lib/sales-auth";
 import { asuncionParts, todayAsuncion, type SalesRep, type SalesVisit } from "@/lib/sales";
 import { fmtDayLong } from "@/lib/sales-labels";
 
@@ -26,7 +26,7 @@ function range(view: string, d: string): [string, string] {
 }
 
 export default async function SalesAgenda({ searchParams }: { searchParams: Promise<{ v?: string; d?: string; rep?: string; st?: string }> }) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const sp = await searchParams;
   const view = ["dia", "semana", "mes"].includes(sp.v ?? "") ? sp.v! : "dia";
   const today = todayAsuncion();
@@ -54,7 +54,7 @@ export default async function SalesAgenda({ searchParams }: { searchParams: Prom
   const href = (o: Record<string, string>) => {
     const p = new URLSearchParams({ v: view, d, ...(rep ? { rep } : {}), ...(st ? { st } : {}), ...o });
     for (const [k, val] of [...p.entries()]) if (!val) p.delete(k);
-    return `/admin/comercial?${p.toString()}`;
+    return `/comercial?${p.toString()}`;
   };
   const title = view === "dia" ? fmtDayLong(`${d}T12:00:00-03:00`, "pt") : view === "semana" ? `Semana de ${from.slice(8)}/${from.slice(5, 7)} a ${to.slice(8)}/${to.slice(5, 7)}` : new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${from}T12:00:00Z`)).replace(/^./, (c) => c.toUpperCase());
   const done = visits.filter((v) => v.status === "done").length;
@@ -63,7 +63,7 @@ export default async function SalesAgenda({ searchParams }: { searchParams: Prom
       title="Agenda comercial"
       subtitle="Visitas dos vendedores da Araújo Tech."
       actions={
-        <Link href="/admin/comercial/visita/nova" className="inline-flex h-11 items-center gap-2 self-start rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark" data-testid="new-visit">
+        <Link href="/comercial/visita/nova" className="inline-flex h-11 items-center gap-2 self-start rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark" data-testid="new-visit">
           <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           Nova visita
         </Link>

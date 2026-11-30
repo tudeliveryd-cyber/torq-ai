@@ -1,9 +1,12 @@
 "use client";
 
+import { keepForm } from "@/lib/use-keep-form";
 import clsx from "clsx";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { FollowFields, StageFields, stageNeedsFollow } from "@/components/sales/stage-fields";
+import type { Stage } from "@/lib/sales";
 import { reportVisit, rescheduleVisit, type RepState } from "@/app/actions/sales-rep";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -24,19 +27,28 @@ function Seg<T extends string>({ name, value, onChange, options }: { name: strin
 }
 
 /** Registrar como foi a visita e, se quiser, agendar o próximo contato. */
-export function ReportForm({ token, visit, defaults, minDate }: { token: string; visit: string; defaults?: { interest?: string | null; notes?: string | null }; minDate: string }) {
+export function ReportForm({
+  token, visit, defaults, minDate, dealStage, products,
+}: { token: string; visit: string; defaults?: { interest?: string | null; notes?: string | null }; minDate: string; dealStage?: Stage | null; products: { id: string; name: string }[] }) {
   const router = useRouter();
   const [outcome, setOutcome] = useState<"done" | "not_done">("done");
   const [interest, setInterest] = useState<string>(defaults?.interest ?? "");
   const [follow, setFollow] = useState(false);
-  const [kind, setKind] = useState<"visit" | "call" | "whatsapp">("visit");
-  const [state, action] = useActionState<RepState, FormData>(async (p, fd) => {
+  const start: Stage = dealStage && dealStage !== "new" ? dealStage : "visited";
+  const [stage, setStage] = useState<Stage>(start);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, action, busy] = useActionState<RepState, FormData>(async (p, fd) => {
     const r = await reportVisit(p, fd);
-    if (r.ok) router.refresh();
+    if (r.ok) {
+      // Guardado: limpa o retorno para não criar outro sem querer
+      setFollow(false);
+      formRef.current?.reset();
+      router.refresh();
+    }
     return r;
   }, {});
   return (
-    <form action={action} className="space-y-4" data-testid="report-form">
+    <form ref={formRef} onSubmit={keepForm(action)} className="space-y-4" data-testid="report-form">
       <input type="hidden" name="t" value={token} />
       <input type="hidden" name="visit" value={visit} />
       <Seg name="outcome" value={outcome} onChange={setOutcome} options={[["done", "Realizada"], ["not_done", "No se pudo"]]} />
@@ -57,26 +69,22 @@ export function ReportForm({ token, visit, defaults, minDate }: { token: string;
         <textarea name="result_notes" rows={4} maxLength={2000} defaultValue={defaults?.notes ?? ""} className={area} placeholder={outcome === "done" ? "Ej.: le gustó el presupuesto por WhatsApp, quiere ver precios con el socio." : "Ej.: el dueño no estaba."} data-testid="result-notes" />
       </Field>
 
-      <label className={clsx("flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-4", follow ? "border-brand bg-brand-soft/50" : "border-mist-200 bg-white")}>
-        <input type="checkbox" name="follow" checked={follow} onChange={(e) => setFollow(e.target.checked)} className="h-5 w-5 accent-brand" data-testid="follow-toggle" />
-        <CalendarPlus className="h-5 w-5 text-graphite-600" strokeWidth={1.75} aria-hidden="true" />
-        <span className="text-[15px] font-semibold">Agendar nuevo contacto</span>
-      </label>
-      {follow && (
-        <div className="space-y-3 rounded-xl border border-mist-200 bg-white p-4" data-testid="follow-fields">
-          <Seg name="follow_kind" value={kind} onChange={setKind} options={[["visit", "Visita"], ["call", "Llamada"], ["whatsapp", "WhatsApp"]]} />
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Fecha"><Input type="date" name="follow_date" min={minDate} required data-testid="follow-date" /></Field>
-            <Field label="Hora"><Input type="time" name="follow_time" required data-testid="follow-time" /></Field>
-          </div>
-          <Field label="Motivo del próximo contacto">
-            <textarea name="follow_reason" rows={2} maxLength={1000} className={area} placeholder="Ej.: mostrar el plan con el socio y cerrar." data-testid="follow-reason" />
-          </Field>
+      {outcome === "done" && (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-lg border border-mist-200 bg-white px-3 text-[14px] has-[:checked]:border-brand has-[:checked]:bg-brand-soft/50">
+            <input type="checkbox" name="did_demo" className="h-5 w-5 accent-brand" data-testid="did-demo" /> Hizo demostración
+          </label>
+          <label className="flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-lg border border-mist-200 bg-white px-3 text-[14px] has-[:checked]:border-brand has-[:checked]:bg-brand-soft/50">
+            <input type="checkbox" name="sent_proposal" className="h-5 w-5 accent-brand" data-testid="sent-proposal" /> Envió propuesta
+          </label>
         </div>
       )}
+      {outcome === "done" && dealStage && <StageFields lang="es" current={dealStage} stage={stage} onStage={(v) => { setStage(v); if (stageNeedsFollow(v)) setFollow(true); }} products={products} />}
+
+      <FollowFields lang="es" minDate={minDate} open={follow} onOpen={setFollow} required={outcome === "done" && !!dealStage && stageNeedsFollow(stage)} />
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert tone="success">{state.message}</Alert>}
-      <SubmitButton className="w-full" data-testid="report-submit">
+      <SubmitButton disabled={busy} className="w-full" data-testid="report-submit">
         <Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         Guardar
       </SubmitButton>
@@ -87,13 +95,13 @@ export function ReportForm({ token, visit, defaults, minDate }: { token: string;
 /** Reprogramar (o cliente mudou a data). */
 export function RescheduleForm({ token, visit, date, time, minDate }: { token: string; visit: string; date: string; time: string; minDate: string }) {
   const router = useRouter();
-  const [state, action] = useActionState<RepState, FormData>(async (p, fd) => {
+  const [state, action, busy] = useActionState<RepState, FormData>(async (p, fd) => {
     const r = await rescheduleVisit(p, fd);
     if (r.ok) router.refresh();
     return r;
   }, {});
   return (
-    <form action={action} className="space-y-3" data-testid="reschedule-form">
+    <form onSubmit={keepForm(action)} className="space-y-3" data-testid="reschedule-form">
       <input type="hidden" name="t" value={token} />
       <input type="hidden" name="visit" value={visit} />
       <div className="grid grid-cols-2 gap-3">
@@ -110,7 +118,7 @@ export function RescheduleForm({ token, visit, date, time, minDate }: { token: s
       </Field>
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert tone="success">{state.message}</Alert>}
-      <SubmitButton variant="secondary" className="w-full" data-testid="resched-submit">Reprogramar</SubmitButton>
+      <SubmitButton disabled={busy} variant="secondary" className="w-full" data-testid="resched-submit">Reprogramar</SubmitButton>
     </form>
   );
 }

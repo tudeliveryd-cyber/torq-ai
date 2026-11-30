@@ -1,22 +1,24 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
-import type { SalesLog, SalesProduct, SalesVisit } from "@/lib/sales";
+import type { SalesDeal, SalesDealLog, SalesLog, SalesProduct, SalesVisit } from "@/lib/sales";
 
 /** Tudo de um vendedor (só dele), para a página do link. */
 export async function repData(repId: string) {
   const admin = adminClient();
   if (!admin) return null;
-  const [{ data: visits }, { data: products }] = await Promise.all([
+  const [{ data: visits }, { data: products }, { data: deals }] = await Promise.all([
     admin.from("sales_visits").select("*").eq("rep_id", repId).order("scheduled_at", { ascending: true }).limit(1000),
     admin.from("sales_products").select("*").order("sort").order("name"),
+    admin.from("sales_deals").select("*").eq("rep_id", repId).order("updated_at", { ascending: false }).limit(500),
   ]);
-  return { visits: (visits ?? []) as SalesVisit[], products: (products ?? []) as SalesProduct[] };
+  return { visits: (visits ?? []) as SalesVisit[], products: (products ?? []) as SalesProduct[], deals: (deals ?? []) as SalesDeal[] };
 }
 
 /** Linha do tempo de um cliente: todas as atividades da mesma cadeia (primeira visita e retornos). */
 export function chainOf(v: SalesVisit, all: SalesVisit[]) {
-  const root = v.root_id ?? v.id;
-  return all.filter((x) => (x.root_id ?? x.id) === root).sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+  const key = (x: SalesVisit) => x.deal_id ?? x.root_id ?? x.id;
+  const root = key(v);
+  return all.filter((x) => key(x) === root).sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
 }
 
 /** Último contato feito e próximo contato agendado da cadeia. */
@@ -32,4 +34,11 @@ export async function logsOf(ids: string[]): Promise<SalesLog[]> {
   if (!admin || !ids.length) return [];
   const { data } = await admin.from("sales_visit_log").select("*").in("visit_id", ids).order("created_at", { ascending: true });
   return (data ?? []) as SalesLog[];
+}
+
+export async function dealLogsOf(ids: string[]): Promise<SalesDealLog[]> {
+  const admin = adminClient();
+  if (!admin || !ids.length) return [];
+  const { data } = await admin.from("sales_deal_log").select("*").in("deal_id", ids).order("created_at", { ascending: true });
+  return (data ?? []) as SalesDealLog[];
 }

@@ -7,7 +7,7 @@ import { INTEREST, KIND, STATUS, fmtTime, interestTone, statusTone } from "@/lib
 /** Linha de uma atividade na agenda do admin. */
 export function AdminVisitRow({ v, rep, overdue, date }: { v: SalesVisit; rep?: string; overdue?: boolean; date?: string }) {
   return (
-    <Link href={`/admin/comercial/visita/${v.id}`} className={clsx("flex items-center gap-4 rounded-xl border bg-white p-4 hover:border-graphite-500", overdue ? "border-red-300" : "border-mist-200")} data-testid="admin-visit">
+    <Link href={`/comercial/visita/${v.id}`} className={clsx("flex items-center gap-4 rounded-xl border bg-white p-4 hover:border-graphite-500", overdue ? "border-red-300" : "border-mist-200")} data-testid="admin-visit">
       <div className="w-16 shrink-0 text-center">
         <p className={clsx("text-[17px] font-semibold tabular-nums", overdue && "text-red-700")}>{fmtTime(v.scheduled_at)}</p>
         {date && <p className="text-[11px] text-graphite-500">{date}</p>}

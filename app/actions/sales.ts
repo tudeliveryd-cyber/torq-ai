@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/admin";
+import { requireSales } from "@/lib/sales-auth";
 import type { AdminState } from "@/app/actions/admin";
 
 /* Agenda comercial — ações do administrador (tabelas com acesso só de admin). */
@@ -15,12 +15,12 @@ const opt = (fd: FormData, k: string, max: number) => {
 };
 const https = (v: string | null) => (v && /^https:\/\/\S+$/.test(v) ? v : null);
 const refresh = () => {
-  revalidatePath("/admin/comercial", "layout");
+  revalidatePath("/comercial", "layout");
 };
 
 /* ---------- Vendedores ---------- */
 export async function saveRep(_: AdminState, fd: FormData): Promise<AdminState> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const id = String(fd.get("id") ?? "");
   const name = String(fd.get("name") ?? "").trim();
   if (name.length < 2) return fail("Informe o nome do vendedor.");
@@ -35,7 +35,7 @@ export async function saveRep(_: AdminState, fd: FormData): Promise<AdminState> 
 
 /** Gera um link novo (o anterior para de funcionar na hora). */
 export async function issueRepLink(_: AdminState, fd: FormData): Promise<AdminState & { link?: string; waText?: string }> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const id = String(fd.get("id") ?? "");
   const days = [30, 90, 180, 365].includes(Number(fd.get("days"))) ? Number(fd.get("days")) : 90;
   if (!uuid.safeParse(id).success) return fail("Vendedor inválido.");
@@ -53,7 +53,7 @@ export async function issueRepLink(_: AdminState, fd: FormData): Promise<AdminSt
 }
 
 export async function revokeRepLink(_: AdminState, fd: FormData): Promise<AdminState> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const id = String(fd.get("id") ?? "");
   if (!uuid.safeParse(id).success) return fail("Vendedor inválido.");
   const { error } = await supabase.from("sales_reps").update({ token_hash: null, token_expires_at: null, updated_at: new Date().toISOString() }).eq("id", id);
@@ -64,7 +64,7 @@ export async function revokeRepLink(_: AdminState, fd: FormData): Promise<AdminS
 
 /* ---------- Sistemas para apresentar ---------- */
 export async function saveProduct(_: AdminState, fd: FormData): Promise<AdminState> {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const id = String(fd.get("id") ?? "");
   const name = String(fd.get("name") ?? "").trim();
   if (name.length < 2) return fail("Informe o nome do sistema.");
@@ -81,7 +81,7 @@ export async function saveProduct(_: AdminState, fd: FormData): Promise<AdminSta
 
 /* ---------- Visitas ---------- */
 export async function saveVisit(_: AdminState, fd: FormData): Promise<AdminState & { visitId?: string }> {
-  const { supabase } = await requireAdmin();
+  const { supabase, name: who } = await requireSales();
   const { asuncionInstant } = await import("@/lib/sales");
   const id = String(fd.get("id") ?? "");
   const rep = String(fd.get("rep_id") ?? "");
@@ -106,26 +106,40 @@ export async function saveVisit(_: AdminState, fd: FormData): Promise<AdminState
     const { fmtDateTime } = await import("@/lib/sales-labels");
     const moved = before && new Date(before.scheduled_at).getTime() !== new Date(when).getTime();
     await supabase.from("sales_visit_log").insert({
-      visit_id: id, actor: "admin", action: moved ? "rescheduled" : "edited",
+      visit_id: id, actor: "admin", actor_name: who, action: moved ? "rescheduled" : "edited",
       detail: moved ? `De ${fmtDateTime(before!.scheduled_at, "pt")} para ${fmtDateTime(when, "pt")}` : null,
     });
     refresh();
     return { ok: true, message: "Visita salva.", visitId: id };
   }
-  const { data, error } = await supabase.from("sales_visits").insert(row).select("id").single();
+  // Toda visita pertence a um negócio (empresa no funil). Sem negócio escolhido, cria um novo como "Novo contato".
+  let dealId = String(fd.get("deal_id") ?? "");
+  if (!uuid.safeParse(dealId).success) {
+    const { data: deal, error: e0 } = await supabase
+      .from("sales_deals")
+      .insert({ rep_id: rep, business_name: row.business_name, contact_name: row.contact_name, contact_phone: row.contact_phone, address: row.address, city: row.city, maps_url: row.maps_url, product_ids: products })
+      .select("id")
+      .single();
+    if (e0 || !deal) return fail(e0?.code === "42P01" ? "Falta rodar a migração 24 no Supabase." : "Não foi possível criar o negócio.");
+    dealId = deal.id;
+    await supabase.from("sales_deal_log").insert({ deal_id: dealId, actor: "admin", actor_name: who, to_stage: "new", detail: "Negócio criado · Novo contato" });
+  }
+  const { data, error } = await supabase.from("sales_visits").insert({ ...row, deal_id: dealId }).select("id").single();
   if (error || !data) return fail(error?.code === "42P01" ? "Falta rodar a migração 24 no Supabase." : "Não foi possível criar a visita.");
-  await supabase.from("sales_visit_log").insert({ visit_id: data.id, actor: "admin", action: "created", detail: null });
+  await supabase.from("sales_visit_log").insert({ visit_id: data.id, actor: "admin", actor_name: who, action: "created", detail: null });
+  const { fmtDateTime } = await import("@/lib/sales-labels");
+  await supabase.from("sales_deal_log").insert({ deal_id: dealId, visit_id: data.id, actor: "admin", actor_name: who, detail: `Agendada: ${fmtDateTime(when, "pt")}` });
   refresh();
   return { ok: true, message: "Visita criada.", visitId: data.id };
 }
 
 export async function cancelVisit(_: AdminState, fd: FormData): Promise<AdminState> {
-  const { supabase } = await requireAdmin();
+  const { supabase, name: who } = await requireSales();
   const id = String(fd.get("id") ?? "");
   if (!uuid.safeParse(id).success) return fail("Visita inválida.");
   const { error } = await supabase.from("sales_visits").update({ status: "canceled", updated_at: new Date().toISOString() }).eq("id", id).eq("status", "scheduled");
   if (error) return fail("Não foi possível cancelar.");
-  await supabase.from("sales_visit_log").insert({ visit_id: id, actor: "admin", action: "canceled", detail: opt(fd, "reason", 300) });
+  await supabase.from("sales_visit_log").insert({ visit_id: id, actor: "admin", actor_name: who, action: "canceled", detail: opt(fd, "reason", 300) });
   refresh();
   return { ok: true, message: "Visita cancelada." };
 }
@@ -140,4 +154,179 @@ export async function cancelVisitById(id: string): Promise<AdminState> {
   const fd = new FormData();
   fd.set("id", id);
   return cancelVisit({}, fd);
+}
+
+/* ---------- Clientes fechados e vencimentos ---------- */
+export async function saveClient(_: AdminState, fd: FormData): Promise<AdminState & { clientId?: string }> {
+  const { supabase, name: who } = await requireSales();
+  const id = String(fd.get("id") ?? "");
+  const business = String(fd.get("business_name") ?? "").trim();
+  if (business.length < 2) return fail("Informe o nome do cliente.");
+  const dueDay = Number(fd.get("due_day"));
+  if (!(dueDay >= 1 && dueDay <= 31)) return fail("Dia de vencimento entre 1 e 31.");
+  const start = String(fd.get("start_date") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return fail("Informe a data de início.");
+  const product = String(fd.get("product_id") ?? "");
+  const rep = String(fd.get("rep_id") ?? "");
+  const deal = String(fd.get("deal_id") ?? "");
+  const status = ["active", "paused", "canceled"].includes(String(fd.get("status"))) ? String(fd.get("status")) : "active";
+  const row = {
+    business_name: business.slice(0, 160), contact_name: opt(fd, "contact_name", 120), contact_phone: opt(fd, "contact_phone", 30), city: opt(fd, "city", 80),
+    product_id: uuid.safeParse(product).success ? product : null, plan: opt(fd, "plan", 120),
+    amount: Math.max(0, Math.round(Number(String(fd.get("amount") ?? "").replace(/\D/g, "")) || 0)),
+    start_date: start, due_day: dueDay, status, rep_id: uuid.safeParse(rep).success ? rep : null, notes: opt(fd, "notes", 1000), updated_at: new Date().toISOString(),
+  };
+  if (id) {
+    if (!uuid.safeParse(id).success) return fail("Cliente inválido.");
+    const { error } = await supabase.from("sales_clients").update(row).eq("id", id);
+    if (error) return fail(error.code === "42P01" ? "Falta rodar a migração 24." : "Não foi possível salvar.");
+    refresh();
+    return { ok: true, message: "Cliente salvo.", clientId: id };
+  }
+  const dealId = uuid.safeParse(deal).success ? deal : null;
+  const { data, error } = await supabase.from("sales_clients").insert({ ...row, deal_id: dealId }).select("id").single();
+  if (error || !data) return fail(error?.code === "42P01" ? "Falta rodar a migração 24." : "Não foi possível cadastrar.");
+  void who;
+  refresh();
+  return { ok: true, message: "Cliente cadastrado.", clientId: data.id };
+}
+
+const periodOk = (p: string) => /^\d{4}-\d{2}-01$/.test(p);
+export async function markClientPaid(clientId: string, period: string): Promise<AdminState> {
+  const { supabase } = await requireSales();
+  if (!uuid.safeParse(clientId).success || !periodOk(period)) return fail("Dados inválidos.");
+  const { data: c } = await supabase.from("sales_clients").select("amount").eq("id", clientId).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
+  const { error } = await supabase.from("sales_client_payments").insert({ client_id: clientId, period, amount: c.amount });
+  if (error && error.code !== "23505") return fail("Não foi possível marcar.");
+  refresh();
+  return { ok: true, message: "Marcado como pago." };
+}
+export async function unmarkClientPaid(clientId: string, period: string): Promise<AdminState> {
+  const { supabase } = await requireSales();
+  if (!uuid.safeParse(clientId).success || !periodOk(period)) return fail("Dados inválidos.");
+  const { error } = await supabase.from("sales_client_payments").delete().eq("client_id", clientId).eq("period", period);
+  if (error) return fail("Não foi possível desfazer.");
+  refresh();
+  return { ok: true, message: "Pagamento desfeito." };
+}
+
+/* ---------- Equipe comercial (só o administrador) ---------- */
+export async function createStaff(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { requireAdmin } = await import("@/lib/admin");
+  const { supabase } = await requireAdmin();
+  const { usernameEmail, usernameSchema } = await import("@/lib/login-id");
+  const name = String(fd.get("name") ?? "").trim();
+  const u = usernameSchema.safeParse(String(fd.get("username") ?? "").trim().toLowerCase());
+  const password = String(fd.get("password") ?? "");
+  if (name.length < 2) return fail("Informe o nome.");
+  if (!u.success) return fail("Usuário: só letras minúsculas, números, ponto ou traço (ex.: socio.comercial).");
+  if (password.length < 8) return fail("A senha precisa de pelo menos 8 caracteres.");
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  if (!admin) return fail("Configuração do servidor incompleta (chave secreta do Supabase).");
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email: usernameEmail(u.data), password, email_confirm: true,
+    user_metadata: { full_name: name.slice(0, 120), sales_only: true, locale: "pt-BR" },
+  });
+  if (error || !created.user) {
+    const m = (error?.message ?? "").toLowerCase();
+    return fail(m.includes("already") || m.includes("exists") || m.includes("registered") ? "Esse usuário já existe. Escolha outro." : "Não foi possível criar o acesso.");
+  }
+  const { error: e2 } = await supabase.from("sales_staff").insert({ user_id: created.user.id, name: name.slice(0, 120) });
+  if (e2) {
+    await admin.auth.admin.deleteUser(created.user.id);
+    return fail(e2.code === "42P01" ? "Falta rodar a migração 24." : "Não foi possível criar o acesso.");
+  }
+  refresh();
+  return { ok: true, message: `Acesso criado. Usuário: ${u.data}` };
+}
+
+export async function removeStaff(userId: string): Promise<AdminState> {
+  const { requireAdmin } = await import("@/lib/admin");
+  await requireAdmin();
+  if (!uuid.safeParse(userId).success) return fail("Inválido.");
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  if (!admin) return fail("Configuração do servidor incompleta.");
+  // Só remove contas criadas como "só Comercial" (nunca um cliente do TORQ ou um administrador)
+  const { data: u } = await admin.auth.admin.getUserById(userId);
+  if (!u.user || u.user.user_metadata?.sales_only !== true) return fail("Esta conta não é da equipe comercial.");
+  await admin.from("sales_staff").delete().eq("user_id", userId);
+  await admin.auth.admin.deleteUser(userId);
+  refresh();
+  return { ok: true, message: "Acesso removido." };
+}
+
+/* ---------- Negócios (funil) ---------- */
+export async function changeDealStage(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase, name } = await requireSales();
+  const id = String(fd.get("deal_id") ?? "");
+  if (!uuid.safeParse(id).success) return fail("Negócio inválido.");
+  const { data: deal } = await supabase.from("sales_deals").select("*").eq("id", id).maybeSingle();
+  if (!deal) return fail("Negócio não encontrado.");
+  const { parseStageInput, applyStage, createFollowUp } = await import("@/lib/sales-deal");
+  const { asuncionInstant } = await import("@/lib/sales");
+  const input = parseStageInput(fd);
+  if (!input) return fail("Escolha a etapa.");
+  const followAt = fd.get("follow") === "on" ? asuncionInstant(String(fd.get("follow_date") ?? ""), String(fd.get("follow_time") ?? "")) : null;
+  if (fd.get("follow") === "on" && !followAt) return fail("Escolha a data e a hora do retorno.");
+  if (followAt && new Date(followAt).getTime() < Date.now() - 60e3) return fail("O retorno precisa ser numa data futura.");
+  const { data: openFollow } = await supabase.from("sales_visits").select("id").eq("deal_id", id).eq("status", "scheduled").limit(1);
+  input.hasFollowUp = !!followAt || (openFollow ?? []).length > 0;
+  const actor = { kind: "admin" as const, name, lang: "pt" as const };
+  const err = await applyStage(supabase, deal, input, actor);
+  if (err) return fail(err);
+  if (followAt) {
+    const rep = (deal.rep_id as string | null) ?? String(fd.get("rep_id") ?? "");
+    if (!uuid.safeParse(rep).success) return fail("Etapa salva, mas o negócio não tem vendedor para o retorno.");
+    const kind = ["visit", "call", "whatsapp"].includes(String(fd.get("follow_kind"))) ? String(fd.get("follow_kind")) : "visit";
+    const { data: lastV } = await supabase.from("sales_visits").select("*").eq("deal_id", id).neq("status", "scheduled").order("scheduled_at", { ascending: false }).limit(1).maybeSingle();
+    const ok = await createFollowUp(supabase, deal, lastV ?? null, { when: followAt, kind, reason: opt(fd, "follow_reason", 1000), repId: rep }, actor);
+    if (!ok) return fail("Etapa salva, mas não foi possível agendar o retorno.");
+  }
+  refresh();
+  return { ok: true, message: "Etapa atualizada." };
+}
+
+export async function saveDeal(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase, name } = await requireSales();
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return fail("Negócio inválido.");
+  const business = String(fd.get("business_name") ?? "").trim();
+  if (business.length < 2) return fail("Informe o nome da empresa.");
+  const rep = String(fd.get("rep_id") ?? "");
+  const mapsRaw = opt(fd, "maps_url", 500);
+  if (mapsRaw && !https(mapsRaw)) return fail("O link do mapa precisa começar com https://");
+  const { data: before } = await supabase.from("sales_deals").select("rep_id").eq("id", id).maybeSingle();
+  const row = {
+    business_name: business.slice(0, 160), contact_name: opt(fd, "contact_name", 120), contact_phone: opt(fd, "contact_phone", 30),
+    address: opt(fd, "address", 240), city: opt(fd, "city", 80), maps_url: https(mapsRaw), notes: opt(fd, "notes", 2000),
+    rep_id: uuid.safeParse(rep).success ? rep : null, updated_at: new Date().toISOString(),
+  };
+  const { error } = await supabase.from("sales_deals").update(row).eq("id", id);
+  if (error) return fail("Não foi possível salvar.");
+  if (before && before.rep_id !== row.rep_id) await supabase.from("sales_deal_log").insert({ deal_id: id, actor: "admin", actor_name: name, detail: "Vendedor responsável alterado" });
+  refresh();
+  return { ok: true, message: "Negócio salvo." };
+}
+
+/* ---------- Dados de exemplo (homologação) ---------- */
+export async function loadSalesDemo(): Promise<AdminState> {
+  const { requireAdmin } = await import("@/lib/admin");
+  const { supabase } = await requireAdmin();
+  const { seedSalesDemo } = await import("@/lib/sales-demo");
+  const err = await seedSalesDemo(supabase, "Administrador");
+  if (err) return fail(err);
+  refresh();
+  return { ok: true, message: "Dados de exemplo carregados: 3 vendedores, 15 empresas em todas as etapas e 3 clientes com vencimento." };
+}
+export async function deleteSalesDemo(): Promise<AdminState> {
+  const { requireAdmin } = await import("@/lib/admin");
+  const { supabase } = await requireAdmin();
+  const { clearSalesDemo } = await import("@/lib/sales-demo");
+  const err = await clearSalesDemo(supabase);
+  if (err) return fail(err);
+  refresh();
+  return { ok: true, message: "Dados de exemplo apagados. O que você cadastrou continua." };
 }

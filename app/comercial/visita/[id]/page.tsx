@@ -4,10 +4,10 @@ import Link from "@/components/app/app-link";
 import { AdminPage, Badge } from "@/components/admin/ui";
 import { ConfirmAction } from "@/components/admin/forms";
 import { VisitForm } from "@/components/admin/sales-forms";
-import { requireAdmin } from "@/lib/admin";
-import { asuncionParts, mapsLink, todayAsuncion, type SalesProduct, type SalesVisit } from "@/lib/sales";
+import { requireSales } from "@/lib/sales-auth";
+import { asuncionParts, mapsLink, todayAsuncion, type SalesProduct, type SalesVisit, type Stage } from "@/lib/sales";
 import { chainDates, logsOf } from "@/lib/sales-data";
-import { ACTION, INTEREST, KIND, STATUS, fmtDateShort, fmtDateTime, interestTone, statusTone } from "@/lib/sales-labels";
+import { ACTION, INTEREST, KIND, STAGE, STATUS, stageTone, fmtDateShort, fmtDateTime, interestTone, statusTone } from "@/lib/sales-labels";
 import { cancelVisitById } from "@/app/actions/sales";
 
 export const metadata = { title: "Visita" };
@@ -16,13 +16,14 @@ export const dynamic = "force-dynamic";
 export default async function VisitDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const { data: row } = await supabase.from("sales_visits").select("*").eq("id", id).maybeSingle();
   if (!row) notFound();
   const v = row as SalesVisit;
   const root = v.root_id ?? v.id;
+  const { data: deal } = v.deal_id ? await supabase.from("sales_deals").select("id, stage").eq("id", v.deal_id).maybeSingle() : { data: null };
   const [{ data: chainRows }, { data: reps }, { data: products }] = await Promise.all([
-    supabase.from("sales_visits").select("*").or(`id.eq.${root},root_id.eq.${root}`).order("scheduled_at"),
+    v.deal_id ? supabase.from("sales_visits").select("*").eq("deal_id", v.deal_id).order("scheduled_at") : supabase.from("sales_visits").select("*").or(`id.eq.${root},root_id.eq.${root}`).order("scheduled_at"),
     supabase.from("sales_reps").select("id, name").order("name"),
     supabase.from("sales_products").select("*").order("sort").order("name"),
   ]);
@@ -37,13 +38,21 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
     <AdminPage
       title={v.business_name}
       subtitle={`${KIND.pt[v.kind]} · ${fmtDateTime(v.scheduled_at, "pt")} · ${repName.get(v.rep_id) ?? "Vendedor removido"}`}
-      actions={<Link href="/admin/comercial" className="text-sm font-medium text-brand underline">Voltar para a agenda</Link>}
+      actions={<Link href="/comercial" className="text-sm font-medium text-brand underline">Voltar para a agenda</Link>}
     >
       <div className="flex flex-wrap gap-1.5">
         <Badge tone={statusTone(v.status)}>{STATUS.pt[v.status]}</Badge>
         {v.parent_id && <Badge tone="brand">Retorno</Badge>}
         {v.interest && <Badge tone={interestTone(v.interest)}>Interesse: {INTEREST.pt[v.interest]}</Badge>}
+        {v.did_demo && <Badge>Demonstração</Badge>}
+        {v.sent_proposal && <Badge>Proposta enviada</Badge>}
       </div>
+      {deal && (
+        <Link href={`/comercial/negocio/${deal.id}`} className="flex items-center justify-between rounded-xl border border-mist-200 bg-white p-4" data-testid="visit-deal-link">
+          <span className="text-sm text-graphite-600">Etapa do negócio</span>
+          <span className="flex items-center gap-2"><Badge tone={stageTone(deal.stage)}>{STAGE.pt[deal.stage as Stage]}</Badge><span className="text-sm font-medium text-brand underline">Abrir negócio</span></span>
+        </Link>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2" data-testid="admin-chain-dates">
         <div className="rounded-xl border border-mist-200 bg-white p-4">
@@ -83,7 +92,7 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
           {chain.map((c) => (
             <li key={c.id} className={c.id === v.id ? "rounded-lg bg-mist/50 p-3" : "rounded-lg border border-mist-200 p-3"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link href={`/admin/comercial/visita/${c.id}`} className="font-medium underline-offset-2 hover:underline">
+                <Link href={`/comercial/visita/${c.id}`} className="font-medium underline-offset-2 hover:underline">
                   {KIND.pt[c.kind]} · {fmtDateTime(c.scheduled_at, "pt")}
                 </Link>
                 <div className="flex gap-1.5">
@@ -96,7 +105,7 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
               <ul className="mt-2 space-y-0.5 text-xs text-graphite-500">
                 {logs.filter((l) => l.visit_id === c.id).map((l) => (
                   <li key={l.id}>
-                    {fmtDateTime(l.created_at, "pt")} · {l.actor === "rep" ? "Vendedor" : "Admin"} · {ACTION.pt[l.action as keyof typeof ACTION.pt] ?? l.action}
+                    {fmtDateTime(l.created_at, "pt")} · {l.actor_name ?? (l.actor === "rep" ? "Vendedor" : "Escritório")} · {ACTION.pt[l.action as keyof typeof ACTION.pt] ?? l.action}
                     {l.detail ? ` — ${l.detail}` : ""}
                   </li>
                 ))}

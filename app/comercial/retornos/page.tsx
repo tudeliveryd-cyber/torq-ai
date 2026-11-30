@@ -1,6 +1,6 @@
 import { AdminPage } from "@/components/admin/ui";
 import { AdminVisitRow } from "@/components/admin/sales-visit-row";
-import { requireAdmin } from "@/lib/admin";
+import { requireSales } from "@/lib/sales-auth";
 import type { SalesVisit } from "@/lib/sales";
 import { fmtDateShort } from "@/lib/sales-labels";
 
@@ -8,7 +8,7 @@ export const metadata = { title: "Retornos pendentes" };
 export const dynamic = "force-dynamic";
 
 export default async function SalesReturns({ searchParams }: { searchParams: Promise<{ rep?: string }> }) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireSales();
   const rep = (await searchParams).rep ?? "";
   let q = supabase.from("sales_visits").select("*").eq("status", "scheduled").order("scheduled_at").limit(1000);
   if (rep) q = q.eq("rep_id", rep);
