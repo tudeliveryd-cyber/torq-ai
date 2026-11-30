@@ -77,10 +77,10 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
             <div><dt className="text-graphite-500">Cadastro</dt><dd>{dateTime(u.created_at)}</dd></div>
             <div><dt className="text-graphite-500">Último acesso</dt><dd>{dateTime(u.last_sign_in_at)}</dd></div>
             <div><dt className="text-graphite-500">Idioma</dt><dd>{u.locale === "es" ? "Español" : "Português"}</dd></div>
-            <div><dt className="text-graphite-500">Veículos</dt><dd className="font-mono">{num(u.vehicles)}</dd></div>
-            <div><dt className="text-graphite-500">Conversas</dt><dd className="font-mono">{num(u.conversations)}</dd></div>
-            <div><dt className="text-graphite-500">Consultas no mês</dt><dd className="font-mono">{num(u.replies_month)}</dd></div>
-            <div><dt className="text-graphite-500">Arquivos</dt><dd className="font-mono">{num(u.files)}</dd></div>
+            <div><dt className="text-graphite-500">Veículos</dt><dd className="tabular-nums">{num(u.vehicles)}</dd></div>
+            <div><dt className="text-graphite-500">Conversas</dt><dd className="tabular-nums">{num(u.conversations)}</dd></div>
+            <div><dt className="text-graphite-500">Consultas no mês</dt><dd className="tabular-nums">{num(u.replies_month)}</dd></div>
+            <div><dt className="text-graphite-500">Arquivos</dt><dd className="tabular-nums">{num(u.files)}</dd></div>
             <div><dt className="text-graphite-500">Oficina</dt><dd>{u.workshop?.name ?? "—"}</dd></div>
           </dl>
           {u.suspended_reason && <p className="mt-4 text-sm text-red-700">Motivo da suspensão: {u.suspended_reason}</p>}
@@ -234,7 +234,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
             <tr key={p.id}>
               <td className="px-4 py-3 whitespace-nowrap">{date(p.paid_at ?? p.created_at)}</td>
               <td className="px-4 py-3">{p.kind === "renewal" ? "Renovação" : p.kind === "courtesy" ? "Cortesia" : p.kind === "extra" ? "Diagnósticos extras" : "Assinatura"}</td>
-              <td className="px-4 py-3 font-mono">{money(Number(p.amount), p.currency)}</td>
+              <td className="px-4 py-3 tabular-nums">{money(Number(p.amount), p.currency)}</td>
               <td className="px-4 py-3"><Badge tone={statusTone(p.status)}>{paymentStatusLabel[p.status]}</Badge></td>
               <td className="px-4 py-3">{p.method ? methodLabel[p.method] : "—"}</td>
               <td className="px-4 py-3 text-graphite-600">{p.reference ?? "—"}</td>

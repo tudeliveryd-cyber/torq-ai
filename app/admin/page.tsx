@@ -97,12 +97,12 @@ export default async function AdminHome() {
         <div className="rounded-xl border border-mist-200 bg-white p-6">
           <h2 className="font-semibold">Consumo da inteligência artificial (mês)</h2>
           <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
-            <div><dt className="text-graphite-500">Respostas do assistente</dt><dd className="mt-1 font-mono text-lg">{num(m.replies_month)}</dd></div>
-            <div><dt className="text-graphite-500">Fichas de diagnóstico</dt><dd className="mt-1 font-mono text-lg">{num(m.diagnosis_runs_month)}</dd></div>
-            <div><dt className="text-graphite-500">Transcrições</dt><dd className="mt-1 font-mono text-lg">{num(m.transcriptions_month)} <span className="text-xs text-graphite-500">({num(Math.round(m.audio_seconds_month / 60))} min)</span></dd></div>
-            <div><dt className="text-graphite-500">Relatórios PDF</dt><dd className="mt-1 font-mono text-lg">{num(m.reports_month)}</dd></div>
-            <div><dt className="text-graphite-500">Tokens de entrada</dt><dd className="mt-1 font-mono text-lg">{num(m.input_tokens_month)}</dd></div>
-            <div><dt className="text-graphite-500">Tokens de saída</dt><dd className="mt-1 font-mono text-lg">{num(m.output_tokens_month)}</dd></div>
+            <div><dt className="text-graphite-500">Respostas do assistente</dt><dd className="mt-1 tabular-nums text-lg">{num(m.replies_month)}</dd></div>
+            <div><dt className="text-graphite-500">Fichas de diagnóstico</dt><dd className="mt-1 tabular-nums text-lg">{num(m.diagnosis_runs_month)}</dd></div>
+            <div><dt className="text-graphite-500">Transcrições</dt><dd className="mt-1 tabular-nums text-lg">{num(m.transcriptions_month)} <span className="text-xs text-graphite-500">({num(Math.round(m.audio_seconds_month / 60))} min)</span></dd></div>
+            <div><dt className="text-graphite-500">Relatórios PDF</dt><dd className="mt-1 tabular-nums text-lg">{num(m.reports_month)}</dd></div>
+            <div><dt className="text-graphite-500">Tokens de entrada</dt><dd className="mt-1 tabular-nums text-lg">{num(m.input_tokens_month)}</dd></div>
+            <div><dt className="text-graphite-500">Tokens de saída</dt><dd className="mt-1 tabular-nums text-lg">{num(m.output_tokens_month)}</dd></div>
           </dl>
           <p className="mt-5 rounded-lg bg-mist p-3 text-sm">
             Custo estimado: <strong>{money(aiCost)}</strong>
@@ -117,15 +117,15 @@ export default async function AdminHome() {
         <div className="rounded-xl border border-mist-200 bg-white p-6">
           <h2 className="font-semibold">Operação</h2>
           <ul className="mt-4 divide-y divide-mist-200 text-sm">
-            <li className="flex justify-between py-2.5"><span>Fotos guardadas</span><span className="font-mono">{num(m.photos_stored)}</span></li>
-            <li className="flex justify-between py-2.5"><span>Gravações guardadas</span><span className="font-mono">{num(m.recordings_stored)}</span></li>
+            <li className="flex justify-between py-2.5"><span>Fotos guardadas</span><span className="tabular-nums">{num(m.photos_stored)}</span></li>
+            <li className="flex justify-between py-2.5"><span>Gravações guardadas</span><span className="tabular-nums">{num(m.recordings_stored)}</span></li>
             <li className="flex justify-between py-2.5">
               <Link href="/admin/suporte" className="text-brand hover:text-brand-dark">Chamados de suporte abertos</Link>
-              <span className="font-mono">{num(m.tickets_open)}</span>
+              <span className="tabular-nums">{num(m.tickets_open)}</span>
             </li>
             <li className="flex justify-between py-2.5">
               <Link href="/admin/registros" className="text-brand hover:text-brand-dark">Erros nas últimas 24 h</Link>
-              <span className={m.errors_24h ? "font-mono text-red-700" : "font-mono"}>{num(m.errors_24h)}</span>
+              <span className={m.errors_24h ? "tabular-nums text-red-700" : "tabular-nums"}>{num(m.errors_24h)}</span>
             </li>
           </ul>
         </div>
@@ -136,9 +136,9 @@ export default async function AdminHome() {
         <Table head={["Mês", "Moeda", "Total confirmado"]} empty={m.revenue_12m.length ? undefined : "Nenhum pagamento confirmado ainda."}>
           {m.revenue_12m.map((r) => (
             <tr key={`${r.month}-${r.currency}`}>
-              <td className="px-4 py-3 font-mono">{r.month}</td>
+              <td className="px-4 py-3 tabular-nums">{r.month}</td>
               <td className="px-4 py-3">{r.currency}</td>
-              <td className="px-4 py-3 font-mono">{money(Number(r.total), r.currency)}</td>
+              <td className="px-4 py-3 tabular-nums">{money(Number(r.total), r.currency)}</td>
             </tr>
           ))}
         </Table>
@@ -173,10 +173,10 @@ function AiCostsCard({ c }: { c: AiCosts }) {
     <div className="rounded-xl border border-mist-200 bg-white p-6 lg:col-span-2" data-testid="ai-costs">
       <h2 className="font-semibold">Custo da IA por diagnóstico (últimos {c.days} dias)</h2>
       <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-        <div><dt className="text-graphite-500">Conversas</dt><dd className="mt-1 font-mono text-lg">{n(c.conversations)}</dd></div>
-        <div><dt className="text-graphite-500">Diagnósticos contados</dt><dd className="mt-1 font-mono text-lg">{n(c.counted)}</dd></div>
-        <div><dt className="text-graphite-500">Respostas de acompanhamento (grátis)</dt><dd className="mt-1 font-mono text-lg">{n(c.followups)}</dd></div>
-        <div><dt className="text-graphite-500">Custo total medido</dt><dd className="mt-1 font-mono text-lg">{usd(c.cost_usd, 2)}</dd></div>
+        <div><dt className="text-graphite-500">Conversas</dt><dd className="mt-1 tabular-nums text-lg">{n(c.conversations)}</dd></div>
+        <div><dt className="text-graphite-500">Diagnósticos contados</dt><dd className="mt-1 tabular-nums text-lg">{n(c.counted)}</dd></div>
+        <div><dt className="text-graphite-500">Respostas de acompanhamento (grátis)</dt><dd className="mt-1 tabular-nums text-lg">{n(c.followups)}</dd></div>
+        <div><dt className="text-graphite-500">Custo total medido</dt><dd className="mt-1 tabular-nums text-lg">{usd(c.cost_usd, 2)}</dd></div>
       </dl>
       <p className="mt-4 rounded-lg bg-mist p-3 text-sm" data-testid="ai-cost-per-diag">
         <strong>Medido:</strong> {usd(c.cost_per_conversation)} por conversa ({n(c.input_tokens)} tokens de entrada e {n(c.output_tokens)} de saída, {n(c.measured_calls)} chamadas com tokens registrados).
@@ -187,7 +187,7 @@ function AiCostsCard({ c }: { c: AiCosts }) {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[420px] text-sm">
             <thead><tr className="border-b border-mist-200 text-left text-xs text-graphite-500"><th className="py-2">Plano</th><th>Clientes</th><th>Conversas</th><th className="text-right">Custo</th></tr></thead>
-            <tbody>{c.by_plan.map((r) => <tr key={r.plan_id} className="border-b border-mist-200 last:border-0"><td className="py-2 uppercase">{r.plan_id}</td><td>{n(r.users)}</td><td>{n(r.conversations)}</td><td className="text-right font-mono">{usd(r.cost_usd)}</td></tr>)}</tbody>
+            <tbody>{c.by_plan.map((r) => <tr key={r.plan_id} className="border-b border-mist-200 last:border-0"><td className="py-2 uppercase">{r.plan_id}</td><td>{n(r.users)}</td><td>{n(r.conversations)}</td><td className="text-right tabular-nums">{usd(r.cost_usd)}</td></tr>)}</tbody>
           </table>
         </div>
       )}
@@ -196,7 +196,7 @@ function AiCostsCard({ c }: { c: AiCosts }) {
           <p className="mb-2 text-xs font-medium text-graphite-500">Clientes com maior custo</p>
           <table className="w-full min-w-[520px] text-sm">
             <thead><tr className="border-b border-mist-200 text-left text-xs text-graphite-500"><th className="py-2">Cliente</th><th>Plano</th><th>Diagnósticos</th><th>Conversas</th><th className="text-right">Custo</th></tr></thead>
-            <tbody>{c.top_users.map((r) => <tr key={r.user_id} className="border-b border-mist-200 last:border-0"><td className="py-2"><Link href={`/admin/usuarios/${r.user_id}`} className="text-brand hover:text-brand-dark">{r.name || r.user_id.slice(0, 8)}</Link></td><td className="uppercase">{r.plan_id ?? "—"}</td><td>{n(r.counted)}</td><td>{n(r.conversations)}</td><td className="text-right font-mono">{usd(r.cost_usd)}</td></tr>)}</tbody>
+            <tbody>{c.top_users.map((r) => <tr key={r.user_id} className="border-b border-mist-200 last:border-0"><td className="py-2"><Link href={`/admin/usuarios/${r.user_id}`} className="text-brand hover:text-brand-dark">{r.name || r.user_id.slice(0, 8)}</Link></td><td className="uppercase">{r.plan_id ?? "—"}</td><td>{n(r.counted)}</td><td>{n(r.conversations)}</td><td className="text-right tabular-nums">{usd(r.cost_usd)}</td></tr>)}</tbody>
           </table>
         </div>
       )}

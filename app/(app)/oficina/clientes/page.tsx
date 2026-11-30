@@ -42,7 +42,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="h-display text-2xl">{w.clients.title}</h1>
         <div className="flex gap-2">
-          <form className="relative" role="search">
+          <form className="relative flex-1 sm:flex-none" role="search">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
             <Input name="q" defaultValue={sp.q ?? ""} placeholder={w.clients.search} aria-label={w.clients.search} className="h-10 w-full pl-9 sm:w-72" />
           </form>

@@ -61,7 +61,7 @@
 .prose-torq ul { @apply list-disc space-y-1 pl-5 marker:text-graphite-500; }
 .prose-torq ol { @apply list-decimal space-y-1 pl-5 marker:font-mono marker:text-xs marker:text-graphite-500; }
 .prose-torq li > ul, .prose-torq li > ol { @apply mt-1; }
-.prose-torq code { @apply rounded bg-mist px-1.5 py-0.5 font-mono text-[13px]; }
+.prose-torq code { @apply rounded bg-mist px-1.5 py-0.5 tabular-nums text-[13px]; }
 .prose-torq pre { @apply overflow-x-auto rounded-lg bg-graphite p-4 text-white; }
 .prose-torq pre code { @apply bg-transparent p-0 text-white; }
 .prose-torq a { @apply text-brand underline; }

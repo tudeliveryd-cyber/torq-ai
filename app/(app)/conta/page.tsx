@@ -53,7 +53,7 @@ export default async function AccountPage() {
           <h2 className="font-semibold">{a.plan}</h2>
           <div className="mt-5 flex flex-col gap-4 rounded-lg border border-mist-200 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="eyebrow text-graphite-500">{a.currentPlan}</p>
+              <p className="text-[12.5px] font-medium text-graphite-500">{a.currentPlan}</p>
               <p className="mt-1 text-lg font-semibold">{plan.name}</p>
             </div>
             <ul className="space-y-1 text-sm text-graphite-600 sm:text-right">
@@ -61,7 +61,6 @@ export default async function AccountPage() {
               <li>{plan.max_vehicles === null ? a.unlimitedVehicles : fmt(a.vehicles, { n: plan.max_vehicles })}</li>
             </ul>
           </div>
-          <Link href="/conta/assinatura" className="mt-1 inline-flex min-h-[40px] items-center text-sm font-medium text-brand hover:text-brand-dark">{a.billing}</Link>
         </section>
       )}
 

@@ -42,28 +42,26 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-8 sm:py-10">
-      <section className="relative overflow-hidden rounded-xl bg-brand-deep px-5 py-6 text-white sm:px-8 sm:py-7">
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1">
-            <h1 className="h-display text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
-            <p className="mt-1.5 text-[15px] text-white/70">{isWorkshop ? d.subtitleWorkshop : d.subtitle}</p>
-            <p className="mt-3 text-[13px] font-medium text-accent" data-testid="painel-date">
-              {((x) => x.charAt(0).toUpperCase() + x.slice(1))(new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "es-PY", { timeZone: "America/Asuncion", weekday: "long", day: "numeric", month: "long" }).format(new Date()))}
-              {mine?.workshop ? ` · ${mine.workshop.name}` : ""}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 self-start sm:self-center">
-            {isWorkshop && !mine?.workshop && (
-              <ButtonLink href="/oficina" variant="outline-light">
-                <Wrench className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                {d.workshopArea}
-              </ButtonLink>
-            )}
-            <ButtonLink href="/assistente">
-              <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              {d.newConsult}
+      <section className="flex flex-col gap-4 border-b border-mist-200 pb-6 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium text-graphite-500" data-testid="painel-date">
+            {((x) => x.charAt(0).toUpperCase() + x.slice(1))(new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "es-PY", { timeZone: "America/Asuncion", weekday: "long", day: "numeric", month: "long" }).format(new Date()))}
+            {mine?.workshop ? ` · ${mine.workshop.name}` : ""}
+          </p>
+          <h1 className="h-display mt-1 text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
+          <p className="mt-1 text-[15px] text-graphite-600">{isWorkshop ? d.subtitleWorkshop : d.subtitle}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 self-start sm:self-end">
+          {isWorkshop && !mine?.workshop && (
+            <ButtonLink href="/oficina" variant="secondary">
+              <Wrench className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              {d.workshopArea}
             </ButtonLink>
-          </div>
+          )}
+          <ButtonLink href="/assistente">
+            <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            {d.newConsult}
+          </ButtonLink>
         </div>
       </section>
 
@@ -115,7 +113,7 @@ export default async function DashboardPage() {
       {usage && usage.plan.id !== "free" && (
         <section className="rounded-xl border border-mist-200 bg-white p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="eyebrow text-graphite-500">{usage.plan.quota_unit === "diagnosis" ? d.usageTitleDiag : d.usageTitle}</p>
+            <p className="text-[12.5px] font-medium text-graphite-500">{usage.plan.quota_unit === "diagnosis" ? d.usageTitleDiag : d.usageTitle}</p>
             <p className="text-sm text-graphite-600">{fmt(d.plan, { plan: usage.plan.name })}</p>
           </div>
           {usage.shared && (

@@ -185,7 +185,7 @@ export function Pricing({
               data-testid={`plan-card-${p.id}`}
               className={clsx(
                 "relative flex flex-col rounded-xl border bg-white p-6 text-graphite",
-                featured ? (tone === "dark" ? "border-accent shadow-[0_0_0_1px_#FFC21A,0_24px_60px_rgba(138,18,214,.35)]" : "border-brand shadow-card ring-1 ring-brand") : "border-mist-200",
+                featured ? (tone === "dark" ? "border-accent shadow-[0_0_0_1px_#FFC21A]" : "border-brand shadow-card ring-1 ring-brand") : "border-mist-200",
               )}
             >
               {featured && shown.length > 1 && (

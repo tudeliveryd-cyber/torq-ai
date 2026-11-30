@@ -31,7 +31,7 @@ export default async function ShopVehiclePage({ params }: { params: Promise<{ id
     <div className="space-y-8">
       <BackLink href={`/oficina/clientes/${v.clients.id}`} label={v.clients.name} />
       <div>
-        <p className="eyebrow text-[11px] text-graphite-500">{w.vehicles.title}</p>
+        <p className="text-[12.5px] font-medium text-graphite-500">{w.vehicles.title}</p>
         <h1 className="h-display mt-1 text-2xl">{v.make} {v.model} {v.year ?? ""}</h1>
         <p className="mt-1 text-sm text-graphite-600">
           {[t.app.garage.categories[v.category as keyof typeof t.app.garage.categories] ?? null, v.plate, v.vin, v.engine, v.mileage != null ? `${v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} ${usageUnit(v.category)}` : null].filter(Boolean).join(" · ") || "—"}

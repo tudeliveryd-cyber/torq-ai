@@ -4,7 +4,6 @@ import { waLink } from "@/lib/whatsapp";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { returnWhatsapp } from "@/app/actions/workshop";
 import { fmt } from "@/lib/i18n/format";
-import { ButtonLink } from "@/components/ui/button";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
@@ -92,12 +91,28 @@ export default async function WorkshopHome() {
     <div className="space-y-8">
       <h1 className="sr-only">{ws.name}</h1>
       {mine!.canWrite && (
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink href="/oficina/os/nova" size="sm"><FilePlus2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{w.home.newOrder}</ButtonLink>
-          <ButtonLink href="/oficina/clientes/novo" size="sm" variant="secondary"><UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{w.home.newClient}</ButtonLink>
-          <ButtonLink href="/oficina/agenda" size="sm" variant="ghost" className="border border-mist-200 bg-white"><CalendarPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{w.home.schedule}</ButtonLink>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-mist-200/70 p-1 sm:inline-grid sm:w-auto" data-testid="oficina-actions">
+          {[
+            { href: "/oficina/os/nova", label: w.home.newOrder, Icon: FilePlus2 },
+            { href: "/oficina/clientes/novo", label: w.home.newClient, Icon: UserPlus },
+            { href: "/oficina/agenda", label: w.home.schedule, Icon: CalendarPlus },
+          ].map(({ href, label, Icon }) => (
+            <Link key={href} href={href} className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-white px-2 text-[13px] font-semibold text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)] active:bg-mist sm:px-4">
+              <Icon className="hidden h-4 w-4 shrink-0 text-graphite-500 sm:block" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </Link>
+          ))}
         </div>
       )}
+
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {stats.map((s, i) => (
+          <div key={s.label} className={`rounded-xl border border-mist-200 bg-white px-4 py-3.5 sm:px-5 sm:py-4 ${stats.length === 3 && i === 2 ? "col-span-2 flex items-center justify-between sm:col-span-1 sm:block" : ""}`}>
+            <dt className="text-[12.5px] font-medium leading-snug text-graphite-500">{s.label}</dt>
+            <dd className={`truncate text-[26px] font-semibold tabular-nums tracking-tight ${stats.length === 3 && i === 2 ? "sm:mt-1.5" : "mt-1.5"}`}>{s.value}</dd>
+          </div>
+        ))}
+      </dl>
 
       {returns && returns.length > 0 && (
         <section className="rounded-xl border border-mist-200 bg-white" data-testid="returns">
@@ -182,14 +197,6 @@ export default async function WorkshopHome() {
         </section>
       )}
 
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-xl border border-mist-200 bg-white p-5">
-            <dt className="eyebrow text-[11px] text-graphite-500">{s.label}</dt>
-            <dd className="mt-2 tabular-nums text-2xl">{s.value}</dd>
-          </div>
-        ))}
-      </dl>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-mist-200 bg-white">

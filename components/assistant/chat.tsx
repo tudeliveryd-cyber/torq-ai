@@ -856,7 +856,7 @@ export function Chat({
                 <div className="flex items-center gap-3">
                   <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
                   <span className="text-sm font-medium">{t.noise.recording}</span>
-                  <span className="font-mono text-sm text-graphite-600">
+                  <span className="tabular-nums text-sm text-graphite-600">
                     {clock(noise.elapsed)} / {clock(NOISE_MAX_SECONDS)}
                   </span>
                   <button type="button" onClick={noise.cancel} className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-graphite-600 hover:bg-white" aria-label={t.cancelRecording} title={t.cancelRecording}>
@@ -894,7 +894,7 @@ export function Chat({
               <div className="flex min-h-[40px] flex-1 items-center gap-3 px-2" role="status">
                 <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
                 <span className="text-sm font-medium">{t.recording}</span>
-                <span className="font-mono text-sm text-graphite-600">
+                <span className="tabular-nums text-sm text-graphite-600">
                   {clock(recorder.elapsed)}
                   <span className="hidden sm:inline"> / 2:00</span>
                 </span>

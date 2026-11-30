@@ -69,9 +69,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <div className="flex items-center justify-between gap-3">
         <h1 className="h-display text-2xl">{w.orders.title}</h1>
         {mine!.canWrite && (
-          <ButtonLink href="/oficina/os/nova" size="sm">
+          <ButtonLink href="/oficina/os/nova" size="sm" className="shrink-0 whitespace-nowrap">
             <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            {w.orders.new}
+            {w.home.newOrder}
           </ButtonLink>
         )}
       </div>

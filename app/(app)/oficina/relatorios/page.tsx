@@ -28,7 +28,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const supabase = await createClient();
   const rep = await monthReport(supabase, ws.id, month, tz);
   const money = (n: number) => shopMoney(n, ws.currency, locale);
-  const title = new Intl.DateTimeFormat(numTag(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
+  const title = new Intl.DateTimeFormat(numTag(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`)).replace(/^./, (c) => c.toUpperCase());
   const stats = [
     [r.ordersOpened, String(rep.opened)],
     [r.ordersDelivered, String(rep.delivered)],
@@ -45,17 +45,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="h-display text-2xl">{r.title}</h1>
-        <div className="flex items-center gap-1">
+        <div className="flex w-full items-center gap-1 sm:w-auto">
           <Link href={`/oficina/relatorios?mes=${shift(month, -1)}`} className={buttonClass("ghost", "sm", "border border-mist-200 bg-white px-2")} aria-label="‹">
             <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </Link>
-          <span className="min-w-36 text-center text-sm font-medium capitalize">{title}</span>
+          <span className="flex-1 whitespace-nowrap text-center text-sm font-medium sm:min-w-40 sm:flex-none">{title}</span>
           <Link href={`/oficina/relatorios?mes=${shift(month, 1)}`} className={buttonClass("ghost", "sm", "border border-mist-200 bg-white px-2")} aria-label="›">
             <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </Link>
-          <a href={`/api/oficina/relatorios?mes=${month}`} className={buttonClass("secondary", "sm", "ml-2")}>
+          <a href={`/api/oficina/relatorios?mes=${month}`} className={buttonClass("secondary", "sm", "ml-2 whitespace-nowrap")} aria-label={r.exportCsv}>
             <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            {r.exportCsv}
+            <span className="hidden sm:inline">{r.exportCsv}</span><span className="sm:hidden">CSV</span>
           </a>
         </div>
       </div>
@@ -67,8 +67,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {stats.map(([label, value]) => (
               <div key={label} className="rounded-xl border border-mist-200 bg-white p-4">
-                <dt className="eyebrow text-[11px] text-graphite-500">{label}</dt>
-                <dd className="mt-2 tabular-nums text-xl">{value}</dd>
+                <dt className="text-[12.5px] font-medium text-graphite-500">{label}</dt>
+                <dd className="mt-1.5 text-[22px] font-semibold tabular-nums tracking-tight">{value}</dd>
               </div>
             ))}
           </dl>

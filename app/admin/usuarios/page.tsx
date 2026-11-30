@@ -52,7 +52,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               {r.subscription_status ? <Badge tone={statusTone(r.subscription_status)}>{subscriptionStatusLabel[r.subscription_status]}</Badge> : "—"}
               {r.period_end && <span className="block text-xs text-graphite-500">até {date(r.period_end)}</span>}
             </td>
-            <td className="px-4 py-3 font-mono">{num(r.replies_month)}</td>
+            <td className="px-4 py-3 tabular-nums">{num(r.replies_month)}</td>
             <td className="px-4 py-3 whitespace-nowrap">{date(r.created_at)}</td>
             <td className="px-4 py-3 whitespace-nowrap">{dateTime(r.last_sign_in_at)}</td>
           </tr>

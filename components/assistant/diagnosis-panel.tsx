@@ -119,7 +119,7 @@ function DiagnosisBody({
             {diagnosis.codes.map((c) => (
               <li key={c.code} className="rounded-lg border border-mist-200 p-3">
                 <div className="flex items-center gap-2">
-                  <span className="rounded bg-graphite px-2 py-0.5 font-mono text-xs font-medium text-white">{c.code}</span>
+                  <span className="rounded bg-graphite px-2 py-0.5 tabular-nums text-xs font-medium text-white">{c.code}</span>
                   {c.scope === "manufacturer" && <span className="text-[11px] text-graphite-500">{t.manufacturer}</span>}
                 </div>
                 {c.reference && (
@@ -150,14 +150,14 @@ function DiagnosisBody({
                     aria-expanded={open}
                     className="flex w-full items-start gap-3 px-3.5 py-3 text-left hover:bg-mist/50"
                   >
-                    <span className="mt-0.5 font-mono text-xs text-graphite-500">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="mt-0.5 tabular-nums text-xs text-graphite-500">{String(i + 1).padStart(2, "0")}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium">{c.title}</span>
                       <span className="mt-1.5 flex items-center gap-2">
                         <span className="h-1 w-16 overflow-hidden rounded-full bg-mist">
                           <span className={clsx("block h-full rounded-full", likelihoodWidth[c.likelihood], c.likelihood === "high" ? "bg-brand" : c.likelihood === "medium" ? "bg-graphite-500" : "bg-mist-300")} />
                         </span>
-                        <span className="font-mono text-[11px] text-graphite-500">{t.likelihood[c.likelihood]}</span>
+                        <span className="tabular-nums text-[11px] text-graphite-500">{t.likelihood[c.likelihood]}</span>
                       </span>
                     </span>
                     <ChevronDown className={clsx("mt-0.5 h-4 w-4 shrink-0 text-graphite-500 transition-transform", open && "rotate-180")} strokeWidth={1.75} aria-hidden="true" />

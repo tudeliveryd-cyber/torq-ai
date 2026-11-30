@@ -109,12 +109,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Link href={`/oficina/clientes/${c.id}`} className="rounded-xl border border-mist-200 bg-white p-5 hover:border-graphite-500">
-          <p className="eyebrow text-[11px] text-graphite-500">{w.fields.client}</p>
+          <p className="text-[12.5px] font-medium text-graphite-500">{w.fields.client}</p>
           <p className="mt-1 font-medium">{c.name}</p>
           {c.phone && <p className="text-sm text-graphite-600">{c.phone}</p>}
         </Link>
         <Link href={`/oficina/veiculos/${v.id}`} className="rounded-xl border border-mist-200 bg-white p-5 hover:border-graphite-500">
-          <p className="eyebrow text-[11px] text-graphite-500">{w.fields.vehicle}</p>
+          <p className="text-[12.5px] font-medium text-graphite-500">{w.fields.vehicle}</p>
           <p className="mt-1 font-medium">{shopVehicleLabel(v)}</p>
           {v.vin && <p className="tabular-nums text-xs text-graphite-600">{v.vin}</p>}
         </Link>
@@ -196,7 +196,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <section className="overflow-hidden rounded-xl border border-mist-200 bg-white" data-testid="order-payments" data-status={payStatus}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-mist-200 px-5 py-4">
             <h2 className="font-semibold">{w.payments.title}</h2>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${payStatus === "paid" ? "bg-emerald-50 text-emerald-700" : payStatus === "partial" ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700"}`}>{w.payments.status[payStatus]}</span>
+            {Number(order.total) > 0 && <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${payStatus === "paid" ? "bg-emerald-50 text-emerald-700" : payStatus === "partial" ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700"}`}>{w.payments.status[payStatus]}</span>}
           </div>
           {payments.length === 0 ? (
             <p className="px-5 py-4 text-sm text-graphite-600">{w.payments.empty}</p>
@@ -216,7 +216,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           )}
           <dl className="space-y-1 border-t border-mist-200 bg-mist px-5 py-3 text-sm">
             <div className="flex justify-between"><dt>{w.payments.paid}</dt><dd className="tabular-nums" data-testid="payment-paid">{money(paidSum)}</dd></div>
-            <div className="flex justify-between font-semibold"><dt>{w.payments.balance}</dt><dd className={`tabular-nums ${balance > 0 ? "text-red-700" : "text-emerald-700"}`} data-testid="payment-balance">{money(balance)}</dd></div>
+            <div className="flex justify-between font-semibold"><dt>{w.payments.balance}</dt><dd className={`tabular-nums ${balance > 0 ? "text-red-700" : Number(order.total) > 0 ? "text-emerald-700" : "text-graphite"}`} data-testid="payment-balance">{money(balance)}</dd></div>
           </dl>
           {mine!.canWrite && order.status !== "canceled" && balance > 0 && (
             <PaymentForm t={w} orderId={order.id} suggested={String(balance)} today={localDay(new Date(), tz)} />

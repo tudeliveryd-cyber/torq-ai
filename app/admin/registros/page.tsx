@@ -14,12 +14,12 @@ export default async function LogsPage() {
           <tr key={r.id}>
             <td className="px-4 py-3 whitespace-nowrap">{dateTime(r.created_at)}</td>
             <td className="px-4 py-3"><Badge tone={r.level === "error" ? "bad" : r.level === "warn" ? "warn" : "neutral"}>{r.level}</Badge></td>
-            <td className="px-4 py-3 font-mono text-xs">{r.source}</td>
+            <td className="px-4 py-3 tabular-nums text-xs">{r.source}</td>
             <td className="px-4 py-3">
               {r.message}
               {r.context ? <pre className="mt-1 max-w-xl overflow-x-auto whitespace-pre-wrap text-xs text-graphite-500">{JSON.stringify(r.context)}</pre> : null}
             </td>
-            <td className="px-4 py-3 font-mono text-xs">{r.user_id?.slice(0, 8) ?? "—"}</td>
+            <td className="px-4 py-3 tabular-nums text-xs">{r.user_id?.slice(0, 8) ?? "—"}</td>
           </tr>
         ))}
       </Table>

@@ -116,7 +116,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
       {/* Plano atual */}
       <section className="rounded-xl border border-mist-200 bg-white p-6 sm:p-8">
-        <p className="eyebrow text-graphite-500">{b.currentPlan}</p>
+        <p className="text-[12.5px] font-medium text-graphite-500">{b.currentPlan}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h2 className="font-display text-2xl font-bold tracking-wide">{currentPlan?.name ?? b.noPlan}</h2>
           {current && <span className={clsx("rounded-full border px-2.5 py-0.5 text-xs font-medium", statusTone[current.status])}>{b.status[current.status]}</span>}
@@ -176,7 +176,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             })}
           </p>
           <div className="mt-5 rounded-lg border border-mist-200 bg-mist/60 p-4">
-            <p className="eyebrow mb-2 text-graphite-500">{b.howToPay}</p>
+            <p className="mb-2 text-[12.5px] font-medium text-graphite-500">{b.howToPay}</p>
             <p className="whitespace-pre-wrap text-sm leading-relaxed">{instructions || b.noInstructions}</p>
           </div>
           <p className="mt-3 text-xs text-graphite-500">{b.activationNote}</p>
@@ -218,7 +218,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {priceOf(pendingPayment.amount, pendingPayment.currency)} · {date(pendingPayment.due_at)}
           </p>
           <div className="mt-4 rounded-lg border border-mist-200 bg-mist/60 p-4">
-            <p className="eyebrow mb-2 text-graphite-500">{b.howToPay}</p>
+            <p className="mb-2 text-[12.5px] font-medium text-graphite-500">{b.howToPay}</p>
             <p className="whitespace-pre-wrap text-sm leading-relaxed">{instructions || b.noInstructions}</p>
           </div>
         </section>
@@ -245,7 +245,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   <p className="mt-1 text-sm text-graphite-600">
                     {fmt(b.extras.pendingText, { name: packName(pendingExtra.pack_id), amount: priceOf(pendingExtra.amount, pendingExtra.currency), date: date(pendingExtra.due_at) })}
                   </p>
-                  <p className="eyebrow mb-1 mt-4 text-graphite-500">{b.howToPay}</p>
+                  <p className="mb-1 mt-4 text-[12.5px] font-medium text-graphite-500">{b.howToPay}</p>
                   <p className="whitespace-pre-wrap text-sm leading-relaxed">{instructions || b.noInstructions}</p>
                   {whatsapp && (
                     <a
@@ -309,7 +309,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                         {b.kinds[p.kind]} {p.kind === "extra" ? `· ${packName(p.pack_id)}` : sub ? `· ${planName(sub.plan_id)} (${b.intervals[sub.billing_interval]})` : ""}
                         {p.period_start && p.period_end && <span className="block text-xs text-graphite-500">{date(p.period_start)} – {date(p.period_end)}</span>}
                       </td>
-                      <td className="px-6 py-3 whitespace-nowrap font-mono">{p.currency} {formatUsd(p.amount, locale)}</td>
+                      <td className="px-6 py-3 whitespace-nowrap tabular-nums">{p.currency} {formatUsd(p.amount, locale)}</td>
                       <td className="px-6 py-3">
                         <span className={clsx("rounded-full border px-2 py-0.5 text-xs", statusTone[p.status])}>{b.paymentStatus[p.status]}</span>
                       </td>

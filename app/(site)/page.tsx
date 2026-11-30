@@ -132,15 +132,13 @@ export default async function HomePage() {
             {t.specialties.items.map((s) => {
               const Icon = specialtyIcons[s.key] ?? Car;
               return (
-                <article key={s.key} data-reveal className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] ring-1 ring-inset ring-brand/20">
+                <article key={s.key} data-reveal className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
                   <div className="bg-[#0B0414] px-6 pt-5">
-                    <SpecialtyEmblem specialty={s.key as "motos" | "carros" | "caminhoes" | "maquinas"} label={s.brand} locale={locale} />
+                    <SpecialtyEmblem specialty={s.key as "motos" | "carros" | "caminhoes" | "maquinas"} label={s.brand} locale={locale} className="mx-auto max-w-[210px] sm:max-w-none" />
                   </div>
                   <div className="flex flex-1 flex-col p-6 pt-4">
                     <h3 className="flex items-center gap-2.5 text-lg font-semibold">
-                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand/25 text-accent">
-                        <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                      </span>
+                      <Icon className="h-5 w-5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
                       {s.title}
                     </h3>
                     <p className="mt-3 flex-1 text-[15px] leading-relaxed text-white/75">{s.text}</p>
@@ -165,7 +163,7 @@ export default async function HomePage() {
               {t.specialties.combos.map((c) => (
                 <li key={c.label} className="flex items-center justify-between gap-4 rounded-lg bg-white/[0.06] px-4 py-3 text-sm">
                   <span className="font-medium">{c.label}</span>
-                  <span className="shrink-0 font-mono text-xs font-medium uppercase tracking-wider text-accent">{c.plan}</span>
+                  <span className="shrink-0 tabular-nums text-xs font-medium uppercase tracking-wider text-accent">{c.plan}</span>
                 </li>
               ))}
             </ul>
@@ -257,7 +255,7 @@ export default async function HomePage() {
             <ol className="mt-10 space-y-8">
               {t.how.steps.map((s, i) => (
                 <li key={s.title} className="flex gap-5">
-                  <span className="font-mono text-sm font-medium text-brand">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="tabular-nums text-sm font-medium text-brand">{String(i + 1).padStart(2, "0")}</span>
                   <div className="border-l border-mist-300 pl-5">
                     <h3 className="text-[17px] font-semibold">{s.title}</h3>
                     <p className="mt-1.5 text-[15px] leading-relaxed text-graphite-600">{s.text}</p>
@@ -336,14 +334,14 @@ export default async function HomePage() {
               <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </ButtonLink>
           </div>
-          <figure className="rounded-2xl border border-white/10 bg-white/[0.05] ring-1 ring-inset ring-brand/20 lg:order-2" data-reveal>
+          <figure className="rounded-2xl border border-white/10 bg-white/[0.05] lg:order-2" data-reveal>
             <figcaption className="flex items-center justify-between border-b border-white/10 px-6 py-4">
               <span className="eyebrow text-white/50">{t.workshops.preview.label}</span>
               <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/60">{t.workshops.preview.sample}</span>
             </figcaption>
             <div className="space-y-5 p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="font-mono text-lg font-medium text-white">{t.workshops.preview.number}</span>
+                <span className="tabular-nums text-lg font-medium text-white">{t.workshops.preview.number}</span>
                 <span className="rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">{t.workshops.preview.status}</span>
               </div>
               <div className="space-y-1 text-sm">
@@ -354,13 +352,13 @@ export default async function HomePage() {
                 {t.workshops.preview.items.map((it) => (
                   <li key={it.name} className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm text-white/80">
                     <span>{it.name}</span>
-                    <span className="whitespace-nowrap font-mono text-xs text-white/70">{it.value}</span>
+                    <span className="whitespace-nowrap tabular-nums text-xs text-white/70">{it.value}</span>
                   </li>
                 ))}
               </ul>
               <div className="flex items-center justify-between border-t border-white/10 pt-4">
                 <span className="text-sm text-white/60">{t.workshops.preview.totalLabel}</span>
-                <span className="whitespace-nowrap font-mono text-base font-medium text-white">{t.workshops.preview.total}</span>
+                <span className="whitespace-nowrap tabular-nums text-base font-medium text-white">{t.workshops.preview.total}</span>
               </div>
               <p className="text-xs text-white/50">{t.workshops.preview.schedule}</p>
             </div>

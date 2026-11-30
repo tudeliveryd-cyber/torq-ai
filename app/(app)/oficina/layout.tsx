@@ -64,7 +64,7 @@ export default async function WorkshopLayout({ children }: { children: React.Rea
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8 sm:py-10">
       <div>
-        <p className="eyebrow text-[11px] text-graphite-500">{w.title}</p>
+        <p className="text-[12.5px] font-medium text-graphite-500">{w.title}</p>
         <p className="h-display mt-1 text-xl">{mine.workshop.name}</p>
       </div>
       <WorkshopNav items={nav} />
