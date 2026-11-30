@@ -5,6 +5,7 @@ import { BackLink } from "@/components/app/back-link";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, resetUserData, setAccountType, setSegment, setSpecialtiesAdmin, setSuspended } from "@/app/actions/admin";
 import { AccessLinkForm } from "@/components/admin/customer";
+import { planLabel } from "@/lib/plan-label";
 import { date, dateTime, methodLabel, money, num, paymentStatusLabel, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
 import { isUuid } from "@/lib/validations/common";
 
@@ -42,9 +43,9 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
     supabase.from("plans").select("*").neq("id", "free").eq("active", true).order("sort_order"),
   ]);
   // Planos da vitrine primeiro; os antigos aparecem marcados, para atender quem já assina
-  const planOptions = ((planRows ?? []) as { id: string; name: string; public_listed?: boolean }[])
+  const planOptions = ((planRows ?? []) as { id: string; name: string; public_listed?: boolean; specialties?: string[] | null }[])
     .sort((a, b) => Number(b.public_listed !== false) - Number(a.public_listed !== false))
-    .map((p) => [p.id, p.public_listed === false ? `${p.name} (antigo)` : p.name] as const);
+    .map((p) => [p.id, p.public_listed === false ? `${p.name} (antigo)` : planLabel(p.name, p.specialties)] as const);
   const intervalLabel = (i: string) => (i === "year" ? "Anual" : i === "semester" ? "Semestral" : "Mensal");
   const segment = (seg as { segment?: string } | null)?.segment === "heavy" ? "heavy" : "light";
   // Especialidades (migração 16); sem a coluna, o admin mostra o seletor antigo de segmento.
