@@ -1,7 +1,6 @@
 import Link from "@/components/app/app-link";
 import { AlertCircle, CalendarDays, CalendarPlus, FilePlus2, UserPlus, CheckCircle2, ChevronRight, ClipboardList, FileClock, PackageCheck, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ButtonLink } from "@/components/ui/button";
 import { addDays, localDay, shopMoney, shopVehicleLabel, workshopTz, zonedToUtc, type Workshop } from "@/lib/workshop";
 import type { getDictionary } from "@/lib/i18n/server";
 
@@ -68,22 +67,24 @@ export async function WorkshopOverview({ supabase, ws, isOwner, canWrite, d, act
         </Link>
       </div>
       {canWrite && (
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" data-testid="quick-actions">
-          <ButtonLink href="/oficina/os/nova" size="sm" className="h-auto min-h-[44px] flex-col gap-1 py-2 text-xs sm:flex-row sm:text-sm"><FilePlus2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{actions.newOrder}</ButtonLink>
-          <ButtonLink href="/oficina/clientes/novo" size="sm" variant="secondary" className="h-auto min-h-[44px] flex-col gap-1 py-2 text-xs sm:flex-row sm:text-sm"><UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{actions.newClient}</ButtonLink>
-          <ButtonLink href="/oficina/agenda" size="sm" variant="ghost" className="h-auto min-h-[44px] flex-col gap-1 border border-mist-200 bg-white py-2 text-xs sm:flex-row sm:text-sm"><CalendarPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />{actions.schedule}</ButtonLink>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-mist-200/70 p-1 sm:inline-grid sm:w-auto" data-testid="quick-actions">
+          {[
+            { href: "/oficina/os/nova", label: actions.newOrder, Icon: FilePlus2 },
+            { href: "/oficina/clientes/novo", label: actions.newClient, Icon: UserPlus },
+            { href: "/oficina/agenda", label: actions.schedule, Icon: CalendarPlus },
+          ].map(({ href, label, Icon }) => (
+            <Link key={href} href={href} className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-white px-2 text-[13px] font-semibold text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)] active:bg-mist sm:px-4">
+              <Icon className="hidden h-4 w-4 shrink-0 text-graphite-500 sm:block" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </Link>
+          ))}
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map(({ id, label, value, Icon, href, tone }) => (
-          <Link key={id} href={href} className="group rounded-xl border border-mist-200 bg-white p-4 transition-colors hover:border-graphite-500 sm:p-5" data-testid={`kpi-${id}`}>
-            <span className="flex items-center justify-between">
-              <span className="text-[13px] font-medium text-graphite-600">{label}</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft">
-                <Icon className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
-              </span>
-            </span>
-            <span className={`mt-2 block truncate font-mono text-2xl font-semibold ${tone ?? "text-graphite"}`}>{value}</span>
+        {kpis.map(({ id, label, value, href, tone }) => (
+          <Link key={id} href={href} className="rounded-xl border border-mist-200 bg-white px-4 py-3.5 transition-colors hover:border-graphite-500 sm:px-5 sm:py-4" data-testid={`kpi-${id}`}>
+            <span className="block text-[12.5px] font-medium leading-snug text-graphite-500">{label}</span>
+            <span className={`mt-1.5 block truncate text-[26px] font-semibold tabular-nums tracking-tight ${tone ?? "text-graphite"}`}>{value}</span>
           </Link>
         ))}
       </div>
