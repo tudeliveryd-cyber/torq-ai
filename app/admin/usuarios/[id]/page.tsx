@@ -3,7 +3,8 @@ import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { AdminForm, ConfirmAction } from "@/components/admin/forms";
 import { BackLink } from "@/components/app/back-link";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
-import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, setAccountType, setSegment, setSpecialtiesAdmin, setSuspended } from "@/app/actions/admin";
+import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, resetUserData, setAccountType, setSegment, setSpecialtiesAdmin, setSuspended } from "@/app/actions/admin";
+import { AccessLinkForm } from "@/components/admin/customer";
 import { date, dateTime, methodLabel, money, num, paymentStatusLabel, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
 import { isUuid } from "@/lib/validations/common";
 
@@ -178,9 +179,34 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
         </section>
       )}
 
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-mist-200 bg-white p-6" data-testid="access-section">
+          <h2 className="font-semibold">Acesso do cliente</h2>
+          <p className="mt-1 text-sm text-graphite-600">Gera um link para o cliente criar ou trocar a senha, pronto para mandar pelo WhatsApp. Não abra o link você mesmo: ele entra na conta do cliente.</p>
+          <div className="mt-4">
+            <AccessLinkForm user={u.id} />
+          </div>
+        </div>
+        <div className="rounded-xl border border-red-200 bg-white p-6" data-testid="reset-section">
+          <h2 className="font-semibold">Zerar dados da conta</h2>
+          <p className="mt-1 text-sm text-graphite-600">Para limpar contas de teste. Apaga veículos, consultas, relatórios, fotos e gravações e, na oficina, clientes, ordens de serviço, agenda e fotos das ordens.</p>
+          <p className="mt-1 text-sm text-graphite-600">Continuam: a conta, o plano, as cobranças e os dados da oficina (nome, logo e equipe). Não dá para desfazer.</p>
+          <AdminForm action={resetUserData} submitLabel="Zerar dados" variant="secondary" className="mt-4 space-y-3" successText="Dados zerados.">
+            <input type="hidden" name="user" value={u.id} />
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="usage" defaultChecked className="h-4 w-4 accent-brand" />
+              Zerar também o contador de consultas
+            </label>
+            <Field label="Para confirmar, escreva ZERAR">
+              <Input name="confirm" autoComplete="off" required data-testid="reset-confirm" />
+            </Field>
+          </AdminForm>
+        </div>
+      </section>
+
       <section className="rounded-xl border border-mist-200 bg-white p-6">
         <h2 className="font-semibold">Alterar plano (cortesia ou acordo)</h2>
-        <p className="mt-1 text-sm text-graphite-600">Encerra a assinatura atual e concede o plano sem cobrança pelo período escolhido. Escolha Sem plano para remover o acesso.</p>
+        <p className="mt-1 text-sm text-graphite-600">Encerra a assinatura atual e concede o plano sem cobrança pelo período escolhido. O teste de dias trava sozinho quando termina. Escolha Sem plano para remover o acesso.</p>
         <AdminForm action={grantPlan} submitLabel="Aplicar plano" className="mt-4 grid gap-3 sm:grid-cols-5 sm:items-end">
           <input type="hidden" name="user" value={u.id} />
           <Field label="Plano">
@@ -190,6 +216,9 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           </Field>
           <Field label="Período">
             <Select name="interval" defaultValue="month">
+              <option value="d7">Teste de 7 dias</option>
+              <option value="d15">Teste de 15 dias</option>
+              <option value="d30">Teste de 30 dias</option>
               <option value="month">Mensal</option>
               <option value="semester">Semestral</option>
               <option value="year">Anual</option>
