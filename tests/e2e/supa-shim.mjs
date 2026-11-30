@@ -32,6 +32,7 @@ function verify(token) {
   return payload;
 }
 const refreshTokens = new Map();
+const linkTokens = new Map();
 // Uma sessão por conta (opção "Enforce single session per user" do Supabase), ligada nos testes por /__single
 const latestSid = new Map();
 const refreshSids = new Map();
@@ -207,6 +208,29 @@ async function auth(req, res, url) {
     if (!isService(req)) return send(res, 401, { code: 401, error_code: "no_authorization", msg: "service key required" });
     const { rows } = await pool.query("select * from auth.users where id=$1", [adminUser[1]]);
     return rows[0] ? send(res, 200, userJson(rows[0])) : send(res, 404, { code: 404, error_code: "user_not_found", msg: "User not found" });
+  }
+  // Admin: criar usuário sem senha e gerar link de acesso (auth.admin.createUser / generateLink)
+  if (path === "/admin/users" && req.method === "POST") {
+    if (!isService(req)) return send(res, 401, { code: 401, error_code: "no_authorization", msg: "service key required" });
+    const exists = await pool.query("select 1 from auth.users where email=$1", [body.email]);
+    if (exists.rowCount) return send(res, 422, { code: 422, error_code: "email_exists", msg: "A user with this email address has already been registered" });
+    const { rows } = await pool.query("insert into auth.users (email, raw_user_meta_data, encrypted_password) values ($1,$2,$3) returning *", [body.email, body.user_metadata || {}, body.password || null]);
+    return send(res, 200, userJson(rows[0]));
+  }
+  if (path === "/admin/generate_link" && req.method === "POST") {
+    if (!isService(req)) return send(res, 401, { code: 401, error_code: "no_authorization", msg: "service key required" });
+    const { rows } = await pool.query("select * from auth.users where email=$1", [body.email]);
+    if (!rows[0]) return send(res, 404, { code: 404, error_code: "user_not_found", msg: "User not found" });
+    const hashed = crypto.randomBytes(20).toString("hex");
+    linkTokens.set(hashed, rows[0].id);
+    return send(res, 200, { ...userJson(rows[0]), action_link: `http://localhost:54321/auth/v1/verify?token=${hashed}&type=${body.type}`, email_otp: "000000", hashed_token: hashed, redirect_to: body.redirect_to ?? null, verification_type: body.type });
+  }
+  if (path === "/verify" && req.method === "POST") {
+    const id = linkTokens.get(body.token_hash);
+    if (!id) return send(res, 403, { code: 403, error_code: "otp_expired", msg: "Email link is invalid or has expired" });
+    linkTokens.delete(body.token_hash);
+    const { rows } = await pool.query("select * from auth.users where id=$1", [id]);
+    return send(res, 200, session(rows[0]));
   }
   const claims = authUser(req);
   if (path === "/user" && req.method === "GET") {

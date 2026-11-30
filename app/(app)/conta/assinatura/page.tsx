@@ -28,6 +28,7 @@ interface Sub {
   status: "pending" | "active" | "past_due" | "canceled" | "expired";
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+  provider?: string;
 }
 interface Pay {
   id: string;
@@ -124,10 +125,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         {current ? (
           <div className="mt-3 space-y-1 text-sm text-graphite-600">
             <p>
-              {current.cancel_at_period_end
-                ? fmt(b.cancelScheduled, { date: date(current.current_period_end) })
-                : fmt(b.renewsOn, { date: date(current.current_period_end) })}{" "}
-              · {b.intervals[current.billing_interval]}
+              {current.provider === "courtesy" && current.cancel_at_period_end
+                ? fmt(b.trialUntil, { date: date(current.current_period_end) })
+                : <>
+                    {current.cancel_at_period_end
+                      ? fmt(b.cancelScheduled, { date: date(current.current_period_end) })
+                      : fmt(b.renewsOn, { date: date(current.current_period_end) })}{" "}
+                    · {b.intervals[current.billing_interval]}
+                  </>}
             </p>
             {current.status === "past_due" && current.current_period_end && (
               <p className="font-medium text-red-700">
@@ -138,7 +143,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         ) : (
           <p className="mt-3 text-sm text-graphite-600">{b.freeInfo}</p>
         )}
-        {current && (
+        {current && !(current.provider === "courtesy" && current.cancel_at_period_end) && (
           <div className="mt-5">
             <BillingActions t={b} common={t.app.common} mode={current.cancel_at_period_end ? "resume" : "cancel"} />
           </div>

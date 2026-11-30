@@ -362,7 +362,7 @@ export const appEs: typeof appPt = {
     cancel: "Cancelar suscripción",
     cancelWarn: "El plan sigue activo hasta el fin del período ya pagado. Después el acceso al asistente queda bloqueado hasta una nueva contratación.",
     resume: "Mantener suscripción",
-    cancelScheduled: "Cancelación programada: el plan termina el {date}.",
+    trialUntil: "Período de prueba hasta el {date}. Después, elija un plan para seguir usando.", cancelScheduled: "Cancelación programada: el plan termina el {date}.",
     requestTitle: "Confirmar pedido",
     requestText: "Plan {plan}, cobro {interval}: {amount}.",
     requestButton: "Confirmar pedido",

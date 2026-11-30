@@ -1,4 +1,5 @@
 import Link from "@/components/app/app-link";
+import { UserPlus } from "lucide-react";
 import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { dateTime, date, num, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
 import { inputClass } from "@/components/ui/field";
@@ -32,7 +33,16 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const total = rows[0]?.total_count ?? 0;
 
   return (
-    <AdminPage title="Usuários" subtitle={`${num(total)} encontrado(s)`}>
+    <AdminPage
+      title="Usuários"
+      subtitle={`${num(total)} encontrado(s)`}
+      actions={
+        <Link href="/admin/usuarios/novo" className="inline-flex h-11 items-center gap-2 self-start rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark" data-testid="new-customer">
+          <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          Novo cliente
+        </Link>
+      }
+    >
       <form className="flex gap-2" role="search">
         <input name="q" defaultValue={q} placeholder="Buscar por nome ou e-mail" className={`${inputClass} max-w-md`} />
         <button className="h-11 rounded-lg bg-graphite px-5 text-sm font-medium text-white">Buscar</button>

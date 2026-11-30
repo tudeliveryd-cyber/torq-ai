@@ -8,6 +8,12 @@ export interface AdminState {
   ok?: boolean;
   error?: string;
   message?: string;
+  /** Contas criadas pelo administrador: link para o cliente criar a senha e mensagem pronta. */
+  link?: string;
+  waText?: string;
+  waPhone?: string;
+  waCountry?: string;
+  userId?: string;
 }
 
 const fail = (message: string): AdminState => ({ error: message });
@@ -17,6 +23,26 @@ const done = (paths: string[]): AdminState => {
 };
 
 const uuid = z.string().uuid();
+
+
+/** Prazo do plano: meses/semestres/anos (com quantidade) ou um teste de N dias que trava sozinho no fim. */
+const durationSchema = z.enum(["d7", "d15", "d30", "month", "semester", "year"]);
+async function applyPlan(supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"], user: string, plan: string, duration: z.infer<typeof durationSchema>, periods: number, note: string | null) {
+  const trialDays = duration.startsWith("d") ? Number(duration.slice(1)) : 0;
+  const { data: sub, error } = await supabase.rpc("admin_grant_plan", { p_user: user, p_plan: plan, p_interval: trialDays ? "month" : duration, p_periods: trialDays ? 1 : periods, p_note: note ?? (trialDays ? `Teste de ${trialDays} dias` : null) });
+  if (error) return false;
+  if (trialDays && sub) {
+    // Teste: termina no dia certo e não entra em carência (o plano sai assim que vence)
+    const { adminClient } = await import("@/lib/supabase/admin");
+    const admin = adminClient();
+    if (!admin) return false;
+    const end = new Date(Date.now() + trialDays * 86400000).toISOString();
+    const { error: e1 } = await admin.from("subscriptions").update({ current_period_end: end, cancel_at_period_end: true }).eq("id", sub as string);
+    await admin.from("payments").update({ period_end: end }).eq("subscription_id", sub as string);
+    if (e1) return false;
+  }
+  return true;
+}
 
 export async function recordPayment(_: AdminState, fd: FormData): Promise<AdminState> {
   const { supabase } = await requireAdmin();
@@ -68,15 +94,14 @@ export async function grantPlan(_: AdminState, fd: FormData): Promise<AdminState
     .object({
       user: uuid,
       plan: z.string().regex(/^[a-z0-9_]{2,40}$/),
-      interval: z.enum(["month", "semester", "year"]),
+      interval: durationSchema,
       periods: z.coerce.number().int().min(1).max(36),
       note: z.string().trim().max(300).optional(),
     })
-    .safeParse({ user: fd.get("user"), plan: fd.get("plan"), interval: fd.get("interval"), periods: fd.get("periods"), note: fd.get("note") || undefined });
+    .safeParse({ user: fd.get("user"), plan: fd.get("plan"), interval: fd.get("interval"), periods: fd.get("periods") || 1, note: fd.get("note") || undefined });
   if (!parsed.success) return fail("Dados inválidos.");
   const d = parsed.data;
-  const { error } = await supabase.rpc("admin_grant_plan", { p_user: d.user, p_plan: d.plan, p_interval: d.interval, p_periods: d.periods, p_note: d.note ?? null });
-  if (error) return fail("Não foi possível alterar o plano.");
+  if (!(await applyPlan(supabase, d.user, d.plan, d.plan === "free" ? "month" : d.interval, d.periods, d.note ?? null))) return fail("Não foi possível alterar o plano.");
   return done(["/admin", "/admin/usuarios", `/admin/usuarios/${d.user}`, "/admin/assinaturas"]);
 }
 
@@ -271,4 +296,154 @@ export async function setSpecialtiesAdmin(_: AdminState, fd: FormData): Promise<
   // O segmento acompanha as especialidades (pesados quando há caminhões ou máquinas); o plano continua decidindo o acesso.
   await supabase.rpc("admin_set_segment", { p_user: user, p_segment: segmentFor(specialties) });
   return done([`/admin/usuarios/${user}`, "/admin/usuarios"]);
+}
+
+/**
+ * Cria a conta do cliente sem ele precisar se cadastrar: nome e e-mail (já confirmado), tipo,
+ * especialidades e, se quiser, o plano. O cliente recebe um link para criar a própria senha.
+ */
+export async function createCustomer(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase, user: me } = await requireAdmin();
+  const parsed = z
+    .object({
+      name: z.string().trim().min(2).max(120),
+      email: z.string().trim().toLowerCase().email().max(200),
+      phone: z.string().trim().max(30).optional(),
+      country: z.enum(["PY", "BR", "AR", "UY", "BO"]).catch("PY"),
+      locale: z.enum(["es", "pt"]).catch("es"),
+      type: z.enum(["mechanic", "workshop"]).catch("workshop"),
+      password: z.string().min(8).max(72).optional(),
+      plan: z.string().regex(/^[a-z0-9_]{2,40}$/).optional(),
+      interval: durationSchema.catch("d15"),
+      periods: z.coerce.number().int().min(1).max(36).catch(1),
+    })
+    .safeParse({
+      name: fd.get("name"),
+      email: fd.get("email"),
+      phone: fd.get("phone") || undefined,
+      country: fd.get("country"),
+      locale: fd.get("locale"),
+      type: fd.get("type"),
+      password: fd.get("password") || undefined,
+      plan: fd.get("plan") || undefined,
+      interval: fd.get("interval"),
+      periods: fd.get("periods"),
+    });
+  if (!parsed.success) {
+    const f = parsed.error.issues[0]?.path[0];
+    return fail(f === "name" ? "Informe o nome." : f === "email" ? "E-mail inválido." : f === "password" ? "A senha precisa ter pelo menos 8 caracteres." : "Dados inválidos.");
+  }
+  const d = parsed.data;
+  const { parseSpecialties, segmentFor } = await import("@/lib/specialties");
+  const specialties = parseSpecialties(fd.getAll("specialties"));
+  if (!specialties.length) return fail("Marque pelo menos uma especialidade.");
+
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  if (!admin) return fail("Configuração do servidor incompleta (chave secreta do Supabase).");
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email: d.email,
+    email_confirm: true,
+    ...(d.password ? { password: d.password } : {}),
+    user_metadata: { full_name: d.name, account_type: d.type, segment: segmentFor(specialties), locale: d.locale, specialties },
+  });
+  if (error || !created.user) {
+    const m = `${error?.message ?? ""} ${(error as { code?: string } | null)?.code ?? ""}`.toLowerCase();
+    if (m.includes("already") || m.includes("exists") || m.includes("registered")) return fail("Já existe uma conta com este e-mail. Procure o cliente na lista de usuários.");
+    console.error("[TORQ AI] admin criar cliente:", error?.message);
+    return fail("Não foi possível criar a conta.");
+  }
+  const id = created.user.id;
+  let planNote = "";
+  if (d.plan && d.plan !== "free") {
+    const ok = await applyPlan(supabase, id, d.plan, d.interval, d.periods, null);
+    if (!ok) planNote = " O plano não foi aplicado: aplique na página do cliente.";
+    else if (d.interval.startsWith("d")) planNote = ` Plano liberado por ${d.interval.slice(1)} dias; depois trava sozinho.`;
+  }
+  const { accessLink, accessMessage } = await import("@/lib/access-link");
+  const link = d.password ? null : await accessLink(d.email, d.locale);
+  const { logEvent } = await import("@/lib/log");
+  await logEvent("info", "admin_create_customer", "conta criada pelo administrador", { user: id, by: me.id });
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/admin");
+  if (d.password) return { ok: true, userId: id, message: `Conta criada.${planNote} Já pode entrar com o e-mail e a senha que você definiu.` };
+  if (!link) return { ok: true, userId: id, message: `Conta criada.${planNote} Não foi possível gerar o link agora: abra a página do cliente e gere o link de acesso.` };
+  return { ok: true, userId: id, message: `Conta criada.${planNote}`, link, waText: accessMessage(d.name, d.email, link, d.locale), waPhone: d.phone, waCountry: d.country };
+}
+
+/** Novo link para o cliente criar (ou trocar) a senha. */
+export async function newAccessLink(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireAdmin();
+  const user = String(fd.get("user") ?? "");
+  if (!uuid.safeParse(user).success) return fail("Usuário inválido.");
+  const { data } = await supabase.rpc("admin_user_detail", { p_user: user });
+  const u = data as { email?: string; full_name?: string; locale?: string } | null;
+  if (!u?.email) return fail("Usuário não encontrado.");
+  const locale = u.locale === "pt" ? "pt" : "es";
+  const { accessLink, accessMessage } = await import("@/lib/access-link");
+  const link = await accessLink(u.email, locale);
+  if (!link) return fail("Não foi possível gerar o link. Confira a chave secreta do Supabase na Vercel.");
+  return { ok: true, message: "Link gerado.", link, waText: accessMessage(u.full_name ?? "", u.email, link, locale) };
+}
+
+/**
+ * Zera os dados de uso da conta (para limpar contas de teste), mantendo a conta, o plano e as cobranças:
+ * veículos, consultas, relatórios, fotos e gravações; na oficina do responsável, clientes, ordens, agenda e fotos.
+ * Os dados da oficina (nome, logo, equipe) continuam. Opcionalmente zera o contador de consultas.
+ */
+export async function resetUserData(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { user: me } = await requireAdmin();
+  const user = String(fd.get("user") ?? "");
+  if (!uuid.safeParse(user).success) return fail("Usuário inválido.");
+  if (String(fd.get("confirm") ?? "").trim().toUpperCase() !== "ZERAR") return fail("Para confirmar, escreva ZERAR.");
+  const usage = fd.get("usage") === "on";
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  if (!admin) return fail("Configuração do servidor incompleta (chave secreta do Supabase).");
+  const step = async (label: string, run: () => PromiseLike<{ error: { message: string } | null }>) => {
+    const { error } = await run();
+    if (error) throw new Error(`${label}: ${error.message}`);
+  };
+  try {
+    // 1) Oficina do responsável: fotos das ordens, ordens (itens e pagamentos vão junto), agenda, veículos e clientes
+    const { data: shops } = await admin.from("workshops").select("id").eq("owner_id", user);
+    const ids = (shops ?? []).map((w: { id: string }) => w.id);
+    if (ids.length) {
+      for (let i = 0; i < 50; i++) {
+        const { data: photos } = await admin.from("service_order_photos").select("id, storage_path").in("workshop_id", ids).limit(200);
+        if (!photos?.length) break;
+        await admin.storage.from("order-photos").remove(photos.map((p: { storage_path: string }) => p.storage_path));
+        await step("fotos", () => admin.from("service_order_photos").delete().in("id", photos.map((p: { id: string }) => p.id)));
+      }
+      await step("ordens", () => admin.from("service_orders").delete().in("workshop_id", ids));
+      await step("agenda", () => admin.from("appointments").delete().in("workshop_id", ids));
+      await step("veículos da oficina", () => admin.from("shop_vehicles").delete().in("workshop_id", ids));
+      await step("clientes", () => admin.from("clients").delete().in("workshop_id", ids));
+    }
+    // 2) Fotos e gravações do assistente (arquivo e registro)
+    const { removeAttachments } = await import("@/lib/media/server");
+    for (let i = 0; i < 50; i++) {
+      const { data: files } = await admin.from("attachments").select("id, storage_path, uploaded").eq("user_id", user).limit(200);
+      if (!files?.length) break;
+      await removeAttachments(admin, files);
+      await step("arquivos", () => admin.from("attachments").delete().in("id", files.map((f: { id: string }) => f.id)));
+    }
+    // 3) Consultas (mensagens e relatórios vão junto) e veículos
+    await step("consultas", () => admin.from("conversations").delete().eq("user_id", user));
+    await step("mensagens", () => admin.from("messages").delete().eq("user_id", user));
+    await step("relatórios", () => admin.from("reports").delete().eq("user_id", user));
+    await step("veículos", () => admin.from("vehicles").delete().eq("user_id", user));
+    // 4) Contador de consultas (opcional)
+    if (usage) {
+      await step("contador", () => admin.from("usage_events").delete().eq("user_id", user));
+      await step("contador da equipe", () => admin.from("usage_events").delete().eq("billed_to", user));
+    }
+  } catch (e) {
+    const { logEvent } = await import("@/lib/log");
+    await logEvent("error", "admin_reset_user", (e as Error).message, { user, by: me.id });
+    return fail("A limpeza parou no meio. Tente de novo: o que já foi apagado não volta, e o restante será apagado.");
+  }
+  const { logEvent } = await import("@/lib/log");
+  await logEvent("info", "admin_reset_user", "dados da conta zerados pelo administrador", { user, by: me.id, usage });
+  return { ...done([`/admin/usuarios/${user}`, "/admin/usuarios", "/admin"]), message: "Pronto: os dados foram zerados. A conta, o plano e a oficina continuam." };
 }

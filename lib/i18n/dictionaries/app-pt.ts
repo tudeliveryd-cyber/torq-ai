@@ -361,7 +361,7 @@ export const appPt = {
     cancel: "Cancelar assinatura",
     cancelWarn: "O plano continua ativo até o fim do período já pago. Depois o acesso ao assistente fica bloqueado até uma nova contratação.",
     resume: "Manter assinatura",
-    cancelScheduled: "Cancelamento agendado: o plano termina em {date}.",
+    trialUntil: "Período de teste até {date}. Depois, escolha um plano para continuar usando.", cancelScheduled: "Cancelamento agendado: o plano termina em {date}.",
     requestTitle: "Confirmar pedido",
     requestText: "Plano {plan}, cobrança {interval}: {amount}.",
     requestButton: "Confirmar pedido",
