@@ -8,7 +8,7 @@ import { BarChart3, CalendarDays, ClipboardList, LayoutDashboard, Settings, User
 const ICONS: Record<string, LucideIcon> = { home: LayoutDashboard, clients: Users, orders: ClipboardList, agenda: CalendarDays, reports: BarChart3, settings: Settings };
 
 /**
- * Menu da oficina. No celular: grade de botões com ícone (3 por linha), tudo visível sem rolar para o lado.
+ * Menu da oficina. No celular: controle segmentado (3 por linha), tudo visível sem rolar para o lado.
  * No computador: abas.
  */
 export function WorkshopNav({ items }: { items: { href: string; label: string; short?: string; icon?: string }[] }) {
@@ -17,10 +17,9 @@ export function WorkshopNav({ items }: { items: { href: string; label: string; s
 
   return (
     <nav aria-label="Oficina" data-testid="workshop-nav">
-      {/* Celular */}
-      <ul className="grid grid-cols-3 gap-2 sm:hidden">
+      {/* Celular: controle segmentado em duas linhas, como nos apps nativos (sem rolar para o lado) */}
+      <ul className="grid grid-cols-3 gap-1 rounded-xl bg-mist-200/70 p-1 sm:hidden">
         {items.map((i) => {
-          const Icon = ICONS[i.icon ?? ""] ?? LayoutDashboard;
           const on = active(i.href);
           return (
             <li key={i.href}>
@@ -28,11 +27,10 @@ export function WorkshopNav({ items }: { items: { href: string; label: string; s
                 href={i.href}
                 aria-current={on ? "page" : undefined}
                 className={clsx(
-                  "flex min-h-[64px] flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2.5 text-center text-[12.5px] font-semibold leading-tight transition-colors",
-                  on ? "border-brand bg-brand text-white shadow-card" : "border-mist-200 bg-white text-graphite active:bg-mist",
+                  "flex min-h-[44px] items-center justify-center rounded-lg px-1 text-center text-[13px] font-semibold leading-tight transition-colors",
+                  on ? "bg-white text-graphite shadow-[0_1px_3px_rgba(16,24,40,.12)]" : "text-graphite-600 active:bg-white/60",
                 )}
               >
-                <Icon className={clsx("h-5 w-5", on ? "text-white" : "text-brand")} strokeWidth={1.75} aria-hidden="true" />
                 {i.short ?? i.label}
               </Link>
             </li>
