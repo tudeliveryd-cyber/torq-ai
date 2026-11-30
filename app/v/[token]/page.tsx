@@ -1,0 +1,122 @@
+import clsx from "clsx";
+import { AlarmClock, CalendarCheck, CalendarClock, History } from "lucide-react";
+import Link from "next/link";
+import { RepVisitCard } from "@/components/sales/rep-visit-card";
+import { RepInvalid } from "@/components/sales/rep-invalid";
+import { repFromToken, todayAsuncion, asuncionParts } from "@/lib/sales";
+import { chainDates, chainOf, repData } from "@/lib/sales-data";
+import { fmtDateShort, fmtDayLong } from "@/lib/sales-labels";
+
+export const dynamic = "force-dynamic";
+
+const TABS = [
+  ["hoy", "Hoy", CalendarCheck],
+  ["proximas", "Próximas", CalendarClock],
+  ["historial", "Historial", History],
+] as const;
+
+export default async function RepAgenda({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ tab?: string }> }) {
+  const { token } = await params;
+  const tab = ((await searchParams).tab ?? "hoy") as (typeof TABS)[number][0];
+  const rep = await repFromToken(token);
+  if (!rep) return <RepInvalid />;
+  const data = await repData(rep.id);
+  if (!data) return <RepInvalid />;
+  const { visits } = data;
+  const today = todayAsuncion();
+  const now = Date.now();
+  const pending = visits.filter((v) => v.status === "scheduled");
+  const overdue = pending.filter((v) => asuncionParts(v.scheduled_at).date < today || (asuncionParts(v.scheduled_at).date === today && new Date(v.scheduled_at).getTime() < now - 2 * 3600e3));
+  const todayList = pending.filter((v) => asuncionParts(v.scheduled_at).date === today);
+  const upcoming = pending.filter((v) => asuncionParts(v.scheduled_at).date > today);
+  const history = visits.filter((v) => v.status !== "scheduled").sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at)).slice(0, 100);
+  const nextOne = todayList.find((v) => new Date(v.scheduled_at).getTime() >= now);
+  const mins = nextOne ? Math.round((new Date(nextOne.scheduled_at).getTime() - now) / 60000) : null;
+  const lastOf = (v: (typeof visits)[number]) => {
+    const { last } = chainDates(chainOf(v, visits));
+    return last ? fmtDateShort(last, "es") : null;
+  };
+  const counts = { hoy: todayList.length + overdue.filter((v) => asuncionParts(v.scheduled_at).date < today).length, proximas: upcoming.length, historial: history.length };
+
+  // Agrupa as próximas por dia
+  const byDay = new Map<string, typeof upcoming>();
+  for (const v of upcoming) {
+    const d = asuncionParts(v.scheduled_at).date;
+    byDay.set(d, [...(byDay.get(d) ?? []), v]);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-[13px] text-graphite-500">{fmtDayLong(new Date().toISOString(), "es")}</p>
+        <h1 className="h-display mt-0.5 text-[24px]">Hola, {rep.name.split(/\s+/)[0]}</h1>
+      </div>
+
+      {/* Lembretes visuais */}
+      <div className="space-y-2" data-testid="rep-reminders">
+        {overdue.length > 0 && (
+          <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[14px] text-red-900">
+            <AlarmClock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{overdue.length === 1 ? "Tiene 1 actividad atrasada." : `Tiene ${overdue.length} actividades atrasadas.`} Registre cómo fue o reprograme.</span>
+          </div>
+        )}
+        {nextOne && mins !== null && (
+          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[14px] text-amber-900">
+            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              Próxima: <b>{nextOne.business_name}</b> {mins <= 0 ? "ahora" : mins < 60 ? `en ${mins} min` : `a las ${asuncionParts(nextOne.scheduled_at).time}`}.
+            </span>
+          </div>
+        )}
+        {!overdue.length && !nextOne && <p className="rounded-2xl border border-mist-200 bg-white px-4 py-3 text-[14px] text-graphite-600">No tiene más actividades para hoy.</p>}
+      </div>
+
+      <nav className="grid grid-cols-3 gap-1 rounded-xl bg-mist-200/70 p-1" aria-label="Agenda">
+        {TABS.map(([k, label]) => (
+          <Link
+            key={k}
+            href={`/v/${token}?tab=${k}`}
+            className={clsx("flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg text-[14px] font-semibold", tab === k ? "bg-white text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)]" : "text-graphite-600")}
+            data-testid={`rep-tab-${k}`}
+          >
+            {label}
+            <span className="tabular-nums text-graphite-500">{counts[k]}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "hoy" && (
+        <section className="space-y-2.5">
+          {overdue.filter((v) => asuncionParts(v.scheduled_at).date < today).map((v) => (
+            <RepVisitCard key={v.id} v={v} token={token} overdue last={lastOf(v)} showDate={fmtDateShort(v.scheduled_at, "es").slice(0, 5)} />
+          ))}
+          {todayList.map((v) => (
+            <RepVisitCard key={v.id} v={v} token={token} overdue={overdue.includes(v)} last={lastOf(v)} />
+          ))}
+          {!todayList.length && !overdue.length && <Empty text="Nada agendado para hoy." />}
+        </section>
+      )}
+      {tab === "proximas" && (
+        <section className="space-y-5">
+          {[...byDay.entries()].map(([d, list]) => (
+            <div key={d} className="space-y-2.5">
+              <h2 className="text-[13px] font-semibold text-graphite-600">{fmtDayLong(`${d}T12:00:00-03:00`, "es")}</h2>
+              {list.map((v) => <RepVisitCard key={v.id} v={v} token={token} last={lastOf(v)} />)}
+            </div>
+          ))}
+          {!upcoming.length && <Empty text="No hay actividades en los próximos días." />}
+        </section>
+      )}
+      {tab === "historial" && (
+        <section className="space-y-2.5">
+          {history.map((v) => <RepVisitCard key={v.id} v={v} token={token} showDate={fmtDateShort(v.scheduled_at, "es").slice(0, 5)} />)}
+          {!history.length && <Empty text="Todavía no hay visitas registradas." />}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <p className="rounded-2xl border border-dashed border-mist-200 bg-white px-4 py-10 text-center text-[14px] text-graphite-600">{text}</p>;
+}

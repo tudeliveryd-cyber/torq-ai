@@ -8,7 +8,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { PwaRegister } from "@/components/pwa-register";
 import { SplashScreen } from "@/components/brand/loading-screen";
 import { siteUrl } from "@/lib/env";
-import { Analytics } from "@vercel/analytics/next";
+import { SafeAnalytics } from "@/components/analytics";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getDictionary();
@@ -46,7 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <PwaRegister />
         {/* Métricas de visitas (Vercel Web Analytics): só na produção, sem cookies. Ativar em Vercel > Analytics. */}
-        {process.env.VERCEL_ENV === "production" && <Analytics />}
+        {process.env.VERCEL_ENV === "production" && <SafeAnalytics />}
       </body>
     </html>
   );

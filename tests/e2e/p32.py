@@ -1,0 +1,131 @@
+import subprocess, re, hashlib, datetime
+from playwright.sync_api import sync_playwright
+from lib import sql, record, new_user, BASE, summary
+from ui_lib import launch, ctx, body, login, mock_mode
+A="Agenda comercial"
+subprocess.run(["bash","/home/claude/torq-ai/tests/e2e/reset.sh"],capture_output=True); mock_mode("ok")
+sql("truncate public.sales_visits, public.sales_reps, public.sales_products cascade")
+adm=new_user("adm@p32.test","Jean Carlos"); sql(f"insert into admins(user_id) values ('{adm}')")
+other=new_user("mec@p32.test","Mecânico")
+py=datetime.datetime.utcnow()-datetime.timedelta(hours=3)
+today=py.strftime("%Y-%m-%d"); tomorrow=(py+datetime.timedelta(days=1)).strftime("%Y-%m-%d"); in2=(py+datetime.timedelta(days=2)).strftime("%Y-%m-%d")
+later=(py+datetime.timedelta(hours=2)).strftime("%H:%M") if py.hour<21 else "23:30"
+SH={}
+with sync_playwright() as p:
+    b=launch(p); c=ctx(b,390,844,mobile=True); pg=c.new_page()
+    login(pg,"adm@p32.test",wait=None); pg.wait_for_timeout(2500)
+    # sistemas
+    pg.goto(BASE+"/admin/comercial/sistemas",wait_until="networkidle")
+    pg.fill("input[name=name]","TORQ AI"); pg.fill("input[name=link]","https://torqaiassist.com"); pg.fill("input[name=description]","Orçamentos e IA para oficinas")
+    pg.locator("button:has-text('Cadastrar sistema')").click(); pg.wait_for_timeout(2500)
+    pg.reload(wait_until="networkidle"); pg.locator("[data-testid=product-new]").click()
+    pg.locator("form").first.locator("input[name=name]").fill("VITRIX"); pg.locator("form").first.locator("input[name=link]").fill("javascript:alert(1)")
+    pg.locator("button:has-text('Cadastrar sistema')").click(); pg.wait_for_timeout(2500)
+    pr=sql("select string_agg(name||':'||coalesce(link,'-'),',' order by name) from sales_products").strip()
+    record(A,"Cadastra sistemas; link inseguro não é aceito", pr in ("TORQ AI:https://torqaiassist.com","TORQ AI:https://torqaiassist.com,VITRIX:-"), pr)
+    # vendedores
+    pg.goto(BASE+"/admin/comercial/vendedores",wait_until="networkidle")
+    pg.fill("input[name=name]","Carlos Benítez"); pg.fill("input[name=phone]","0981 000 111")
+    pg.locator("button:has-text('Cadastrar vendedor')").click(); pg.wait_for_timeout(2500); pg.reload(wait_until="networkidle")
+    pg.locator("[data-testid=rep-new]").click(); f=pg.locator("details").first.locator("form")
+    f.locator("input[name=name]").fill("Ana Duarte"); pg.locator("button:has-text('Cadastrar vendedor')").click(); pg.wait_for_timeout(2500)
+    r1=sql("select id from sales_reps where name='Carlos Benítez'").strip(); r2=sql("select id from sales_reps where name='Ana Duarte'").strip()
+    record(A,"Cadastra vendedores", bool(r1 and r2), r1+" "+r2)
+    pg.goto(BASE+"/admin/comercial/vendedores",wait_until="networkidle")
+    card=pg.locator(f"[data-testid=rep-{r1}]"); card.locator("[data-testid=rep-issue-link]").click(); pg.wait_for_timeout(2500)
+    link=card.locator("[data-testid=rep-link]").inner_text().strip()
+    raw=link.rsplit("/v/",1)[-1]
+    h=sql(f"select token_hash from sales_reps where id='{r1}'").strip()
+    record(A,"Gera link; banco guarda só o resumo (não o link)", "/v/" in link and h==hashlib.sha256(raw.encode()).hexdigest() and raw not in sql("select row_to_json(r)::text from sales_reps r"), link[:60])
+    SH["vend"]="/tmp/p32-vendedores.png"; pg.screenshot(path=SH["vend"],full_page=True)
+    pg.goto(BASE+"/admin/comercial/vendedores",wait_until="networkidle")
+    pg.locator(f"[data-testid=rep-{r2}] [data-testid=rep-issue-link]").click(); pg.wait_for_timeout(2500)
+    link2=pg.locator(f"[data-testid=rep-{r2}] [data-testid=rep-link]").inner_text().strip()
+    # visitas
+    pg.goto(BASE+"/admin/comercial/visita/nova",wait_until="networkidle")
+    pg.select_option("select[name=rep_id]",r1); pg.fill("input[name=business_name]","Taller Don Ramón"); pg.fill("input[name=contact_name]","Ramón")
+    pg.fill("input[name=contact_phone]","0985 222 333"); pg.fill("input[name=address]","Av. Santa Rita 1234"); pg.fill("input[name=city]","Santa Rita")
+    pg.fill("input[name=date]",today); pg.fill("input[name=time]",later)
+    pg.locator("label:has-text('TORQ AI') input").check(); pg.fill("textarea[name=instructions]","Mostrar orçamento por link")
+    SH["nova"]="/tmp/p32-nova.png"; pg.screenshot(path=SH["nova"],full_page=True)
+    pg.locator("[data-testid=visit-save]").click(); pg.wait_for_timeout(3500)
+    v1=sql("select id from sales_visits where business_name='Taller Don Ramón'").strip()
+    record(A,"Cria visita e abre o detalhe", bool(v1) and f"/visita/{v1}" in pg.url, pg.url)
+    sql(f"insert into sales_visits (rep_id,business_name,scheduled_at) values ('{r2}','Visita da Ana', now()+interval '3 hours')")
+    v2=sql("select id from sales_visits where business_name='Visita da Ana'").strip()
+    pg.goto(BASE+"/admin/comercial",wait_until="networkidle")
+    t=body(pg); record(A,"Agenda do dia mostra as duas visitas", "Taller Don Ramón" in t and "Visita da Ana" in t, t[:300])
+    pg.goto(BASE+f"/admin/comercial?rep={r1}",wait_until="networkidle"); t=body(pg)
+    record(A,"Filtro por vendedor", "Taller Don Ramón" in t and "Visita da Ana" not in t, "")
+    pg.goto(BASE+"/admin/comercial?v=semana",wait_until="networkidle"); record(A,"Vista semana abre", "Taller Don Ramón" in body(pg), "")
+    pg.goto(BASE+"/admin/comercial?v=mes",wait_until="networkidle"); record(A,"Vista mês abre", "Taller Don Ramón" in body(pg), "")
+    SH["agenda"]="/tmp/p32-agenda.png"; pg.goto(BASE+"/admin/comercial",wait_until="networkidle"); pg.screenshot(path=SH["agenda"],full_page=True)
+
+    # vendedor
+    c2=ctx(b,390,844,locale="es-PY",mobile=True); q=c2.new_page()
+    q.goto(link.replace("https://app.torqaiassist.com",BASE).replace("http://localhost:3100",BASE),wait_until="networkidle")
+    t=body(q); record(A,"Vendedor vê a visita de hoje (sem login)", "Taller Don Ramón" in t and "Visita da Ana" not in t, t[:300])
+    SH["hoy"]="/tmp/p32-vend-hoy.png"; q.screenshot(path=SH["hoy"],full_page=True)
+    base_v=q.url.split("?")[0]
+    q.goto(base_v+f"/{v2}",wait_until="networkidle"); t=body(q)
+    record(A,"Vendedor não abre visita de outro vendedor", "Visita da Ana" not in t, t[:150])
+    q.goto(base_v+f"/{v1}",wait_until="networkidle"); t=body(q)
+    record(A,"Detalhe: mapa, ligar, WhatsApp e o que apresentar", "Abrir en el mapa" in t and "TORQ AI" in t and "Mostrar orçamento" in t and q.locator("a[href*='google.com/maps']").count()>=1, t[:400])
+    SH["det"]="/tmp/p32-vend-detalle.png"; q.screenshot(path=SH["det"],full_page=True)
+    # reprograma
+    q.fill("[data-testid=resched-date]",tomorrow); q.fill("[data-testid=resched-time]","10:00"); q.click("[data-testid=resched-submit]"); q.wait_for_timeout(3000)
+    lg=sql(f"select count(*) from sales_visit_log where visit_id='{v1}' and action='rescheduled' and actor='rep'").strip()
+    record(A,"Vendedor reprograma (fica no histórico)", lg=="1" and tomorrow in sql(f"select (scheduled_at at time zone 'America/Asuncion')::text from sales_visits where id='{v1}'"), lg)
+    # tentar reportar sem resumo
+    q.reload(wait_until="networkidle")
+    q.click("[data-testid=outcome-done]"); q.click("[data-testid=interest-high]")
+    q.fill("[data-testid=result-notes]","Le gustó el presupuesto por link. Pidió precio del plan multi.")
+    q.click("[data-testid=follow-toggle]"); q.fill("[data-testid=follow-date]",in2); q.fill("[data-testid=follow-time]","15:30"); q.fill("[data-testid=follow-reason]","Llevar propuesta del plan Multi")
+    SH["rep"]="/tmp/p32-vend-reporte.png"; q.locator("[data-testid=report-form]").screenshot(path=SH["rep"])
+    q.click("[data-testid=report-submit]"); q.wait_for_timeout(3500)
+    st=sql(f"select status||'|'||interest||'|'||(result_notes is not null) from sales_visits where id='{v1}'").strip()
+    nv=sql(f"select id||'|'||parent_id||'|'||root_id||'|'||status||'|'||instructions from sales_visits where parent_id='{v1}'").strip()
+    record(A,"Marca realizada com resumo e interesse", st in ("done|high|true","done|high|t"), st)
+    record(A,"Novo contato vira atividade nova ligada à anterior", nv.count("|")==4 and f"|{v1}|{v1}|scheduled|Llevar propuesta" in nv, nv)
+    v3=nv.split("|")[0]
+    q.reload(wait_until="networkidle"); t=body(q)
+    record(A,"Detalhe mostra último e próximo contato", q.locator("[data-testid=chain-dates]").count()==1 and "Llevar propuesta" in t, t[:400])
+    q.goto(base_v+f"/{v3}",wait_until="networkidle"); t=body(q)
+    record(A,"Retorno mostra histórico com a visita anterior", "Le gustó el presupuesto" in t, t[:400])
+    SH["ret"]="/tmp/p32-vend-retorno.png"; q.screenshot(path=SH["ret"],full_page=True)
+    # reprogramar de novo o retorno
+    q.fill("[data-testid=resched-date]",in2); q.fill("[data-testid=resched-time]","17:00"); q.click("[data-testid=resched-submit]"); q.wait_for_timeout(3000)
+    record(A,"Pode reprogramar o retorno de novo", sql(f"select count(*) from sales_visit_log where visit_id='{v3}' and action='rescheduled'").strip()=="1", "")
+    q.goto(base_v+"?tab=historial",wait_until="networkidle"); record(A,"Historial do vendedor", "Taller Don Ramón" in body(q), "")
+    q.goto(base_v+"?tab=proximas",wait_until="networkidle"); record(A,"Próximas mostra o retorno", "Taller Don Ramón" in body(q), "")
+    SH["prox"]="/tmp/p32-vend-proximas.png"; q.screenshot(path=SH["prox"],full_page=True)
+    record(A,"Notas da primeira visita não se perdem", "Le gustó" in sql(f"select result_notes from sales_visits where id='{v1}'"), "")
+
+    # admin vê retornos e histórico
+    pg.goto(BASE+"/admin/comercial/retornos",wait_until="networkidle"); t=body(pg)
+    record(A,"Admin vê retornos pendentes", "Taller Don Ramón" in t and "Llevar propuesta" in t, t[:300])
+    SH["retadm"]="/tmp/p32-admin-retornos.png"; pg.screenshot(path=SH["retadm"],full_page=True)
+    pg.goto(BASE+f"/admin/comercial/visita/{v1}",wait_until="networkidle"); t=body(pg)
+    record(A,"Admin vê resultado, notas e histórico", "Le gustó" in t and "Reprogramada" in t and "Novo contato agendado" in t, t[:400])
+    SH["detadm"]="/tmp/p32-admin-visita.png"; pg.screenshot(path=SH["detadm"],full_page=True)
+    pg.goto(BASE+f"/admin/comercial?st=done",wait_until="networkidle")
+
+    # segurança
+    q.goto(BASE+"/v/abc",wait_until="networkidle"); record(A,"Link inválido é recusado", "Enlace no válido" in body(q), "")
+    pg.goto(BASE+"/admin/comercial/vendedores",wait_until="networkidle")
+    pg.locator(f"[data-testid=rep-{r2}] button:has-text('Cancelar link')").click(); pg.locator(f"[data-testid=rep-{r2}] button:has-text('Confirmar')").click(); pg.wait_for_timeout(2500)
+    q.goto(link2.replace("http://localhost:3100",BASE),wait_until="networkidle"); record(A,"Link cancelado deixa de funcionar", "Enlace no válido" in body(q), "")
+    sql(f"update sales_reps set token_expires_at=now()-interval '1 minute' where id='{r1}'")
+    q.goto(base_v,wait_until="networkidle"); record(A,"Link vencido deixa de funcionar", "Enlace no válido" in body(q), "")
+    sql(f"update sales_reps set token_expires_at=now()+interval '30 days' where id='{r1}'")
+    sql(f"update sales_reps set active=false where id='{r1}'")
+    q.goto(base_v,wait_until="networkidle"); record(A,"Vendedor desativado não acessa", "Enlace no válido" in body(q), "")
+    sql(f"update sales_reps set active=true where id='{r1}'")
+    # mecânico comum não entra no admin nem lê tabelas
+    c3=ctx(b,390,844,mobile=True); m=c3.new_page(); login(m,"mec@p32.test",wait=None); m.wait_for_timeout(2000)
+    m.goto(BASE+"/admin/comercial",wait_until="networkidle"); record(A,"Usuário comum não abre o admin comercial", "/admin/comercial" not in m.url or "Taller Don Ramón" not in body(m), m.url)
+    rls=sql(f"set role authenticated; set request.jwt.claims='{{\"sub\":\"{other}\"}}'; select count(*) from sales_visits;").strip().splitlines()[-1]
+    record(A,"Banco: usuário comum não lê visitas (RLS)", rls.strip()=="0", rls)
+    b.close()
+for k,v in SH.items(): print("SHOT",k,v)
+summary()
