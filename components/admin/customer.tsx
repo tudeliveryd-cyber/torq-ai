@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
-import { KeyRound, MessageCircle, UserPlus } from "lucide-react";
+import { useActionState, useState } from "react";
+import { ImagePlus, KeyRound, MessageCircle, UserPlus, X } from "lucide-react";
+import { shrinkLogo } from "@/components/workshop/logo-form";
 import Link from "@/components/app/app-link";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -33,6 +34,67 @@ function AccessResult({ state }: { state: AdminState }) {
       </div>
       <p className="text-xs text-graphite-500">O link vale uma vez e vence depois de algum tempo. Se vencer, gere outro na página do cliente, ou ele usa “Esqueci minha senha” com o e-mail dele.</p>
     </div>
+  );
+}
+
+/** Dados da oficina (nome, telefone, cidade e logo) para já entregar a conta pronta. */
+function ShopFields() {
+  const [logo, setLogo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  return (
+    <fieldset className="grid gap-4 rounded-lg border border-mist-200 p-4 sm:col-span-2 sm:grid-cols-2" data-testid="shop-fields">
+      <legend className="px-1 text-sm font-semibold">Oficina (opcional)</legend>
+      <p className="-mt-1 text-xs text-graphite-500 sm:col-span-2">Só para conta do tipo Oficina com plano que inclui a área do taller. O nome e o logo aparecem nos PDFs e no orçamento por WhatsApp.</p>
+      <Field label="Nome da oficina">
+        <Input name="shop_name" maxLength={120} autoComplete="off" data-testid="shop-name" />
+      </Field>
+      <Field label="Telefone da oficina">
+        <Input name="shop_phone" type="tel" maxLength={30} autoComplete="off" />
+      </Field>
+      <Field label="Cidade">
+        <Input name="shop_city" maxLength={80} autoComplete="off" />
+      </Field>
+      <div>
+        <span className="mb-1.5 block text-sm font-medium">Logo da oficina</span>
+        <input type="hidden" name="logo_data" value={logo} />
+        {logo ? (
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo} alt="Logo" className="h-14 w-24 rounded-md border border-mist-200 bg-white object-contain p-1" data-testid="shop-logo-preview" />
+            <button type="button" onClick={() => setLogo("")} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-mist-200 px-3 text-sm text-graphite-600">
+              <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              Trocar
+            </button>
+          </div>
+        ) : (
+          <label className="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-mist-200 bg-white px-3 text-sm font-medium hover:border-graphite-500">
+            <ImagePlus className="h-4 w-4 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
+            {busy ? "Preparando…" : "Escolher imagem"}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/*"
+              className="sr-only"
+              data-testid="shop-logo-file"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                setBusy(true);
+                setErr(false);
+                try {
+                  setLogo(await shrinkLogo(f));
+                } catch {
+                  setErr(true);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          </label>
+        )}
+        {err && <span className="mt-1.5 block text-xs text-red-700">Não foi possível ler esta imagem. Tente outra foto.</span>}
+      </div>
+    </fieldset>
   );
 }
 
@@ -112,6 +174,7 @@ export function CreateCustomerForm({ plans }: { plans: (readonly [string, string
             <Input name="periods" type="number" min={1} max={36} defaultValue={1} />
           </Field>
         </div>
+        <ShopFields />
         <div className="sm:col-span-2">
           <SubmitButton>
             <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

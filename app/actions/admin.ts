@@ -360,6 +360,37 @@ export async function createCustomer(_: AdminState, fd: FormData): Promise<Admin
     if (!ok) planNote = " O plano não foi aplicado: aplique na página do cliente.";
     else if (d.interval.startsWith("d")) planNote = ` Plano liberado por ${d.interval.slice(1)} dias; depois trava sozinho.`;
   }
+  // Oficina pronta: nome, telefone, cidade, especialidades e logo (precisa de conta Oficina com plano que inclui a área do taller)
+  const shopName = String(fd.get("shop_name") ?? "").trim().slice(0, 120);
+  const logoRaw = String(fd.get("logo_data") ?? "");
+  let shopNote = "";
+  if (shopName.length >= 2 && d.type === "workshop") {
+    const opt = (k: string, n: number) => String(fd.get(k) ?? "").trim().slice(0, n) || null;
+    const currency = d.country === "BR" ? "BRL" : d.country === "PY" ? "PYG" : "USD";
+    const { data: shop, error: wErr } = await admin
+      .from("workshops")
+      .insert({ owner_id: id, name: shopName, phone: opt("shop_phone", 30), city: opt("shop_city", 80), email: d.email.slice(0, 120), country: d.country, currency, specialties })
+      .select("id")
+      .single();
+    if (wErr || !shop) {
+      shopNote = wErr?.message.includes("plan_required")
+        ? " A oficina não foi criada: escolha um plano que inclua a área do taller (ou crie depois, entrando na conta)."
+        : " A oficina não foi criada: crie depois, entrando na conta do cliente.";
+    } else if (logoRaw) {
+      const m = /^data:image\/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(logoRaw);
+      const bytes = m ? Buffer.from(m[1], "base64") : null;
+      const mime = bytes && bytes.length > 0 && bytes.length <= 300 * 1024
+        ? bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : null
+        : null;
+      if (bytes && mime) {
+        const { error: lErr } = await admin.from("workshop_logos").insert({ workshop_id: shop.id, data: `data:${mime};base64,${bytes.toString("base64")}` });
+        if (lErr) shopNote = " O logo não foi salvo: envie depois em Configuración.";
+      } else shopNote = " O logo não foi aceito (use PNG ou JPG): envie depois em Configuración.";
+    }
+    if (!shopNote) shopNote = " Oficina criada.";
+  } else if (shopName.length >= 2) shopNote = " A oficina não foi criada: o tipo de conta precisa ser Oficina.";
+  planNote += shopNote;
+
   const { accessLink, accessMessage } = await import("@/lib/access-link");
   const link = d.password ? null : await accessLink(d.email, d.locale);
   const { logEvent } = await import("@/lib/log");

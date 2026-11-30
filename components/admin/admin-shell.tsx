@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import clsx from "clsx";
 import {
+  ArrowLeft,
   ArrowUpRight,
   BarChart3,
   BookOpen,
@@ -124,15 +125,26 @@ export function AdminShell({ email, children, alerts }: { email: string; childre
           <LogoV2 size="compact" />
           <span className="eyebrow rounded bg-brand px-1.5 py-0.5 text-[10px]">Admin</span>
         </span>
+        <span className="flex items-center gap-1">
+        <Link href="/painel" className="inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-lg border border-white/15 px-2.5 text-[13px] font-medium text-white/90" aria-label="Voltar ao aplicativo" data-testid="admin-back-app">
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          App
+        </Link>
         <button type="button" onClick={() => setOpen((v) => !v)} className="relative rounded-md p-2" aria-label={total ? `Menu (${total} pendente(s))` : "Menu"} aria-expanded={open}>
           {total > 0 && <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-[#0B0414]" aria-hidden="true" />}
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
+        </span>
       </header>
       {open && (
         <div className="fixed inset-x-0 bottom-0 top-14 z-40 overflow-y-auto bg-graphite text-white lg:hidden">
           {nav}
-          <Link href="/painel" className="mx-6 mt-4 block text-sm text-white/60">Voltar ao aplicativo</Link>
+          <div className="border-t border-white/10 p-3">
+            <Link href="/painel" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-white/80 hover:bg-white/[0.04]">
+              <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              Voltar ao aplicativo
+            </Link>
+          </div>
         </div>
       )}
 
