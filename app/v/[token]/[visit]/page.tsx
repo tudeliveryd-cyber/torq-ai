@@ -1,5 +1,5 @@
 import { ArrowLeft, ExternalLink, MapPin, MessageCircle, Phone, Presentation } from "lucide-react";
-import { presentationHref } from "@/lib/presentations";
+import { isOwnPresentation, presentationHref } from "@/lib/presentations";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/admin/ui";
@@ -85,7 +85,7 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
                 <p className="font-semibold">{p.name}</p>
                 {p.description && <p className="mt-0.5 text-[13px] text-graphite-600">{p.description}</p>}
                 {presentationHref(p) && (
-                  <a href={presentationHref(p)!} target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-graphite text-[15px] font-semibold text-white" data-testid="present-open">
+                  <a href={presentationHref(p, `/v/${token}/${v.id}`)!} {...(isOwnPresentation(presentationHref(p)!) ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-graphite text-[15px] font-semibold text-white" data-testid="present-open">
                     <Presentation className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     Mostrar presentación
                   </a>

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { AlarmClock, Briefcase, CalendarCheck, CalendarClock, History, Presentation } from "lucide-react";
-import { presentationHref } from "@/lib/presentations";
+import { isOwnPresentation, presentationHref } from "@/lib/presentations";
 import { Badge } from "@/components/admin/ui";
 import Link from "next/link";
 import { RepVisitCard } from "@/components/sales/rep-visit-card";
@@ -82,7 +82,7 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
             <h2 className="text-[13px] font-semibold text-graphite-600">Presentaciones para el cliente</h2>
             <div className="mt-2.5 grid gap-2">
               {decks.map((p) => (
-                <a key={p.id} href={presentationHref(p)!} target="_blank" rel="noopener noreferrer" className="flex min-h-[48px] items-center gap-3 rounded-xl border border-mist-200 px-4 text-[15px] font-semibold">
+                <a key={p.id} href={presentationHref(p, `/v/${token}`)!} {...(isOwnPresentation(presentationHref(p)!) ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="flex min-h-[48px] items-center gap-3 rounded-xl border border-mist-200 px-4 text-[15px] font-semibold">
                   <Presentation className="h-5 w-5 text-brand" strokeWidth={1.75} aria-hidden="true" />
                   {p.name}
                 </a>

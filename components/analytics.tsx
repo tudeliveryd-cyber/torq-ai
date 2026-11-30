@@ -13,7 +13,7 @@ export function SafeAnalytics() {
             .replace(/^\/v\/[^/]+/, "/v/[link]")
             .replace(/^\/p\/([^/]+)\/[^/]+/, "/p/$1/[link]")
             .replace(/^\/orcamento\/[^/]+/, "/orcamento/[link]");
-          if (u.pathname.startsWith("/acesso")) u.search = "";
+          if (u.pathname.startsWith("/acesso") || u.pathname.startsWith("/presentacion")) u.search = "";
           return { ...event, url: u.toString() };
         } catch {
           return null;

@@ -21,12 +21,13 @@ export interface Slide {
   cta?: { label: string; message: string; link?: { label: string; href: string } };
 }
 
+export type Lang = "es" | "pt";
 export interface Deck { slug: string; name: string; tagline: string; slides: Slide[] }
 
 const WA = "595982086171";
 export const WHATSAPP = WA;
 
-export const DECKS: Deck[] = [
+const DECKS_ES: Deck[] = [
   {
     slug: "torq-ai",
     name: "TORQ AI",
@@ -254,7 +255,237 @@ export const DECKS: Deck[] = [
   },
 ];
 
-export const deckOf = (slug: string) => DECKS.find((d) => d.slug === slug) ?? null;
+
+const DECKS_PT: Deck[] = [
+  {
+    slug: "torq-ai",
+    name: "TORQ AI",
+    tagline: "Inteligência para toda a mecânica",
+    slides: [
+      {
+        logo: "/brand/v2/torq-ai-v2-horizontal.png",
+        eyebrow: "Um sistema da Araújo Tech Sistemas",
+        title: "Inteligência para toda a mecânica",
+        text: "Diagnóstico com inteligência artificial, orçamentos pelo WhatsApp e a gestão completa da oficina, no celular e no computador.",
+      },
+      {
+        eyebrow: "Acontece na sua oficina?",
+        title: "O que hoje faz você perder tempo e dinheiro",
+        points: [
+          { icon: "search", text: "Um defeito difícil leva horas de pesquisa em fóruns e vídeos." },
+          { icon: "file", text: "O orçamento se perde no meio das mensagens e o cliente não responde." },
+          { icon: "chart", text: "No fim do mês não sabe direito quanto entrou nem quem deve." },
+          { icon: "clock", text: "O cliente esquece de voltar para a próxima revisão." },
+        ],
+      },
+      {
+        eyebrow: "Como funciona",
+        title: "Do diagnóstico ao recebimento, num só sistema",
+        points: [
+          { icon: "search", text: "1. Diagnostica com a IA: sintoma, código, foto ou áudio." },
+          { icon: "file", text: "2. Monta o orçamento e envia pelo WhatsApp." },
+          { icon: "check", text: "3. O cliente aprova pelo link." },
+          { icon: "wrench", text: "4. Faz o serviço, registra fotos e pagamentos." },
+          { icon: "calendar", text: "5. O sistema lembra a próxima revisão." },
+        ],
+      },
+      {
+        image: "/presentacion/torq/pt/conversacion.jpg",
+        eyebrow: "Diagnóstico com IA",
+        title: "Descreva o defeito como contaria a um colega",
+        text: "Veículo, quilometragem, sintoma e código de falha. Pode mandar foto do painel ou da peça e gravar um áudio.",
+      },
+      {
+        image: "/presentacion/torq/pt/informe-listo.jpg",
+        eyebrow: "Resposta organizada",
+        title: "Causas prováveis e o que verificar primeiro",
+        text: "A IA ordena as hipóteses da mais provável para a menos provável, diz como confirmar cada uma e com qual ferramenta. Gera um laudo em PDF para guardar ou enviar.",
+      },
+      {
+        image: "/presentacion/torq/pt/seguimiento.jpg",
+        eyebrow: "Acompanhamento",
+        title: "Continue conversando até achar o defeito",
+        text: "Conte o que encontrou no teste e a IA ajusta o caminho. O acompanhamento do mesmo diagnóstico não consome consultas novas (até 20 respostas ou 24 horas).",
+      },
+      {
+        badges: [
+          { src: "/brand/v2/torq-ai-v2-motos.webp", label: "Motos" },
+          { src: "/brand/v2/torq-ai-v2-carros.webp", label: "Carros e caminhonetes" },
+          { src: "/brand/v2/torq-ai-v2-heavy.webp", label: "Caminhões e ônibus" },
+          { src: "/brand/v2/torq-ai-v2-maquinas.webp", label: "Máquinas pesadas" },
+        ],
+        eyebrow: "Para toda a mecânica",
+        title: "Motos, carros, caminhões e máquinas",
+        text: "Injeção, eletrônica, diesel pesado, freio a ar, transmissão. Códigos OBD2 e J1939 (SPN/FMI). Em português e espanhol.",
+      },
+      {
+        image: "/presentacion/torq/pt/panel1.jpg",
+        eyebrow: "Painel da oficina",
+        title: "Abra o celular e veja como está a oficina hoje",
+        text: "Ordens em andamento, agendamentos do dia, orçamentos esperando resposta e o que há para receber.",
+      },
+      {
+        image: "/presentacion/torq/pt/os-ficha.jpg",
+        eyebrow: "Ordens de serviço",
+        title: "Cada serviço com sua ordem, sua situação e seu PDF",
+        points: [
+          { icon: "wrench", text: "Aberta, em execução, aguardando peças, pronta, entregue." },
+          { icon: "file", text: "Peças e mão de obra com o total automático." },
+          { icon: "users", text: "Mecânico responsável por cada serviço." },
+        ],
+      },
+      {
+        images: ["/presentacion/torq/pt/os-whatsapp.jpg", "/presentacion/torq/pt/cliente-aprobar.jpg"],
+        eyebrow: "Orçamento por link",
+        title: "O cliente aprova pelo celular",
+        text: "Você envia o orçamento pelo WhatsApp. O cliente abre o link, vê os itens, as fotos e o total, e aprova ou recusa sem criar conta. Você vê na hora.",
+      },
+      {
+        image: "/presentacion/torq/pt/os-fotos.jpg",
+        eyebrow: "Fotos do serviço",
+        title: "Mostre o antes e o depois",
+        text: "Fotos da peça danificada e do serviço pronto. Você escolhe quais o cliente vê no orçamento. Gera confiança e evita discussão.",
+      },
+      {
+        images: ["/presentacion/torq/pt/os-pagos.jpg", "/presentacion/torq/pt/por-cobrar.jpg"],
+        eyebrow: "Pagamentos e a receber",
+        title: "Saiba quem pagou e quem deve",
+        text: "Registre sinal e pagamentos parciais em dinheiro, transferência ou cartão. A lista A receber mostra os saldos e cobra pelo WhatsApp com um toque.",
+      },
+      {
+        images: ["/presentacion/torq/pt/agenda.jpg", "/presentacion/torq/pt/revisiones.jpg"],
+        eyebrow: "Agenda e revisões",
+        title: "Agenda organizada e clientes que voltam",
+        text: "Agendamentos com lembrete pelo WhatsApp. O sistema avisa quais clientes estão com a próxima revisão perto, para voltarem à sua oficina.",
+      },
+      {
+        image: "/presentacion/torq/pt/cliente-ficha.jpg",
+        eyebrow: "Clientes e veículos",
+        title: "O histórico de cada cliente e cada veículo",
+        text: "Tudo o que foi feito em cada veículo, com data, quilometragem e valores. Quando o cliente volta, você já sabe tudo.",
+      },
+      {
+        images: ["/presentacion/torq/pt/informes-taller.jpg", "/presentacion/torq/pt/equipo.jpg"],
+        eyebrow: "Relatórios e equipe",
+        title: "Os números do mês e sua equipe conectada",
+        text: "Faturamento, ordens do mês, ticket médio e exportação para planilha (CSV). Cada mecânico entra com seu próprio acesso.",
+      },
+      {
+        eyebrow: "Segurança e suporte",
+        title: "Seus dados protegidos e alguém que responde",
+        points: [
+          { icon: "check", text: "Cada oficina vê só os seus dados. Backup diário." },
+          { icon: "phone", text: "Funciona no celular, tablet e computador. Instala como aplicativo." },
+          { icon: "users", text: "Suporte pelo WhatsApp em português e espanhol." },
+          { icon: "wrench", text: "Deixamos o sistema configurado na sua oficina." },
+        ],
+      },
+      {
+        kind: "plans",
+        eyebrow: "Planos",
+        title: "Escolha conforme o que sua oficina atende",
+        text: "Mensal, semestral (paga 5,5 meses) ou anual (paga 10). Sem custo de instalação.",
+      },
+      {
+        eyebrow: "Vamos começar",
+        title: "Mostramos o TORQ AI funcionando na sua oficina",
+        text: "Fazemos uma demonstração com um veículo real da sua oficina e deixamos sua conta pronta.",
+        cta: { label: "Pedir uma demonstração", message: "Olá, quero uma demonstração do TORQ AI na minha oficina.", link: { label: "Ver o site do TORQ AI", href: "https://torqaiassist.com" } },
+      },
+    ],
+  },
+  {
+    slug: "guia-santa-rita",
+    name: "Guía de Santa Rita",
+    tagline: "Toda Santa Rita no seu celular",
+    slides: [
+      {
+        eyebrow: "Guía de Santa Rita",
+        title: "Santa Rita, tudo o que você procura num só lugar",
+        text: "O guia da cidade no celular: comércios, serviços, eventos e informações úteis, em espanhol e português.",
+      },
+      {
+        eyebrow: "Os moradores procuram no celular",
+        title: "Quando alguém procura onde comer, comprar ou resolver algo, olha o guia",
+        points: [
+          { icon: "store", text: "Onde comer, o que fazer, onde ficar e negócios por categoria." },
+          { icon: "phone", text: "Farmácias, emergências, feriados, empregos e classificados." },
+          { icon: "calendar", text: "Agenda de eventos da cidade." },
+          { icon: "map", text: "Guia para quem acabou de chegar em Santa Rita." },
+        ],
+      },
+      {
+        eyebrow: "Seu negócio no guia",
+        title: "Que encontrem você",
+        points: [
+          { icon: "store", text: "Página do seu negócio na categoria certa." },
+          { icon: "refresh", text: "Você edita quando quiser." },
+          { icon: "tag", text: "Painel para seu catálogo, horários e pedidos." },
+          { icon: "globe", text: "Em espanhol e português: chega também à comunidade brasileira." },
+        ],
+      },
+      {
+        eyebrow: "Para todo tipo de negócio",
+        title: "Restaurantes, comércios, serviços, igrejas e organizações",
+        text: "Sorveterias, pizzarias, padarias, consultórios, transporte, lojas de móveis e muito mais.",
+      },
+      {
+        eyebrow: "Uma iniciativa da Araújo Tech Sistemas e Tu Delivery",
+        title: "Coloque seu negócio no Guia",
+        text: "Mostramos os planos e deixamos sua página pronta.",
+        cta: { label: "Quero meu negócio no Guia", message: "Olá, quero colocar meu negócio na Guía de Santa Rita.", link: { label: "Abrir o Guia", href: "https://guiadesantarita.com" } },
+      },
+    ],
+  },
+  {
+    slug: "vitrix",
+    name: "VITRIX",
+    tagline: "Catálogo Digital Inteligente",
+    slides: [
+      {
+        eyebrow: "Um sistema da Araújo Tech Sistemas",
+        title: "VITRIX · Catálogo Digital Inteligente",
+        text: "Seus produtos, preços e promoções no celular dos seus clientes, sempre atualizados.",
+      },
+      {
+        eyebrow: "Hoje",
+        title: "Folhetos que ficam velhos e clientes perguntando um por um",
+        points: [
+          { icon: "file", text: "O folheto impresso custa caro e fica desatualizado em dias." },
+          { icon: "tag", text: "Os preços mudam e o cliente vê o preço antigo." },
+          { icon: "phone", text: "Responde preço por preço no WhatsApp." },
+        ],
+      },
+      {
+        eyebrow: "Com o VITRIX",
+        title: "Um catálogo digital que o cliente abre no celular",
+        points: [
+          { icon: "store", text: "Produtos organizados com foto e preço." },
+          { icon: "tag", text: "Promoções em destaque." },
+          { icon: "phone", text: "Um link para compartilhar no WhatsApp e nas redes." },
+        ],
+      },
+      {
+        eyebrow: "Nós cuidamos de tudo",
+        title: "Implantação e manutenção mensal",
+        points: [
+          { icon: "wrench", text: "Deixamos o catálogo instalado com seus produtos." },
+          { icon: "refresh", text: "Atualizamos preços, promoções e produtos todo mês." },
+          { icon: "users", text: "Você se dedica a vender." },
+        ],
+      },
+      {
+        eyebrow: "Para supermercados e comércios",
+        title: "Vamos conversar sobre o seu negócio",
+        text: "Montamos uma proposta conforme a quantidade de produtos e a frequência de atualização.",
+        cta: { label: "Quero uma proposta", message: "Olá, quero uma proposta do VITRIX para o meu negócio." },
+      },
+    ],
+  },
+];
+
+export const DECKS = DECKS_ES;
+export const deckOf = (slug: string, lang: Lang = "es") => (lang === "pt" ? DECKS_PT : DECKS_ES).find((d) => d.slug === slug) ?? null;
 
 /** Liga um sistema cadastrado à apresentação pronta pelo nome (ex.: "Torq Aí" → TORQ AI, "Guia de Santa Rita" → Guía). */
 export function deckForProduct(name: string): Deck | null {
@@ -266,7 +497,11 @@ export function deckForProduct(name: string): Deck | null {
 }
 
 /** Endereço da apresentação de um sistema: a pronta (automática) ou o link colado no cadastro. */
-export function presentationHref(p: { name: string; link: string | null }): string | null {
+export function presentationHref(p: { name: string; link: string | null }, back?: string): string | null {
   const d = deckForProduct(p.name);
-  return d ? `/presentacion/${d.slug}` : p.link;
+  if (!d) return p.link;
+  return `/presentacion/${d.slug}${back ? `?volver=${encodeURIComponent(back)}` : ""}`;
 }
+
+/** Apresentação pronta abre na mesma tela (com botão de voltar); link externo abre em outra aba. */
+export const isOwnPresentation = (href: string) => href.startsWith("/presentacion/");
