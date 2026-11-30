@@ -47,7 +47,7 @@ export async function issueRepLink(_: AdminState, fd: FormData): Promise<AdminSt
   const { publicOrigin } = await import("@/lib/origin");
   const link = `${await publicOrigin()}/v/${raw}`;
   const first = String(data.name).split(/\s+/)[0];
-  const waText = `Hola ${first}, este es tu enlace de la agenda de visitas de Araújo Tech:\n${link}\n\nGuardalo en tu celular (Compartir › Agregar a inicio). Es personal: no lo compartas.`;
+  const waText = `Hola ${first}, bienvenido al equipo comercial de Araújo Tech Sistemas.\n\nEsta es tu agenda de visitas:\n${link}\n\nAhí vas a ver tus visitas del día con dirección y mapa, las presentaciones de cada sistema para mostrar al cliente y dónde registrar cómo te fue.\n\nAbrilo y guardalo en la pantalla de inicio (Compartir › Agregar a inicio). El enlace es personal: no lo compartas.`;
   refresh();
   return { ok: true, message: `Link gerado. Vale por ${days} dias.`, link, waText };
 }
