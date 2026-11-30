@@ -4,9 +4,14 @@ import clsx from "clsx";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
-  BarChart3, Calendar, Check, ChevronLeft, ChevronRight, Clock3, FileText, Globe, MapPin, MessageCircle, Phone, RefreshCw, Search, Store, Tag, Users, Wrench, ExternalLink,
+  BarChart3, Calendar, Check, X, ArrowLeft, ChevronLeft, ChevronRight, Clock3, FileText, Globe, MapPin, MessageCircle, Phone, RefreshCw, Search, Store, Tag, Users, Wrench, ExternalLink,
 } from "lucide-react";
-import type { Deck as DeckT, Icon } from "@/lib/presentations";
+import type { Deck as DeckT, Icon, Lang } from "@/lib/presentations";
+
+const UI = {
+  es: { exit: "Salir", finish: "Terminar presentación", price: "Precio por mes, plan mensual.", diag: "diagnósticos/mes", one: "1 persona", upto: (n: number) => `hasta ${n} personas`, prev: "Anterior", next: "Siguiente" },
+  pt: { exit: "Sair", finish: "Encerrar apresentação", price: "Preço por mês, plano mensal.", diag: "diagnósticos/mês", one: "1 pessoa", upto: (n: number) => `até ${n} pessoas`, prev: "Anterior", next: "Próxima" },
+};
 
 const ICONS: Record<Icon, typeof Search> = {
   search: Search, file: FileText, wrench: Wrench, calendar: Calendar, chart: BarChart3, users: Users, map: MapPin, store: Store, globe: Globe, tag: Tag, refresh: RefreshCw, phone: Phone, check: Check, clock: Clock3,
@@ -15,7 +20,9 @@ const ICONS: Record<Icon, typeof Search> = {
 /** Apresentação em telas: deslizar com o dedo, setas ou teclado. */
 export interface PlanRow { name: string; specialties: string; usd: number; gs: string | null; diag: number; team: number }
 
-export function Deck({ deck, whatsapp, plans }: { deck: DeckT; whatsapp: string; plans?: PlanRow[] }) {
+export function Deck({ deck, whatsapp, plans, back, lang = "es", slug }: { deck: DeckT; whatsapp: string; plans?: PlanRow[]; back?: string; lang?: Lang; slug: string }) {
+  const u = UI[lang];
+  const langHref = (l: Lang) => `/presentacion/${slug}?lang=${l}${back ? `&volver=${encodeURIComponent(back)}` : ""}#s=${i}`;
   const ref = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
   const n = deck.slides.length;
@@ -28,6 +35,12 @@ export function Deck({ deck, whatsapp, plans }: { deck: DeckT; whatsapp: string;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Ao trocar o idioma, continua na mesma tela
+    const h = /#s=(\d+)/.exec(window.location.hash);
+    if (h) {
+      el.scrollTo({ left: Math.min(Number(h[1]), n - 1) * el.clientWidth });
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
     const on = () => setI(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
     el.addEventListener("scroll", on, { passive: true });
     const key = (e: KeyboardEvent) => {
@@ -46,7 +59,22 @@ export function Deck({ deck, whatsapp, plans }: { deck: DeckT; whatsapp: string;
     <div className="fixed inset-0 flex flex-col bg-[#0B0414] text-white">
       <header className="flex h-14 shrink-0 items-center justify-between px-5">
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#FFC21A]">{deck.name}</p>
-        <p className="text-[12px] tabular-nums text-white/50">{i + 1} / {n}</p>
+        <div className="flex items-center gap-2.5">
+          <p className="text-[12px] tabular-nums text-white/50">{i + 1} / {n}</p>
+          <div className="flex rounded-full border border-white/20 p-0.5 text-[12px] font-semibold" role="group" aria-label="Idioma">
+            {(["es", "pt"] as const).map((l) => (
+              <a key={l} href={langHref(l)} aria-current={lang === l ? "true" : undefined} className={clsx("rounded-full px-2.5 py-1", lang === l ? "bg-white text-[#0B0414]" : "text-white/70")} data-testid={`deck-lang-${l}`}>
+                {l.toUpperCase()}
+              </a>
+            ))}
+          </div>
+          {back && (
+            <a href={back} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 px-3 text-[13px] font-medium text-white/85" data-testid="deck-exit">
+              <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              {u.exit}
+            </a>
+          )}
+        </div>
       </header>
       <div ref={ref} className="flex flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="deck">
         {deck.slides.map((s, k) => (
@@ -86,7 +114,7 @@ export function Deck({ deck, whatsapp, plans }: { deck: DeckT; whatsapp: string;
                     <div key={p.name} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5">
                       <div className="min-w-0">
                         <p className="text-[15px] font-semibold">{p.name}</p>
-                        <p className="text-[12px] text-white/60">{p.specialties}{p.diag ? ` · ${p.diag} diagnósticos/mes` : ""} · {p.team === 1 ? "1 persona" : `hasta ${p.team} personas`}</p>
+                        <p className="text-[12px] text-white/60">{p.specialties}{p.diag ? ` · ${p.diag} ${u.diag}` : ""} · {p.team === 1 ? u.one : u.upto(p.team)}</p>
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="text-[17px] font-semibold text-[#FFC21A]">US$ {p.usd}</p>
@@ -94,7 +122,7 @@ export function Deck({ deck, whatsapp, plans }: { deck: DeckT; whatsapp: string;
                       </div>
                     </div>
                   ))}
-                  <p className="text-[12px] text-white/50">Precio por mes, plan mensual.</p>
+                  <p className="text-[12px] text-white/50">{u.price}</p>
                 </div>
               )}
               {s.points && (
@@ -110,7 +138,21 @@ export function Deck({ deck, whatsapp, plans }: { deck: DeckT; whatsapp: string;
                   })}
                 </ul>
               )}
-              {s.cta && (
+              {s.cta && back && (
+                <div className="space-y-3 pt-2">
+                  <a href={back} className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-white text-[17px] font-semibold text-[#0B0414]" data-testid="deck-finish">
+                    <ArrowLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                    {u.finish}
+                  </a>
+                  {s.cta.link && (
+                    <a href={s.cta.link.href} target="_blank" rel="noopener noreferrer" className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-white/15 text-[16px] font-medium text-white/90">
+                      <ExternalLink className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      {s.cta.link.label}
+                    </a>
+                  )}
+                </div>
+              )}
+              {s.cta && !back && (
                 <div className="space-y-3 pt-2">
                   <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(s.cta.message)}`} target="_blank" rel="noopener noreferrer" className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[#1F8F4E] text-[17px] font-semibold text-white" data-testid="deck-cta">
                     <MessageCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -129,13 +171,13 @@ export function Deck({ deck, whatsapp, plans }: { deck: DeckT; whatsapp: string;
         ))}
       </div>
       <footer className="flex h-20 shrink-0 items-center justify-between gap-4 px-5 pb-[env(safe-area-inset-bottom)]">
-        <button type="button" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Anterior" className="grid h-12 w-12 place-items-center rounded-full border border-white/15 disabled:opacity-30">
+        <button type="button" onClick={() => go(i - 1)} disabled={i === 0} aria-label={u.prev} className="grid h-12 w-12 place-items-center rounded-full border border-white/15 disabled:opacity-30">
           <ChevronLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </button>
         <div className="flex gap-1.5" aria-hidden="true">
           {deck.slides.map((_, k) => <span key={k} className={clsx("h-1.5 rounded-full transition-all", k === i ? "w-6 bg-[#FFC21A]" : "w-1.5 bg-white/25")} />)}
         </div>
-        <button type="button" onClick={() => go(i + 1)} disabled={i === n - 1} aria-label="Siguiente" className="grid h-12 w-12 place-items-center rounded-full bg-white text-[#0B0414] disabled:opacity-30" data-testid="deck-next">
+        <button type="button" onClick={() => go(i + 1)} disabled={i === n - 1} aria-label={u.next} className="grid h-12 w-12 place-items-center rounded-full bg-white text-[#0B0414] disabled:opacity-30" data-testid="deck-next">
           <ChevronRight className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
         </button>
       </footer>
