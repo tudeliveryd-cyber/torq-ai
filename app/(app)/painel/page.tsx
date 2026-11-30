@@ -11,6 +11,7 @@ import { InviteResponse } from "@/components/workshop/team";
 import { vehicleLabel, type Conversation, type Vehicle } from "@/lib/supabase/types";
 import { formatDate, formatRelative } from "@/lib/format";
 import { helpContent } from "@/lib/help";
+import { WorkshopOverview } from "@/components/app/workshop-overview";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -47,6 +48,10 @@ export default async function DashboardPage() {
           <div className="min-w-0 flex-1">
             <h1 className="h-display text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
             <p className="mt-1.5 text-[15px] text-white/70">{isWorkshop ? d.subtitleWorkshop : d.subtitle}</p>
+            <p className="mt-3 text-[13px] font-medium capitalize text-accent" data-testid="painel-date">
+              {new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "es-PY", { timeZone: "America/Asuncion", weekday: "long", day: "numeric", month: "long" }).format(new Date())}
+              {mine?.workshop ? ` · ${mine.workshop.name}` : ""}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2 self-start sm:self-center">
             {isWorkshop && (
@@ -105,6 +110,8 @@ export default async function DashboardPage() {
           </div>
         </section>
       )}
+
+      {mine?.workshop && <WorkshopOverview supabase={supabase} ws={mine.workshop} isOwner={mine.role === "owner"} d={d.overview} locale={locale} />}
 
       {usage && usage.plan.id !== "free" && (
         <section className="rounded-xl border border-mist-200 bg-white p-6">

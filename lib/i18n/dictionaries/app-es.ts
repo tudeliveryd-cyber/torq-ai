@@ -108,6 +108,12 @@ export const appEs: typeof appPt = {
     seeAll: "Ver todos",
   },
   dashboard: {
+    overview: {
+      title: "Su taller hoy", shop: "Ir al taller",
+      kpiOpen: "OS en curso", kpiToday: "Turnos de hoy", kpiQuotes: "Presupuestos esperando", kpiReceivable: "Por cobrar", kpiReady: "Listas para entregar",
+      attention: "Requiere atención", allGood: "Todo al día. No hay pendientes.",
+      tags: { approved: "Presupuesto aprobado · iniciar", ready: "Lista · avisar al cliente", rejected: "Presupuesto rechazado", waiting: "Esperando repuestos" } as Record<string, string>,
+    },
     greeting: "Hola, {name}",
     greetingNoName: "Hola",
     subtitle: "Siga sus vehículos y sus consultas técnicas.",

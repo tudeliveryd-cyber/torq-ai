@@ -99,7 +99,7 @@ export default async function WorkshopHome() {
         </div>
       )}
 
-      {returns && (
+      {returns && returns.length > 0 && (
         <section className="rounded-xl border border-mist-200 bg-white" data-testid="returns">
           <div className="border-b border-mist-200 px-5 py-4">
             <h2 className="flex items-center gap-2 font-semibold"><BellRing className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />{w.returns.title}</h2>
@@ -140,7 +140,7 @@ export default async function WorkshopHome() {
         </section>
       )}
 
-      {receivables && (
+      {receivables && receivables.length > 0 && (
         <section className="rounded-xl border border-mist-200 bg-white" data-testid="receivables">
           <div className="flex flex-wrap items-start justify-between gap-2 border-b border-mist-200 px-5 py-4">
             <div>

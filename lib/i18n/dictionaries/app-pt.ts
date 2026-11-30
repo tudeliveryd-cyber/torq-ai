@@ -107,6 +107,12 @@ export const appPt = {
     seeAll: "Ver todos",
   },
   dashboard: {
+    overview: {
+      title: "Sua oficina hoje", shop: "Ir para a oficina",
+      kpiOpen: "OS em andamento", kpiToday: "Agendamentos hoje", kpiQuotes: "Orçamentos aguardando", kpiReceivable: "Por receber", kpiReady: "Prontas para entregar",
+      attention: "Precisa de atenção", allGood: "Tudo em dia. Nenhuma pendência.",
+      tags: { approved: "Orçamento aprovado · iniciar", ready: "Pronta · avisar o cliente", rejected: "Orçamento recusado", waiting: "Aguardando peças" } as Record<string, string>,
+    },
     greeting: "Olá, {name}",
     greetingNoName: "Olá",
     subtitle: "Acompanhe seus veículos e suas consultas técnicas.",
