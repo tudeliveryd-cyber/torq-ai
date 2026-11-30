@@ -83,7 +83,7 @@ export function LogoForm({ t, logo }: { t: Dictionary["app"]["workshop"]; logo: 
  * Reduz a imagem no próprio celular antes de enviar (fotos do iPhone passam de vários MB).
  * Até 600 px no lado maior; PNG quando cabe (mantém fundo transparente), senão JPEG com fundo branco. Limite: 300 KB.
  */
-async function shrinkLogo(file: File): Promise<string> {
+export async function shrinkLogo(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((ok, fail) => {

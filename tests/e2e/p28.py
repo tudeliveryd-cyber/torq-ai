@@ -24,6 +24,7 @@ with sync_playwright() as p:
     b=launch(p); c=ctx(b,390,844,mobile=True); pg=c.new_page()
     login(pg,"adm@p28.test",wait=None); pg.wait_for_timeout(2500)
     pg.goto(BASE+"/admin/usuarios",wait_until="networkidle")
+    record(A,"Voltar ao app no topo do admin", pg.locator("[data-testid=admin-back-app]").get_attribute("href")=="/painel", "")
     record(A,"Botão Novo cliente na lista", pg.locator("[data-testid=new-customer]").count()==1, "")
     pg.click("[data-testid=new-customer]"); pg.wait_for_url("**/admin/usuarios/novo")
     f=pg.locator("[data-testid=create-customer]")
@@ -43,10 +44,19 @@ with sync_playwright() as p:
     # com senha: entra direto
     pg.goto(BASE+"/admin/usuarios/novo",wait_until="networkidle")
     f=pg.locator("[data-testid=create-customer]"); f.locator("input[name=name]").fill("Pedro Gómez"); f.locator("input[name=email]").fill("pedro@taller.test"); f.locator("[data-testid=customer-password]").fill("taller2026")
-    f.locator("select[name=plan]").select_option("moto_carro"); f.locator("button[type=submit]").click(); pg.wait_for_timeout(4000)
+    f.locator("select[name=plan]").select_option("moto_carro")
+    f.locator("[data-testid=shop-name]").fill("Taller Pedro"); f.locator("input[name=shop_city]").fill("Santa Rita")
+    from PIL import Image as _I; _I.new("RGB",(1200,600),"#7A1FD1").save("/tmp/logo28.png")
+    f.locator("[data-testid=shop-logo-file]").set_input_files("/tmp/logo28.png"); pg.wait_for_selector("[data-testid=shop-logo-preview]",timeout=10000)
+    f.locator("button[type=submit]").click(); pg.wait_for_timeout(4000)
+    pid0=sql("select id from auth.users where email='pedro@taller.test'").splitlines()[0]
+    shop=sql(f"select w.name||'|'||coalesce(w.city,'')||'|'||w.currency||'|'||(select count(*) from workshop_logos l where l.workshop_id=w.id)||'|'||(select count(*) from workshop_members m where m.workshop_id=w.id and m.role='owner') from workshops w where owner_id='{pid0}'")
+    record(A,"Oficina criada com nome, cidade, moeda, logo e dono", shop.strip()=="Taller Pedro|Santa Rita|PYG|1|1" and "Oficina criada" in body(pg), shop)
     record(A,"Com senha: sem link, mensagem de entrar", "Já pode entrar" in body(pg) and pg.locator("[data-testid=access-result]").count()==0, "")
     cp=ctx(b,390,844,locale="es-PY",mobile=True); pp=cp.new_page(); login(pp,"pedro@taller.test","taller2026",wait=None); pp.wait_for_timeout(3000)
     record(A,"Entra na hora com a senha definida", "/painel" in pp.url, pp.url)
+    pp.goto(BASE+"/oficina/configuracoes",wait_until="networkidle")
+    record(A,"Cliente já vê a oficina com logo", pp.locator("[data-testid=workshop-logo-img]").count()==1 and "Taller Pedro" in body(pp), "")
     pp.goto(BASE+"/conta/assinatura",wait_until="networkidle")
     record(A,"Cliente vê 'Período de prueba hasta' sem botão de cancelar", "Período de prueba hasta" in body(pp), body(pp)[:300])
     pid=sql("select id from auth.users where email='pedro@taller.test'").splitlines()[0]
