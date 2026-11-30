@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { ImagePlus, KeyRound, MessageCircle, UserPlus, X } from "lucide-react";
 import { shrinkLogo } from "@/components/workshop/logo-form";
 import Link from "@/components/app/app-link";
@@ -38,8 +38,7 @@ function AccessResult({ state }: { state: AdminState }) {
 }
 
 /** Dados da oficina (nome, telefone, cidade e logo) para já entregar a conta pronta. */
-function ShopFields() {
-  const [logo, setLogo] = useState("");
+function ShopFields({ logo, setLogo }: { logo: string; setLogo: (v: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   return (
@@ -99,14 +98,99 @@ function ShopFields() {
 }
 
 /** Criar a conta de um cliente sem ele precisar se cadastrar. */
-export function CreateCustomerForm({ plans }: { plans: (readonly [string, string])[] }) {
+const DRAFT_KEY = "torq-admin-novo-cliente";
+
+type PlanOpt = { id: string; label: string; specialties: string[] };
+
+/** Plano que cobre exatamente as especialidades marcadas (ou o menor que cobre todas). */
+function suggestPlan(plans: PlanOpt[], marked: string[]) {
+  if (!marked.length) return "";
+  const covers = plans.filter((p) => p.specialties.length && marked.every((m) => p.specialties.includes(m)));
+  covers.sort((a, b) => a.specialties.length - b.specialties.length);
+  return covers[0]?.id ?? "";
+}
+
+export function CreateCustomerForm({ plans }: { plans: PlanOpt[] }) {
+  const [marked, setMarked] = useState<string[]>(["motos", "carros"]);
+  const [plan, setPlan] = useState<string>(() => suggestPlan(plans, ["motos", "carros"]));
+  const toggle = (v: string, on: boolean) => {
+    const next = SPECS.map(([k]) => k).filter((k) => (k === v ? on : marked.includes(k)));
+    setMarked(next);
+    setPlan(suggestPlan(plans, next));
+  };
+  const [logo, setLogo] = useState("");
   const [state, action] = useActionState<AdminState & { n?: number }, FormData>(async (prev, fd) => {
     const res = await createCustomer(prev, fd);
     return { ...res, n: (prev.n ?? 0) + (res.ok ? 1 : 0) };
   }, {});
+
+  // Rascunho no aparelho: se sair da tela (ou o celular recarregar ao escolher a foto), nada se perde. A senha não é guardada.
+  const formRef = useRef<HTMLFormElement>(null);
+  const [restored, setRestored] = useState(false);
+  const ready = useRef(false);
+  const save = () => {
+    if (!ready.current || !formRef.current) return;
+    const fd = new FormData(formRef.current);
+    const draft: Record<string, string> = {};
+    for (const [k, v] of fd.entries()) if (typeof v === "string" && k !== "password" && k !== "specialties" && k !== "logo_data") draft[k] = v;
+    try {
+      const filled = ["name", "email", "phone", "shop_name", "shop_phone", "shop_city"].some((k) => draft[k]?.trim()) || !!logo;
+      if (filled) localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, specialties: marked, plan, logo }));
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* sem espaço ou modo privado: segue sem rascunho */
+    }
+  };
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      const d = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+      if (d && formRef.current) {
+        for (const [k, v] of Object.entries(d)) {
+          const el = formRef.current.elements.namedItem(k);
+          if (typeof v === "string" && (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) && el.type !== "checkbox") el.value = v;
+        }
+        if (Array.isArray(d.specialties)) setMarked(d.specialties.filter((x): x is string => typeof x === "string"));
+        if (typeof d.plan === "string") setPlan(d.plan);
+        if (typeof d.logo === "string") setLogo(d.logo);
+        setRestored(true);
+      }
+    } catch {
+      /* rascunho inválido: ignora */
+    }
+    ready.current = true;
+  }, []);
+  useEffect(save, [marked, plan, logo]);
+  useEffect(() => {
+    if (!state.n) return;
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    setRestored(false);
+    setLogo("");
+    setMarked(["motos", "carros"]);
+    setPlan(suggestPlan(plans, ["motos", "carros"]));
+  }, [state.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clearDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    formRef.current?.reset();
+    setLogo("");
+    setMarked(["motos", "carros"]);
+    setPlan(suggestPlan(plans, ["motos", "carros"]));
+    setRestored(false);
+  };
+
   return (
     <div className="space-y-4">
-      <form action={action} key={state.n ?? 0} className="grid gap-4 sm:grid-cols-2" data-testid="create-customer">
+      {restored && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-mist-200 bg-mist/50 px-4 py-2.5 text-sm" data-testid="draft-restored">
+          <span>Recuperamos o que você já tinha preenchido.</span>
+          <button type="button" onClick={clearDraft} className="font-medium text-brand">Limpar</button>
+        </div>
+      )}
+      <form ref={formRef} onChange={save} onInput={save} action={action} key={state.n ?? 0} className="grid gap-4 sm:grid-cols-2" data-testid="create-customer">
         <Field label="Nome completo">
           <Input name="name" required minLength={2} maxLength={120} autoComplete="off" />
         </Field>
@@ -147,17 +231,17 @@ export function CreateCustomerForm({ plans }: { plans: (readonly [string, string
           <div className="mt-2 grid grid-cols-2 gap-2">
             {SPECS.map(([v, l]) => (
               <label key={v} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-mist-200 px-3 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-soft/60">
-                <input type="checkbox" name="specialties" value={v} defaultChecked={v === "motos" || v === "carros"} className="h-4 w-4 accent-brand" />
+                <input type="checkbox" name="specialties" value={v} checked={marked.includes(v)} onChange={(e) => toggle(v, e.target.checked)} className="h-4 w-4 accent-brand" />
                 {l}
               </label>
             ))}
           </div>
         </fieldset>
         <div className="grid gap-3 sm:col-span-2 sm:grid-cols-3">
-          <Field label="Plano">
-            <Select name="plan" defaultValue="">
+          <Field label="Plano" hint="Escolhido sozinho pelas especialidades marcadas; pode trocar.">
+            <Select name="plan" value={plan} onChange={(e) => setPlan(e.target.value)} data-testid="customer-plan">
               <option value="">Sem plano por enquanto</option>
-              {plans.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {plans.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </Select>
           </Field>
           <Field label="Duração" hint="O teste trava sozinho quando termina.">
@@ -174,7 +258,7 @@ export function CreateCustomerForm({ plans }: { plans: (readonly [string, string
             <Input name="periods" type="number" min={1} max={36} defaultValue={1} />
           </Field>
         </div>
-        <ShopFields />
+        <ShopFields logo={logo} setLogo={setLogo} />
         <div className="sm:col-span-2">
           <SubmitButton>
             <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
