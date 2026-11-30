@@ -11,6 +11,8 @@ const SERVICE_KEY = "test-service-key";
 
 const PORT = 54321;
 const SECRET = "test-jwt-secret";
+// Colunas "date" voltam como texto (AAAA-MM-DD), igual ao Supabase de verdade
+pg.types.setTypeParser(1082, (v) => v);
 const pool = new pg.Pool({ host: "/tmp", port: 5499, user: "postgres", database: process.env.DB || "e2e" });
 const log = (...a) => process.env.VERBOSE && console.log(...a);
 

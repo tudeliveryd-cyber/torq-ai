@@ -1,0 +1,112 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { adminClient } from "@/lib/supabase/admin";
+
+/* Agenda comercial (Araújo Tech): tipos e ajudas do servidor. */
+
+export interface SalesRep { id: string; name: string; phone: string | null; notes: string | null; active: boolean; token_hash: string | null; token_expires_at: string | null; created_at: string }
+export interface SalesProduct { id: string; name: string; description: string | null; link: string | null; active: boolean; sort: number; demo?: boolean }
+export interface SalesVisit {
+  id: string; rep_id: string; parent_id: string | null; root_id: string | null; kind: "visit" | "call" | "whatsapp";
+  business_name: string; contact_name: string | null; contact_phone: string | null; address: string | null; city: string | null; maps_url: string | null;
+  scheduled_at: string; product_ids: string[]; instructions: string | null;
+  status: "scheduled" | "done" | "not_done" | "canceled"; interest: "high" | "medium" | "low" | "none" | null; result_notes: string | null;
+  reported_at: string | null; created_at: string; updated_at: string;
+  deal_id: string | null; did_demo: boolean; sent_proposal: boolean;
+}
+export interface SalesLog { id: number; visit_id: string; actor: "admin" | "rep"; actor_name: string | null; action: string; detail: string | null; created_at: string }
+
+export const STAGES = ["new", "visited", "negotiating", "analysis", "follow_up", "won", "lost"] as const;
+export type Stage = (typeof STAGES)[number];
+export interface SalesDeal {
+  id: string; rep_id: string | null; business_name: string; contact_name: string | null; contact_phone: string | null; address: string | null; city: string | null;
+  maps_url: string | null; stage: Stage; stage_changed_at: string; product_ids: string[]; notes: string | null; demo_at: string | null; proposal_at: string | null;
+  won_at: string | null; won_rep_id: string | null; won_product_id: string | null; won_plan: string | null; won_amount: number | null;
+  lost_at: string | null; lost_reason: string | null; demo: boolean; created_at: string; updated_at: string;
+}
+export interface SalesDealLog { id: number; deal_id: string; visit_id: string | null; actor: "admin" | "rep"; actor_name: string | null; from_stage: string | null; to_stage: string | null; detail: string | null; created_at: string }
+
+export interface SalesClient {
+  id: string; business_name: string; contact_name: string | null; contact_phone: string | null; city: string | null; product_id: string | null;
+  plan: string | null; amount: number; start_date: string; due_day: number; status: "active" | "paused" | "canceled";
+  rep_id: string | null; deal_id: string | null; visit_id: string | null; notes: string | null; demo: boolean; created_at: string;
+}
+export interface SalesPayment { id: number; client_id: string; period: string; amount: number; paid_at: string; note: string | null }
+
+/** Data de vencimento de um mês (dia ajustado para o último dia quando o mês é mais curto). */
+export function dueDateOf(period: string, dueDay: number) {
+  const [y, m] = period.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${period.slice(0, 7)}-${String(Math.min(dueDay, last)).padStart(2, "0")}`;
+}
+const addMonth = (period: string, n: number) => {
+  const [y, m] = period.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
+};
+
+/**
+ * Situação de um cliente fechado: primeiro mês sem pagamento (a partir do início do contrato).
+ * Devolve o vencimento em aberto, quantos dias faltam (negativo = atrasado) e quantos meses estão em aberto.
+ */
+export function billingStatus(c0: Pick<SalesClient, "start_date" | "due_day">, paid0: Set<string>, today: string) {
+  const c = { ...c0, start_date: String(c0.start_date).slice(0, 10) };
+  const paid = new Set([...paid0].map((p) => String(p).slice(0, 10)));
+  // Primeiro vencimento: no mês de início, se o dia ainda não passou; senão, no mês seguinte.
+  let period = `${c.start_date.slice(0, 7)}-01`;
+  if (dueDateOf(period, c.due_day) < c.start_date) period = addMonth(period, 1);
+  let open = 0;
+  let first: string | null = null;
+  for (let i = 0; i < 120; i++) {
+    const due = dueDateOf(period, c.due_day);
+    if (!paid.has(period)) {
+      if (!first) first = period;
+      if (due <= today) open++;
+      else break;
+    }
+    if (due > today && first) break;
+    period = addMonth(period, 1);
+  }
+  const p = first ?? period;
+  const due = dueDateOf(p, c.due_day);
+  const days = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
+  return { period: p, due, days, openMonths: open };
+}
+
+/** Link novo do vendedor: o texto vai no link; o banco guarda só o resumo SHA-256. */
+export function newRepToken() {
+  const raw = randomBytes(24).toString("base64url");
+  return { raw, hash: hashRepToken(raw) };
+}
+export const hashRepToken = (raw: string) => createHash("sha256").update(raw).digest("hex");
+
+/** Vendedor dono do link (ativo e dentro do prazo), ou null. Usa a chave do servidor. */
+export async function repFromToken(raw: string): Promise<SalesRep | null> {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(raw)) return null;
+  const admin = adminClient();
+  if (!admin) return null;
+  const { data } = await admin.from("sales_reps").select("*").eq("token_hash", hashRepToken(raw)).maybeSingle();
+  const rep = data as SalesRep | null;
+  if (!rep || !rep.active || !rep.token_expires_at || new Date(rep.token_expires_at).getTime() < Date.now()) return null;
+  return rep;
+}
+
+/** Paraguai: UTC-3 o ano todo. "2026-12-01" + "14:30" → instante. */
+export function asuncionInstant(date: string, time: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
+  const d = new Date(`${date}T${time}:00-03:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+/** Data (AAAA-MM-DD) e hora (HH:MM) em Asunción de um instante. */
+export function asuncionParts(iso: string) {
+  const d = new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString();
+  return { date: d.slice(0, 10), time: d.slice(11, 16) };
+}
+export const todayAsuncion = () => asuncionParts(new Date().toISOString()).date;
+
+/** Endereço para abrir no mapa (link informado, ou busca pelo endereço). */
+export function mapsLink(v: Pick<SalesVisit, "maps_url" | "address" | "city" | "business_name">) {
+  if (v.maps_url) return v.maps_url;
+  const q = [v.address, v.city].filter(Boolean).join(", ");
+  return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null;
+}

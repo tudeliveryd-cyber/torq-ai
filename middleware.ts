@@ -1,10 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = ["/painel", "/garagem", "/assistente", "/ajuda", "/conta", "/redefinir-senha", "/oficina", "/admin"];
+const PROTECTED = ["/painel", "/garagem", "/assistente", "/ajuda", "/conta", "/redefinir-senha", "/oficina", "/admin", "/comercial"];
 const GUEST_ONLY = ["/entrar", "/cadastro", "/recuperar-senha", "/ingresar", "/registro", "/recuperar-contrasena"];
 
-const APP_ONLY = [...PROTECTED, ...GUEST_ONLY, "/auth", "/acesso"];
+const APP_ONLY = [...PROTECTED, ...GUEST_ONLY, "/auth", "/acesso", "/v"];
 const PWA_FILES = ["/manifest.webmanifest", "/sw.js"];
 
 const matches = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(`${p}/`));
