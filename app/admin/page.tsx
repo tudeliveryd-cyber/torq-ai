@@ -1,5 +1,5 @@
 import Link from "@/components/app/app-link";
-import { UserPlus, Users } from "lucide-react";
+import { Clock3, Hourglass, UserCheck, UserPlus, Users } from "lucide-react";
 import { AdminPage, Stat, Table } from "@/components/admin/ui";
 import { aiPrices, money, num, requireAdmin } from "@/lib/admin";
 
@@ -64,6 +64,14 @@ export default async function AdminHome() {
   // Custo da IA por diagnóstico e por cliente (migração 17); sem a função, a seção não aparece
   const { data: costData } = await supabase.rpc("admin_ai_costs", { p_days: 30 });
   const costs = (costData ?? null) as AiCosts | null;
+  // Acompanhamento comercial (migração 23; sem ela, aparece zerado)
+  const [{ data: trialData }, { count: draftCount }] = await Promise.all([
+    supabase.rpc("admin_trials"),
+    supabase.from("admin_customer_drafts").select("id", { count: "exact", head: true }),
+  ]);
+  const trials = (trialData ?? []) as { days_left: number }[];
+  const trialsSoon = trials.filter((t) => t.days_left <= 3).length;
+  const drafts = draftCount ?? 0;
 
   return (
     <AdminPage
@@ -82,6 +90,25 @@ export default async function AdminHome() {
         </div>
       }
     >
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="home-followup">
+        {[
+          { href: "/admin/testes", label: "Testes em andamento", value: trials.length, hint: trialsSoon ? `${trialsSoon} terminam em até 3 dias` : "Nenhum vencendo", warn: trialsSoon > 0, Icon: Hourglass },
+          { href: "/admin/usuarios/pendentes", label: "Cadastros pendentes", value: drafts, hint: drafts ? "Faltam dados para criar a conta" : "Tudo em dia", warn: drafts > 0, Icon: Clock3 },
+          { href: "/admin/acompanhamento", label: "Acompanhamento", value: null, hint: "Quem precisa de ajuda para começar", warn: false, Icon: UserCheck },
+        ].map(({ href, label, value, hint, warn, Icon }) => (
+          <Link key={href} href={href} className={`flex items-center gap-4 rounded-xl border bg-white p-4 hover:border-graphite-500 sm:p-5 ${warn ? "border-amber-300" : "border-mist-200"}`}>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${warn ? "border-amber-200 text-amber-700" : "border-mist-200 text-graphite-600"}`}>
+              <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-graphite-600">{label}</span>
+              {value !== null && <span className="block text-2xl font-semibold tabular-nums">{value}</span>}
+              <span className={`block text-xs ${warn ? "text-amber-800" : "text-graphite-500"}`}>{hint}</span>
+            </span>
+          </Link>
+        ))}
+      </section>
+
       {aiAlert.length > 0 && (
         <Link href="/admin/registros" data-testid="ai-alert" className="block rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 hover:border-red-300">
           <strong className="block">A inteligência artificial falhou {aiAlert.length === 20 ? "20 vezes ou mais" : aiAlert.length === 1 ? "1 vez" : `${aiAlert.length} vezes`} nas últimas 24 horas.</strong>

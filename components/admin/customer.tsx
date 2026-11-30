@@ -1,14 +1,14 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { ImagePlus, KeyRound, MessageCircle, UserPlus, X } from "lucide-react";
+import { Clock3, ImagePlus, KeyRound, MessageCircle, UserPlus, X } from "lucide-react";
 import { shrinkLogo } from "@/components/workshop/logo-form";
 import Link from "@/components/app/app-link";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { CopyText } from "@/components/admin/copy-text";
 import { waLink } from "@/lib/whatsapp";
-import { createCustomer, newAccessLink, type AdminState } from "@/app/actions/admin";
+import { createCustomer, newAccessLink, saveCustomerDraft, type AdminState } from "@/app/actions/admin";
 
 const SPECS: [string, string][] = [["motos", "Motos"], ["carros", "Carros"], ["caminhoes", "Caminhões"], ["maquinas", "Máquinas pesadas"]];
 
@@ -110,7 +110,19 @@ function suggestPlan(plans: PlanOpt[], marked: string[]) {
   return covers[0]?.id ?? "";
 }
 
-export function CreateCustomerForm({ plans }: { plans: PlanOpt[] }) {
+export type CustomerDraft = { id: string; data: Record<string, unknown> };
+
+export function CreateCustomerForm({ plans, pending }: { plans: PlanOpt[]; pending?: CustomerDraft | null }) {
+  const [draftId, setDraftId] = useState(pending?.id ?? "");
+  const [saved, saveAction] = useActionState<AdminState & { draftId?: string }, FormData>(saveCustomerDraft, {});
+  useEffect(() => {
+    if (saved.ok && saved.draftId) {
+      setDraftId(saved.draftId);
+      try {
+        localStorage.removeItem(DRAFT_KEY);
+      } catch {}
+    }
+  }, [saved]);
   const [marked, setMarked] = useState<string[]>(["motos", "carros"]);
   const [plan, setPlan] = useState<string>(() => suggestPlan(plans, ["motos", "carros"]));
   const toggle = (v: string, on: boolean) => {
@@ -143,8 +155,8 @@ export function CreateCustomerForm({ plans }: { plans: PlanOpt[] }) {
   };
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(DRAFT_KEY);
-      const d = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+      const raw = pending ? null : localStorage.getItem(DRAFT_KEY);
+      const d = pending ? pending.data : raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
       if (d && formRef.current) {
         for (const [k, v] of Object.entries(d)) {
           const el = formRef.current.elements.namedItem(k);
@@ -159,7 +171,7 @@ export function CreateCustomerForm({ plans }: { plans: PlanOpt[] }) {
       /* rascunho inválido: ignora */
     }
     ready.current = true;
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- só na montagem
   useEffect(save, [marked, plan, logo]);
   useEffect(() => {
     if (!state.n) return;
@@ -167,6 +179,7 @@ export function CreateCustomerForm({ plans }: { plans: PlanOpt[] }) {
       localStorage.removeItem(DRAFT_KEY);
     } catch {}
     setRestored(false);
+    setDraftId("");
     setLogo("");
     setMarked(["motos", "carros"]);
     setPlan(suggestPlan(plans, ["motos", "carros"]));
@@ -186,7 +199,7 @@ export function CreateCustomerForm({ plans }: { plans: PlanOpt[] }) {
     <div className="space-y-4">
       {restored && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-mist-200 bg-mist/50 px-4 py-2.5 text-sm" data-testid="draft-restored">
-          <span>Recuperamos o que você já tinha preenchido.</span>
+          <span>{pending ? "Continuando um cadastro pendente. Complete o que falta e crie a conta." : "Recuperamos o que você já tinha preenchido."}</span>
           <button type="button" onClick={clearDraft} className="font-medium text-brand">Limpar</button>
         </div>
       )}
@@ -259,13 +272,31 @@ export function CreateCustomerForm({ plans }: { plans: PlanOpt[] }) {
           </Field>
         </div>
         <ShopFields logo={logo} setLogo={setLogo} />
-        <div className="sm:col-span-2">
+        <input type="hidden" name="draft_id" value={draftId} />
+        <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row">
           <SubmitButton>
             <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             Criar conta
           </SubmitButton>
+          <button
+            type="submit"
+            formAction={saveAction}
+            formNoValidate
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-mist-200 bg-white px-4 text-sm font-semibold text-graphite hover:border-graphite-500"
+            data-testid="save-pending"
+          >
+            <Clock3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            {draftId ? "Atualizar pendente" : "Salvar como pendente"}
+          </button>
         </div>
+        <p className="text-xs text-graphite-500 sm:col-span-2">Falta algum dado? Salve como pendente e termine depois, de qualquer aparelho, em Usuários › Pendentes. A senha não é guardada.</p>
       </form>
+      {saved.error && <Alert>{saved.error}</Alert>}
+      {saved.ok && !state.ok && (
+        <Alert tone="success">
+          {saved.message} <Link href="/admin/usuarios/pendentes" className="font-medium underline">Ver pendentes</Link>
+        </Alert>
+      )}
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && (
         <Alert tone="success">

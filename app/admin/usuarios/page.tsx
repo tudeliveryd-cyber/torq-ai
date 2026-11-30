@@ -1,5 +1,5 @@
 import Link from "@/components/app/app-link";
-import { UserPlus } from "lucide-react";
+import { Clock3, UserPlus } from "lucide-react";
 import { AdminPage, Badge, Table, statusTone } from "@/components/admin/ui";
 import { dateTime, date, num, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
 import { inputClass } from "@/components/ui/field";
@@ -37,10 +37,16 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       title="Usuários"
       subtitle={`${num(total)} encontrado(s)`}
       actions={
+        <div className="flex gap-2">
+        <Link href="/admin/usuarios/pendentes" className="inline-flex h-11 items-center gap-2 self-start rounded-lg border border-mist-200 bg-white px-4 text-sm font-semibold text-graphite hover:border-graphite-500" data-testid="users-pending">
+          <Clock3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          Pendentes
+        </Link>
         <Link href="/admin/usuarios/novo" className="inline-flex h-11 items-center gap-2 self-start rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark" data-testid="new-customer">
           <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           Novo cliente
         </Link>
+        </div>
       }
     >
       <form className="flex gap-2" role="search">

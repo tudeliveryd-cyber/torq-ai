@@ -6,6 +6,8 @@ import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { cancelPayment, cancelSubscriptionAdmin, grantPlan, recordPayment, resetUserData, setAccountType, setSegment, setSpecialtiesAdmin, setSuspended } from "@/app/actions/admin";
 import { AccessLinkForm } from "@/components/admin/customer";
 import { planLabel } from "@/lib/plan-label";
+import { ProgressBar, StepList } from "@/components/admin/progress";
+import { needsHelp, progressSteps, type ProgressRow } from "@/lib/customer-progress";
 import { date, dateTime, methodLabel, money, num, paymentStatusLabel, requireAdmin, subscriptionStatusLabel } from "@/lib/admin";
 import { isUuid } from "@/lib/validations/common";
 
@@ -35,12 +37,13 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const { ok } = await searchParams;
   if (!isUuid(id)) notFound();
   const { supabase, user: me } = await requireAdmin();
-  const [{ data }, { data: subs }, { data: pays }, { data: seg }, { data: planRows }] = await Promise.all([
+  const [{ data }, { data: subs }, { data: pays }, { data: seg }, { data: planRows }, { data: progRows }] = await Promise.all([
     supabase.rpc("admin_user_detail", { p_user: id }),
     supabase.from("subscriptions").select("*").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("payments").select("*").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
     supabase.from("plans").select("*").neq("id", "free").eq("active", true).order("sort_order"),
+    supabase.rpc("admin_customer_progress", { p_users: [id] }),
   ]);
   // Planos da vitrine primeiro; os antigos aparecem marcados, para atender quem já assina
   const planOptions = ((planRows ?? []) as { id: string; name: string; public_listed?: boolean; specialties?: string[] | null }[])
@@ -57,10 +60,25 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const payments = (pays ?? []) as { id: string; amount: number; currency: string; status: string; kind: string; method: string | null; reference: string | null; due_at: string | null; paid_at: string | null; created_at: string }[];
   const pendingPayments = payments.filter((p) => p.status === "pending");
 
+  const progRow = ((progRows ?? []) as ProgressRow[])[0];
+  const progress = progRow ? progressSteps(progRow) : null;
   return (
     <AdminPage title={u.full_name || u.email} subtitle={u.email}>
       {ok === "pagamento" && <Alert tone="success">Pagamento confirmado e assinatura atualizada.</Alert>}
       <BackLink href="/admin/usuarios" label="Usuários" />
+
+      {progress && (
+        <section className="rounded-xl border border-mist-200 bg-white p-6" data-testid="progress-section">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-semibold">Andamento do cliente</h2>
+              <p className="mt-0.5 text-sm text-graphite-600">{needsHelp(progress) ? "Está com poucos passos feitos: vale ligar e ajudar." : "Está usando bem o sistema."}</p>
+            </div>
+            <div className="w-full sm:w-64"><ProgressBar steps={progress} /></div>
+          </div>
+          <div className="mt-4"><StepList steps={progress} /></div>
+        </section>
+      )}
 
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-mist-200 bg-white p-6 lg:col-span-2">
