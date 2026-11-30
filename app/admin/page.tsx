@@ -1,4 +1,5 @@
 import Link from "@/components/app/app-link";
+import { UserPlus, Users } from "lucide-react";
 import { AdminPage, Stat, Table } from "@/components/admin/ui";
 import { aiPrices, money, num, requireAdmin } from "@/lib/admin";
 
@@ -65,7 +66,22 @@ export default async function AdminHome() {
   const costs = (costData ?? null) as AiCosts | null;
 
   return (
-    <AdminPage title="Visão geral" subtitle="Números reais do banco de dados. Conteúdo de conversas não é exibido aqui.">
+    <AdminPage
+      title="Visão geral"
+      subtitle="Números reais do banco de dados. Conteúdo de conversas não é exibido aqui."
+      actions={
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Link href="/admin/usuarios/novo" className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark" data-testid="home-new-customer">
+            <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Novo cliente
+          </Link>
+          <Link href="/admin/usuarios" className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-mist-200 bg-white px-4 text-sm font-semibold text-graphite hover:border-graphite-500" data-testid="home-users">
+            <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Usuários
+          </Link>
+        </div>
+      }
+    >
       {aiAlert.length > 0 && (
         <Link href="/admin/registros" data-testid="ai-alert" className="block rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 hover:border-red-300">
           <strong className="block">A inteligência artificial falhou {aiAlert.length === 20 ? "20 vezes ou mais" : aiAlert.length === 1 ? "1 vez" : `${aiAlert.length} vezes`} nas últimas 24 horas.</strong>
@@ -93,7 +109,7 @@ export default async function AdminHome() {
         />
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-mist-200 bg-white p-6">
           <h2 className="font-semibold">Consumo da inteligência artificial (mês)</h2>
           <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
