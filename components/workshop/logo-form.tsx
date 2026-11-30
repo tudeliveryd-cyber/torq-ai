@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ImageUp, Trash2 } from "lucide-react";
+import { ImagePlus, ImageUp, Trash2 } from "lucide-react";
 import { removeWorkshopLogo, saveWorkshopLogo } from "@/app/actions/workshop";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { WsForm } from "@/components/workshop/ui";
@@ -13,6 +13,7 @@ export function LogoForm({ t, logo }: { t: Dictionary["app"]["workshop"]; logo: 
   const [preview, setPreview] = useState<string | null>(null);
   const [data, setData] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fileName, setFileName] = useState("");
   const [pending, start] = useTransition();
   const shown = preview ?? logo;
   return (
@@ -29,14 +30,18 @@ export function LogoForm({ t, logo }: { t: Dictionary["app"]["workshop"]; logo: 
       </div>
       <WsForm action={saveWorkshopLogo} errors={t.errors} saved={t.saved} className="mt-4 space-y-3">
         <input type="hidden" name="logo_data" value={data} />
+        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-mist-200 bg-white px-3 py-2.5 text-sm hover:border-graphite-500">
+          <ImagePlus className="h-4 w-4 shrink-0 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
+          <span className="font-medium text-graphite">{s.logoChoose}</span>
+          {fileName && <span className="min-w-0 flex-1 truncate text-right text-graphite-500">{fileName}</span>}
         <input
           type="file"
           accept="image/png,image/jpeg,image/*"
-          required={!data}
           data-testid="logo-file"
-          className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-soft file:px-3 file:py-2 file:text-sm file:font-medium file:text-graphite"
+          className="sr-only"
           onChange={async (e) => {
             const f = e.target.files?.[0];
+            setFileName(f?.name ?? "");
             if (!f) { setPreview(null); setData(""); return; }
             setBusy(true);
             try {
@@ -51,6 +56,7 @@ export function LogoForm({ t, logo }: { t: Dictionary["app"]["workshop"]; logo: 
             }
           }}
         />
+        </label>
         <div className="flex flex-wrap gap-2">
           <SubmitButton size="sm" disabled={busy || !data}>
             <ImageUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

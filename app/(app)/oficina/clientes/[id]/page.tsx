@@ -82,11 +82,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             {(orders ?? []).map((o) => (
               <li key={o.id}>
                 <Link href={`/oficina/os/${o.id}`} className="flex items-center gap-4 px-5 py-3 text-sm hover:bg-mist">
-                  <span className="w-14 font-mono">#{o.number}</span>
+                  <span className="w-14 tabular-nums">#{o.number}</span>
                   <span className="w-24 text-graphite-500">{shopDate(o.opened_at, locale, tz)}</span>
                   <span className="min-w-0 flex-1 truncate">{vName.get(o.vehicle_id)}</span>
                   <span className="hidden text-graphite-500 sm:block">{w.orders.status[o.status]}</span>
-                  <span className="font-mono">{shopMoney(Number(o.total), ws.currency, locale)}</span>
+                  <span className="tabular-nums">{shopMoney(Number(o.total), ws.currency, locale)}</span>
                 </Link>
               </li>
             ))}

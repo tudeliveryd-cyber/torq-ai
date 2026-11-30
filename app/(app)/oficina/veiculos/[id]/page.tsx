@@ -31,7 +31,7 @@ export default async function ShopVehiclePage({ params }: { params: Promise<{ id
     <div className="space-y-8">
       <BackLink href={`/oficina/clientes/${v.clients.id}`} label={v.clients.name} />
       <div>
-        <p className="eyebrow text-[11px] text-graphite-500">{w.vehicles.title}</p>
+        <p className="text-[12.5px] font-medium text-graphite-500">{w.vehicles.title}</p>
         <h1 className="h-display mt-1 text-2xl">{v.make} {v.model} {v.year ?? ""}</h1>
         <p className="mt-1 text-sm text-graphite-600">
           {[t.app.garage.categories[v.category as keyof typeof t.app.garage.categories] ?? null, v.plate, v.vin, v.engine, v.mileage != null ? `${v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} ${usageUnit(v.category)}` : null].filter(Boolean).join(" · ") || "—"}
@@ -57,9 +57,9 @@ export default async function ShopVehiclePage({ params }: { params: Promise<{ id
               <li key={o.id}>
                 <Link href={`/oficina/os/${o.id}`} className="block rounded-xl border border-mist-200 bg-white p-5 hover:border-graphite-500">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                    <span className="font-mono font-medium">#{o.number} · {shopDate(o.opened_at, locale, tz)}</span>
+                    <span className="tabular-nums font-medium">#{o.number} · {shopDate(o.opened_at, locale, tz)}</span>
                     <span className="text-graphite-500">
-                      {w.orders.status[o.status]} · <span className="font-mono">{shopMoney(Number(o.total), ws.currency, locale)}</span>
+                      {w.orders.status[o.status]} · <span className="tabular-nums">{shopMoney(Number(o.total), ws.currency, locale)}</span>
                     </span>
                   </div>
                   {o.mileage != null && <p className="mt-1 text-xs text-graphite-500">{o.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {usageUnit(v.category)}</p>}

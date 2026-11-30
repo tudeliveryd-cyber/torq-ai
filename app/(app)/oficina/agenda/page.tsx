@@ -72,10 +72,10 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         {days.map((d) => {
           const list = byDay.get(d) ?? [];
           return (
-            <section key={d} className={clsx("rounded-xl border bg-white", d === today ? "border-brand" : "border-mist-200")}>
-              <h2 className={clsx("border-b border-mist-200 px-3 py-2 text-xs font-medium capitalize", d === today ? "text-brand" : "text-graphite-600")}>{shopWeekday(d, locale)}</h2>
+            <section key={d} className={clsx("rounded-xl border bg-white", d === today ? "border-brand" : "border-mist-200", list.length === 0 && "flex items-center justify-between lg:block")}>
+              <h2 className={clsx("border-mist-200 px-3 py-2 text-xs font-medium capitalize", list.length === 0 ? "lg:border-b" : "border-b", d === today ? "text-brand" : "text-graphite-600")}>{shopWeekday(d, locale)}</h2>
               {list.length === 0 ? (
-                <p className="px-3 py-3 text-xs text-graphite-500 lg:py-6">{w.agenda.empty}</p>
+                <p className="px-3 py-2 text-xs text-graphite-500 lg:py-6">{w.agenda.empty}</p>
               ) : (
                 <ul className="divide-y divide-mist-200">
                   {list.map((a) => {
@@ -87,7 +87,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                       : null;
                     return (
                       <li key={a.id} className={clsx("space-y-1.5 px-3 py-2.5", ["canceled", "no_show"].includes(a.status) && "opacity-60")}>
-                        <p className="font-mono text-xs text-graphite-500">{shopTime(a.starts_at, locale, tz)}–{shopTime(a.ends_at, locale, tz)}</p>
+                        <p className="tabular-nums text-xs text-graphite-500">{shopTime(a.starts_at, locale, tz)}–{shopTime(a.ends_at, locale, tz)}</p>
                         <p className={clsx("text-sm font-medium leading-snug", a.status === "canceled" && "line-through")}>{a.title}</p>
                         {(c || v) && <p className="text-xs leading-snug text-graphite-600">{[c?.name, v && shopVehicleLabel(v)].filter(Boolean).join(" · ")}</p>}
                         {a.notes && <p className="text-xs text-graphite-500">{a.notes}</p>}

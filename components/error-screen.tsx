@@ -6,7 +6,7 @@ export function ErrorScreen({ code, title, text, children, showLogo = true }: { 
   // Página inteira (com logo): é a região principal. Dentro do sistema, a região principal já existe.
   const Wrapper = showLogo ? "main" : "div";
   return (
-    <Wrapper className={`flex ${showLogo ? "min-h-dvh" : "min-h-[60vh]"} items-center justify-center ${showLogo ? "bg-[#0B0414] bg-[radial-gradient(90%_55%_at_50%_0%,rgba(138,18,214,.38)_0%,transparent_65%)]" : "bg-mist"} px-4 py-16`}>
+    <Wrapper className={`flex ${showLogo ? "min-h-dvh" : "min-h-[60vh]"} items-center justify-center ${showLogo ? "bg-[#0B0414] bg-[radial-gradient(90%_55%_at_50%_0%,rgba(138,18,214,.16)_0%,transparent_65%)]" : "bg-mist"} px-4 py-16`}>
       <div className="w-full max-w-md rounded-xl border border-mist-200 bg-white p-8 text-center sm:p-10">
         {showLogo && (
           <div className="mx-auto mb-6 flex w-fit items-center rounded-xl bg-[#0B0414] px-5 py-3">

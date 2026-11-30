@@ -4,7 +4,7 @@ import { LogoV2 } from "@/components/brand/logo-v2";
 /** Cartão das telas de entrar, cadastro e senha, sobre o fundo escuro da identidade v2. */
 export function AuthCard({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-[#0B0414] bg-[radial-gradient(90%_55%_at_50%_0%,rgba(138,18,214,.38)_0%,transparent_65%)]">
+    <section className="relative overflow-hidden bg-[#0B0414] bg-[radial-gradient(90%_55%_at_50%_0%,rgba(138,18,214,.16)_0%,transparent_65%)]">
       <div className="container flex min-h-[calc(100vh-4rem)] items-center py-10 sm:py-14">
         <div className="mx-auto w-full max-w-md">
           <div className="mb-6 flex justify-center">

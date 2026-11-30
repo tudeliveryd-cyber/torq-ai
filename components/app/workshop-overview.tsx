@@ -1,5 +1,5 @@
 import Link from "@/components/app/app-link";
-import { AlertCircle, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, FileClock, PackageCheck, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { AlertCircle, CalendarDays, CalendarPlus, FilePlus2, UserPlus, CheckCircle2, ChevronRight, ClipboardList, FileClock, PackageCheck, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, localDay, shopMoney, shopVehicleLabel, workshopTz, zonedToUtc, type Workshop } from "@/lib/workshop";
 import type { getDictionary } from "@/lib/i18n/server";
@@ -8,7 +8,7 @@ type D = Awaited<ReturnType<typeof getDictionary>>["t"]["app"]["dashboard"]["ove
 type Row = { id: string; number: number; status: string; quote_status?: string | null; clients: { name: string } | null; shop_vehicles: { make: string; model: string; year: number | null; plate: string | null } | null };
 
 /** Painel da oficina: números do dia e o que precisa de atenção (a partir das OS, agenda e cobranças). */
-export async function WorkshopOverview({ supabase, ws, isOwner, d, locale }: { supabase: SupabaseClient; ws: Workshop; isOwner: boolean; d: D; locale: "pt" | "es" }) {
+export async function WorkshopOverview({ supabase, ws, isOwner, canWrite, d, actions, locale }: { supabase: SupabaseClient; ws: Workshop; isOwner: boolean; canWrite: boolean; d: D; actions: { newOrder: string; newClient: string; schedule: string }; locale: "pt" | "es" }) {
   const tz = workshopTz(ws.country);
   const today = localDay(new Date(), tz);
   const [{ data: open }, { count: todayCount }, rec] = await Promise.all([
@@ -59,23 +59,32 @@ export async function WorkshopOverview({ supabase, ws, isOwner, d, locale }: { s
 
   return (
     <section className="space-y-4" data-testid="workshop-overview">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{d.title}</h2>
         <Link href="/oficina" className="tap inline-flex items-center gap-1 text-sm font-medium text-brand hover:text-brand-dark">
           <Wrench className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           {d.shop}
         </Link>
       </div>
+      {canWrite && (
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-mist-200/70 p-1 sm:inline-grid sm:w-auto" data-testid="quick-actions">
+          {[
+            { href: "/oficina/os/nova", label: actions.newOrder, Icon: FilePlus2 },
+            { href: "/oficina/clientes/novo", label: actions.newClient, Icon: UserPlus },
+            { href: "/oficina/agenda", label: actions.schedule, Icon: CalendarPlus },
+          ].map(({ href, label, Icon }) => (
+            <Link key={href} href={href} className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-white px-2 text-[13px] font-semibold text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)] active:bg-mist sm:px-4">
+              <Icon className="hidden h-4 w-4 shrink-0 text-graphite-500 sm:block" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </Link>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map(({ id, label, value, Icon, href, tone }) => (
-          <Link key={id} href={href} className="group rounded-xl border border-mist-200 bg-white p-4 transition-colors hover:border-graphite-500 sm:p-5" data-testid={`kpi-${id}`}>
-            <span className="flex items-center justify-between">
-              <span className="text-[13px] font-medium text-graphite-600">{label}</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft">
-                <Icon className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden="true" />
-              </span>
-            </span>
-            <span className={`mt-2 block truncate font-mono text-2xl font-semibold ${tone ?? "text-graphite"}`}>{value}</span>
+        {kpis.map(({ id, label, value, href, tone }) => (
+          <Link key={id} href={href} className="rounded-xl border border-mist-200 bg-white px-4 py-3.5 transition-colors hover:border-graphite-500 sm:px-5 sm:py-4" data-testid={`kpi-${id}`}>
+            <span className="block text-[12.5px] font-medium leading-snug text-graphite-500">{label}</span>
+            <span className={`mt-1.5 block truncate text-[26px] font-semibold tabular-nums tracking-tight ${tone ?? "text-graphite"}`}>{value}</span>
           </Link>
         ))}
       </div>
@@ -94,7 +103,7 @@ export async function WorkshopOverview({ supabase, ws, isOwner, d, locale }: { s
             {attention.map(({ r, k }) => (
               <li key={r.id}>
                 <Link href={`/oficina/os/${r.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-mist/50" data-testid="attention-row" data-kind={k}>
-                  <span className="w-10 shrink-0 font-mono text-xs text-graphite-500">#{r.number}</span>
+                  <span className="w-10 shrink-0 tabular-nums text-xs text-graphite-500">#{r.number}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{r.clients?.name}</span>
                     <span className="block truncate text-xs text-graphite-500">{r.shop_vehicles ? shopVehicleLabel(r.shop_vehicles) : ""}</span>

@@ -23,7 +23,7 @@ export function LocaleSwitch({ locale, label, tone = "dark" }: { locale: Locale;
       role="group"
       aria-label={label}
       className={clsx(
-        "inline-flex rounded-md p-0.5 font-mono text-[11px] font-medium",
+        "inline-flex rounded-md p-0.5 tabular-nums text-[11px] font-medium",
         tone === "light" ? "bg-white/10" : "bg-mist",
         pending && "opacity-60",
       )}

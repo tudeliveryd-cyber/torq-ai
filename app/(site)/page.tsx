@@ -12,6 +12,10 @@ import {
   FileText,
   History,
   BadgeCheck,
+  CalendarClock,
+  Camera,
+  CheckCircle2,
+  Wallet,
   Headset,
   Layers,
   MapPin,
@@ -34,7 +38,6 @@ import { getPygRate } from "@/lib/currency";
 import { Pricing } from "@/components/site/pricing";
 import { PhoneShot } from "@/components/site/phone-shot";
 import { supportWhatsapp } from "@/lib/support";
-import Image from "next/image";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -54,7 +57,7 @@ const featureIcons: Record<string, LucideIcon> = {
 };
 
 /** Fundo escuro da identidade v2: preto com brilho roxo. */
-const darkBg = "bg-[#0B0414] bg-[radial-gradient(90%_60%_at_15%_0%,rgba(138,18,214,.35)_0%,transparent_60%),radial-gradient(70%_50%_at_100%_100%,rgba(138,18,214,.22)_0%,transparent_70%)]";
+const darkBg = "bg-[#0B0414] bg-[radial-gradient(80%_50%_at_50%_0%,rgba(138,18,214,.16)_0%,transparent_70%)]";
 
 function SectionHeading({ eyebrow, title, subtitle, tone = "dark", center }: { eyebrow: string; title: string; subtitle?: string; tone?: "dark" | "light"; center?: boolean }) {
   return (
@@ -76,7 +79,7 @@ export default async function HomePage() {
     <>
       {/* PRIMEIRA TELA */}
       <section id="inicio" className={clsx("relative overflow-hidden text-white", darkBg)}>
-        <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand to-transparent" aria-hidden="true" />
+        <div className="absolute inset-x-0 bottom-0 h-px bg-white/10" aria-hidden="true" />
         <div className="container relative grid gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:py-24">
           <div className="text-center lg:text-left">
             <p className="flex items-center justify-center gap-3 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 sm:text-xs sm:tracking-[0.22em] lg:justify-start" data-testid="hero-slogan">
@@ -84,7 +87,7 @@ export default async function HomePage() {
               {t.hero.slogan}
               <span className="hidden h-0.5 w-6 bg-accent sm:block" aria-hidden="true" />
             </p>
-            <h1 className="h-display mt-5 bg-gradient-to-b from-white via-[#E9E6EE] to-[#A9A3B5] bg-clip-text text-[2.4rem] leading-[1.05] text-transparent sm:text-5xl lg:text-[3.6rem]">
+            <h1 className="h-display mt-5 text-white text-[2.4rem] leading-[1.05] sm:text-5xl lg:text-[3.6rem]">
               {t.hero.title}
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-white/75 lg:mx-0">{t.hero.subtitle}</p>
@@ -101,7 +104,6 @@ export default async function HomePage() {
             <p className="mt-4 text-sm text-white/60">{t.hero.note}</p>
           </div>
           <div className="relative mx-auto flex w-full justify-center lg:justify-end" data-testid="hero-shots">
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/30 blur-3xl lg:left-auto lg:right-[-4%] lg:translate-x-0" aria-hidden="true" />
             <PhoneShot src={shot("hero-diagnostico")} alt={t.hero.shotDiagnosis} priority className="relative w-[230px] sm:w-[270px] lg:mr-10" />
           </div>
         </div>
@@ -130,15 +132,13 @@ export default async function HomePage() {
             {t.specialties.items.map((s) => {
               const Icon = specialtyIcons[s.key] ?? Car;
               return (
-                <article key={s.key} data-reveal className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] ring-1 ring-inset ring-brand/20">
+                <article key={s.key} data-reveal className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
                   <div className="bg-[#0B0414] px-6 pt-5">
-                    <SpecialtyEmblem specialty={s.key as "motos" | "carros" | "caminhoes" | "maquinas"} label={s.brand} locale={locale} />
+                    <SpecialtyEmblem specialty={s.key as "motos" | "carros" | "caminhoes" | "maquinas"} label={s.brand} locale={locale} className="mx-auto max-w-[210px] sm:max-w-none" />
                   </div>
                   <div className="flex flex-1 flex-col p-6 pt-4">
                     <h3 className="flex items-center gap-2.5 text-lg font-semibold">
-                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand/25 text-accent">
-                        <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                      </span>
+                      <Icon className="h-5 w-5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
                       {s.title}
                     </h3>
                     <p className="mt-3 flex-1 text-[15px] leading-relaxed text-white/75">{s.text}</p>
@@ -163,7 +163,7 @@ export default async function HomePage() {
               {t.specialties.combos.map((c) => (
                 <li key={c.label} className="flex items-center justify-between gap-4 rounded-lg bg-white/[0.06] px-4 py-3 text-sm">
                   <span className="font-medium">{c.label}</span>
-                  <span className="shrink-0 font-mono text-xs font-medium uppercase tracking-wider text-accent">{c.plan}</span>
+                  <span className="shrink-0 tabular-nums text-xs font-medium uppercase tracking-wider text-accent">{c.plan}</span>
                 </li>
               ))}
             </ul>
@@ -185,7 +185,7 @@ export default async function HomePage() {
               const Icon = featureIcons[f.icon] ?? Cpu;
               return (
                 <article key={f.title} data-reveal className="bg-white p-6 sm:p-7">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand-deep text-accent">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-mist-200 bg-white text-brand">
                     <Icon className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
                   </span>
                   <h3 className="mt-4 text-[16px] font-semibold">{f.title}</h3>
@@ -210,31 +210,39 @@ export default async function HomePage() {
       </section>
 
       {/* WHATSAPP: orçamento, fotos, cobrança e revisões */}
-      <section id="whatsapp" className="scroll-mt-20 bg-mist py-20 sm:py-28" data-testid="wa-section">
-        <div className="container">
-          <SectionHeading eyebrow={t.wa.eyebrow} title={t.wa.title} subtitle={t.wa.subtitle} center />
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {t.wa.items.map((it) => (
-              <article key={it.title} className="flex flex-col overflow-hidden rounded-2xl border border-mist-200 bg-white" data-reveal>
-                <div className="flex h-[210px] items-center justify-center bg-gradient-to-b from-brand-soft/60 to-white p-4">
-                  <Image src={shot(it.img)} alt="" width={780} height={400} sizes="(min-width: 1024px) 280px, 90vw" className="h-auto max-h-full w-full rounded-lg border border-mist-200 object-contain shadow-card" />
-                </div>
-                <div className="flex-1 p-6">
-                  <h3 className="text-[17px] font-semibold">{it.title}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-graphite-600">{it.text}</p>
-                </div>
-              </article>
-            ))}
+      <section id="whatsapp" className="scroll-mt-20 overflow-hidden bg-mist py-20 sm:py-28" data-testid="wa-section">
+        <div className="container grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr]">
+          <div>
+            <SectionHeading eyebrow={t.wa.eyebrow} title={t.wa.title} subtitle={t.wa.subtitle} />
+            <ol className="mt-10 space-y-6">
+              {t.wa.items.map((it, i) => {
+                const Icon = [CheckCircle2, Camera, Wallet, CalendarClock][i] ?? CheckCircle2;
+                return (
+                  <li key={it.title} className="flex gap-4" data-reveal>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-mist-200 bg-white text-brand">
+                      <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <span>
+                      <span className="block text-[17px] font-semibold">{it.title}</span>
+                      <span className="mt-1 block text-[15px] leading-relaxed text-graphite-600">{it.text}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href="#planos" size="lg">
+                {t.nav.pricing}
+                <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </ButtonLink>
+              <ButtonLink href={demoHref} size="lg" variant="secondary">
+                <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                {t.hero.demo}
+              </ButtonLink>
+            </div>
           </div>
-          <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-            <ButtonLink href="#planos" size="lg">
-              {t.nav.pricing}
-              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </ButtonLink>
-            <ButtonLink href={demoHref} size="lg" variant="secondary">
-              <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              {t.hero.demo}
-            </ButtonLink>
+          <div className="relative flex justify-center" data-reveal>
+            <PhoneShot src={shot("hero-presupuesto")} alt={t.hero.shotQuote} className="relative w-[250px] sm:w-[280px]" />
           </div>
         </div>
       </section>
@@ -247,7 +255,7 @@ export default async function HomePage() {
             <ol className="mt-10 space-y-8">
               {t.how.steps.map((s, i) => (
                 <li key={s.title} className="flex gap-5">
-                  <span className="font-mono text-sm font-medium text-brand">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="tabular-nums text-sm font-medium text-brand">{String(i + 1).padStart(2, "0")}</span>
                   <div className="border-l border-mist-300 pl-5">
                     <h3 className="text-[17px] font-semibold">{s.title}</h3>
                     <p className="mt-1.5 text-[15px] leading-relaxed text-graphite-600">{s.text}</p>
@@ -309,7 +317,7 @@ export default async function HomePage() {
 
       {/* OFICINAS */}
       <section id="oficinas" className="relative bg-[#12071F] py-20 text-white sm:py-28">
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" aria-hidden="true" />
+        <div className="absolute inset-x-0 top-0 h-px bg-white/10" aria-hidden="true" />
         <div className="container grid gap-12 lg:grid-cols-2 lg:items-center">
           <div className="lg:order-1">
             <SectionHeading eyebrow={t.workshops.eyebrow} title={t.workshops.title} subtitle={t.workshops.text} tone="light" />
@@ -326,14 +334,14 @@ export default async function HomePage() {
               <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </ButtonLink>
           </div>
-          <figure className="rounded-2xl border border-white/10 bg-white/[0.05] ring-1 ring-inset ring-brand/20 lg:order-2" data-reveal>
+          <figure className="rounded-2xl border border-white/10 bg-white/[0.05] lg:order-2" data-reveal>
             <figcaption className="flex items-center justify-between border-b border-white/10 px-6 py-4">
               <span className="eyebrow text-white/50">{t.workshops.preview.label}</span>
               <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/60">{t.workshops.preview.sample}</span>
             </figcaption>
             <div className="space-y-5 p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="font-mono text-lg font-medium text-white">{t.workshops.preview.number}</span>
+                <span className="tabular-nums text-lg font-medium text-white">{t.workshops.preview.number}</span>
                 <span className="rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">{t.workshops.preview.status}</span>
               </div>
               <div className="space-y-1 text-sm">
@@ -344,13 +352,13 @@ export default async function HomePage() {
                 {t.workshops.preview.items.map((it) => (
                   <li key={it.name} className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm text-white/80">
                     <span>{it.name}</span>
-                    <span className="whitespace-nowrap font-mono text-xs text-white/70">{it.value}</span>
+                    <span className="whitespace-nowrap tabular-nums text-xs text-white/70">{it.value}</span>
                   </li>
                 ))}
               </ul>
               <div className="flex items-center justify-between border-t border-white/10 pt-4">
                 <span className="text-sm text-white/60">{t.workshops.preview.totalLabel}</span>
-                <span className="whitespace-nowrap font-mono text-base font-medium text-white">{t.workshops.preview.total}</span>
+                <span className="whitespace-nowrap tabular-nums text-base font-medium text-white">{t.workshops.preview.total}</span>
               </div>
               <p className="text-xs text-white/50">{t.workshops.preview.schedule}</p>
             </div>
@@ -360,7 +368,7 @@ export default async function HomePage() {
 
       {/* PLANOS */}
       <section id="planos" className={clsx("relative scroll-mt-16 py-20 text-white sm:py-28", darkBg)}>
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" aria-hidden="true" />
+        <div className="absolute inset-x-0 top-0 h-px bg-white/10" aria-hidden="true" />
         <div className="container">
           <SectionHeading eyebrow={t.pricing.eyebrow} title={t.pricing.title} subtitle={t.pricing.subtitle} center tone="light" />
           <div className="mt-10">
@@ -376,7 +384,7 @@ export default async function HomePage() {
             const Icon = trustIcons[it.icon] ?? BadgeCheck;
             return (
               <li key={it.title} className="flex items-start gap-4">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep text-accent">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-mist-200 bg-white text-brand">
                   <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                 </span>
                 <span>
@@ -411,7 +419,7 @@ export default async function HomePage() {
       <section className="bg-white pb-20 sm:pb-28">
         <div className="container">
           <div className={clsx("relative overflow-hidden rounded-2xl px-7 py-14 text-center sm:px-14", darkBg)}>
-            <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" aria-hidden="true" />
+            <div className="absolute inset-x-0 top-0 h-px bg-accent/40" aria-hidden="true" />
             <h2 className="h-display mx-auto max-w-2xl text-3xl text-white sm:text-4xl">{t.cta.title}</h2>
             <p className="mx-auto mt-4 max-w-lg text-white/60">{t.cta.text}</p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

@@ -42,29 +42,26 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-8 sm:py-10">
-      <section className="relative overflow-hidden rounded-xl bg-brand-deep px-5 py-6 text-white sm:px-8 sm:py-7">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand/30 blur-3xl" aria-hidden="true" />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1">
-            <h1 className="h-display text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
-            <p className="mt-1.5 text-[15px] text-white/70">{isWorkshop ? d.subtitleWorkshop : d.subtitle}</p>
-            <p className="mt-3 text-[13px] font-medium capitalize text-accent" data-testid="painel-date">
-              {new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "es-PY", { timeZone: "America/Asuncion", weekday: "long", day: "numeric", month: "long" }).format(new Date())}
-              {mine?.workshop ? ` · ${mine.workshop.name}` : ""}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 self-start sm:self-center">
-            {isWorkshop && (
-              <ButtonLink href="/oficina" variant="outline-light">
-                <Wrench className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                {d.workshopArea}
-              </ButtonLink>
-            )}
-            <ButtonLink href="/assistente">
-              <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              {d.newConsult}
+      <section className="flex flex-col gap-4 border-b border-mist-200 pb-6 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium text-graphite-500" data-testid="painel-date">
+            {((x) => x.charAt(0).toUpperCase() + x.slice(1))(new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "es-PY", { timeZone: "America/Asuncion", weekday: "long", day: "numeric", month: "long" }).format(new Date()))}
+            {mine?.workshop ? ` · ${mine.workshop.name}` : ""}
+          </p>
+          <h1 className="h-display mt-1 text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
+          <p className="mt-1 text-[15px] text-graphite-600">{isWorkshop ? d.subtitleWorkshop : d.subtitle}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 self-start sm:self-end">
+          {isWorkshop && !mine?.workshop && (
+            <ButtonLink href="/oficina" variant="secondary">
+              <Wrench className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              {d.workshopArea}
             </ButtonLink>
-          </div>
+          )}
+          <ButtonLink href="/assistente">
+            <MessageSquareText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            {d.newConsult}
+          </ButtonLink>
         </div>
       </section>
 
@@ -111,12 +108,12 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      {mine?.workshop && <WorkshopOverview supabase={supabase} ws={mine.workshop} isOwner={mine.role === "owner"} d={d.overview} locale={locale} />}
+      {mine?.workshop && <WorkshopOverview supabase={supabase} ws={mine.workshop} isOwner={mine.role === "owner"} canWrite={mine.canWrite} d={d.overview} actions={t.app.workshop.home} locale={locale} />}
 
       {usage && usage.plan.id !== "free" && (
         <section className="rounded-xl border border-mist-200 bg-white p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="eyebrow text-graphite-500">{usage.plan.quota_unit === "diagnosis" ? d.usageTitleDiag : d.usageTitle}</p>
+            <p className="text-[12.5px] font-medium text-graphite-500">{usage.plan.quota_unit === "diagnosis" ? d.usageTitleDiag : d.usageTitle}</p>
             <p className="text-sm text-graphite-600">{fmt(d.plan, { plan: usage.plan.name })}</p>
           </div>
           {usage.shared && (
@@ -219,7 +216,7 @@ export default async function DashboardPage() {
 
       {/* Centro de ajuda: manual, tutoriais e perguntas frequentes */}
       <Link href="/ajuda" className="flex items-center gap-4 rounded-xl border border-mist-200 bg-white p-5 transition-colors hover:border-graphite-500 sm:p-6" data-testid="help-card">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mist-200">
           <BookOpen className="h-5 w-5 text-brand" strokeWidth={1.75} aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">

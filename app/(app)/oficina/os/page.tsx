@@ -69,9 +69,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <div className="flex items-center justify-between gap-3">
         <h1 className="h-display text-2xl">{w.orders.title}</h1>
         {mine!.canWrite && (
-          <ButtonLink href="/oficina/os/nova" size="sm">
+          <ButtonLink href="/oficina/os/nova" size="sm" className="shrink-0 whitespace-nowrap">
             <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            {w.orders.new}
+            {w.home.newOrder}
           </ButtonLink>
         )}
       </div>
@@ -102,14 +102,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             return (
               <li key={o.id}>
                 <Link href={`/oficina/os/${o.id}`} className="flex items-center gap-4 px-5 py-3.5 text-sm hover:bg-mist">
-                  <span className="w-14 font-mono font-medium">#{o.number}</span>
+                  <span className="w-14 tabular-nums font-medium">#{o.number}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{c?.name}</span>
                     <span className="block truncate text-graphite-500">{v && shopVehicleLabel(v)}</span>
                   </span>
                   <span className="hidden w-24 text-graphite-500 sm:block">{shopDate(o.opened_at, locale, tz)}</span>
                   <span className="text-right">
-                    <span className="block font-mono">{shopMoney(Number(o.total), ws.currency, locale)}</span>
+                    <span className="block tabular-nums">{shopMoney(Number(o.total), ws.currency, locale)}</span>
                     <span className="block text-xs text-graphite-500">{w.orders.status[o.status]}</span>
                   </span>
                 </Link>

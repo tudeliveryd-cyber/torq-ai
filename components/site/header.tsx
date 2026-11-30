@@ -35,7 +35,7 @@ export function SiteHeader({ t, locale, dashboardLabel }: { t: Dictionary["nav"]
   return (
     <>
     <header className="sticky top-0 z-50 bg-[#0B0414]">
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white/10" />
       <div className="container flex h-16 items-center justify-between gap-6 lg:h-[72px]">
         <Link href="/" aria-label="TORQ AI" className="shrink-0" onClick={() => setOpen(false)}>
           <LogoV2 priority />

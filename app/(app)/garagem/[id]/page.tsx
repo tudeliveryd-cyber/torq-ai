@@ -57,7 +57,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
       <section className="overflow-hidden rounded-xl border border-mist-200 bg-white">
         <div className="flex flex-col gap-4 bg-graphite p-6 text-white sm:flex-row sm:items-end sm:justify-between sm:p-8">
           <div>
-            <p className="eyebrow text-white/50">{vehicle.make}</p>
+            <p className="text-[12.5px] font-medium text-white/50">{vehicle.make}</p>
             <h1 className="h-display mt-2 text-3xl">{vehicle.model}</h1>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -74,8 +74,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
         <dl className="grid grid-cols-2 gap-px bg-mist-200 sm:grid-cols-5">
           {specs.map((s) => (
             <div key={s.label} className="bg-white px-6 py-5">
-              <dt className="eyebrow text-[11px] text-graphite-500">{s.label}</dt>
-              <dd className={s.mono ? "mt-1.5 font-mono text-sm" : "mt-1.5 text-sm"}>{s.value}</dd>
+              <dt className="text-[12.5px] font-medium text-graphite-500">{s.label}</dt>
+              <dd className={s.mono ? "mt-1.5 tabular-nums text-sm" : "mt-1.5 text-sm"}>{s.value}</dd>
             </div>
           ))}
         </dl>
@@ -108,7 +108,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
                 <Link href={`/assistente/${r.conversation_id}`} className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-mist/50">
                   <span className="flex items-center gap-3">
                     <FileText className="h-4 w-4 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
-                    <span className="font-mono text-sm">{r.number}</span>
+                    <span className="tabular-nums text-sm">{r.number}</span>
                   </span>
                   <span className="shrink-0 text-xs text-graphite-500">{formatRelative(r.created_at, locale)}</span>
                 </Link>

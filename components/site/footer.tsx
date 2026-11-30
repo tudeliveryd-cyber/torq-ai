@@ -6,7 +6,7 @@ export function SiteFooter({ t }: { t: Dictionary }) {
   const year = new Date().getFullYear();
   return (
     <footer className="relative bg-[#0B0414] text-white/70">
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand to-transparent" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/10" />
       <div className="container grid grid-cols-3 gap-x-4 gap-y-10 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-10 md:py-14">
         <div className="col-span-3 flex flex-col items-center text-center md:col-span-1 md:items-start md:text-left">
           <LogoV2 size="footer" />

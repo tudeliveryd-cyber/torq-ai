@@ -57,18 +57,18 @@ export default async function GaragePage() {
                   <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-mist-200">
                     <VehicleIcon category={v.category} className="h-5 w-5 text-graphite-600" strokeWidth={1.5} aria-hidden="true" />
                   </span>
-                  {v.plate && <span className="rounded border border-mist-200 px-2 py-0.5 font-mono text-xs">{v.plate}</span>}
+                  {v.plate && <span className="rounded border border-mist-200 px-2 py-0.5 tabular-nums text-xs">{v.plate}</span>}
                 </div>
                 <h2 className="mt-4 font-semibold">{v.make} {v.model}</h2>
                 <p className="mt-0.5 text-sm text-graphite-600">{[g.categories[v.category ?? "car"], vehicleLabel({ ...v, make: "", model: "" }).trim()].filter(Boolean).join(" · ")}</p>
                 <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-mist-200 pt-4 text-sm">
                   <div>
-                    <dt className="eyebrow text-[11px] text-graphite-500">{g.fields.fuel}</dt>
+                    <dt className="text-[12.5px] font-medium text-graphite-500">{g.fields.fuel}</dt>
                     <dd className="mt-1">{g.fuels[v.fuel]}</dd>
                   </div>
                   <div>
-                    <dt className="eyebrow text-[11px] text-graphite-500">{usesHours(v.category) ? g.fields.hours : g.fields.mileage}</dt>
-                    <dd className="mt-1 font-mono">{v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {usesHours(v.category) ? g.hoursUnit : g.km}</dd>
+                    <dt className="text-[12.5px] font-medium text-graphite-500">{usesHours(v.category) ? g.fields.hours : g.fields.mileage}</dt>
+                    <dd className="mt-1 tabular-nums">{v.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {usesHours(v.category) ? g.hoursUnit : g.km}</dd>
                   </div>
                 </dl>
               </Link>

@@ -22,7 +22,7 @@ export async function renderQuoteOg(token: string | null) {
   const vehicle = q ? [q.vehicle.make, q.vehicle.model, q.vehicle.year ?? ""].join(" ").trim() : "";
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "radial-gradient(circle at 100% 100%, #3A0C63 0%, #0B0414 55%)", padding: "64px 84px", color: "#FFFFFF", fontFamily: "Inter" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#0B0414", borderBottom: "10px solid #FFC21A", padding: "64px 84px", color: "#FFFFFF", fontFamily: "Inter" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <img src={logoSrc} width={330} height={100} alt="" />
           <div style={{ display: "flex", fontSize: 26, letterSpacing: 6, color: "rgba(255,255,255,0.7)" }}>
