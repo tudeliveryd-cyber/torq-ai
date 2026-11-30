@@ -15,6 +15,12 @@ export interface Slide {
   images?: string[];
   /** Emblemas com legenda (ex.: especialidades). */
   badges?: { src: string; label: string }[];
+  /** Cartões de planos com preço e o que inclui. */
+  cards?: { title: string; price?: string; note?: string; items: string[]; highlight?: boolean }[];
+  /** Perguntas frequentes. */
+  faq?: { q: string; a: string }[];
+  /** Etiquetas (ex.: negócios que já estão). */
+  chips?: string[];
   /** Tela especial: tabela de planos lida do banco. */
   kind?: "plans";
   logo?: string;
@@ -166,92 +172,388 @@ const DECKS_ES: Deck[] = [
     ],
   },
   {
-    slug: "guia-santa-rita",
-    name: "Guía de Santa Rita",
-    tagline: "Todo Santa Rita en tu celular",
-    slides: [
+    "slug": "guia-santa-rita",
+    "name": "Guía de Santa Rita",
+    "tagline": "Todo Santa Rita en tu celular",
+    "slides": [
       {
-        eyebrow: "Guía de Santa Rita",
-        title: "Santa Rita, todo lo que buscás en un solo lugar",
-        text: "La guía de la ciudad en el celular: comercios, servicios, eventos e información útil, en español y portugués.",
+        "eyebrow": "Guía de Santa Rita",
+        "title": "Santa Rita, todo lo que buscás en un solo lugar",
+        "text": "La guía de la ciudad en el celular. Gratis para los vecinos, en español y portugués. Una iniciativa de Araújo Tech Sistemas y Tu Delivery."
       },
       {
-        eyebrow: "Los vecinos buscan en el celular",
-        title: "Cuando alguien busca dónde comer, comprar o resolver algo, mira la guía",
-        points: [
-          { icon: "store", text: "Qué comer, qué hacer, dónde quedarse y negocios por categoría." },
-          { icon: "phone", text: "Farmacias, emergencias, feriados, empleos y clasificados." },
-          { icon: "calendar", text: "Agenda de eventos de la ciudad." },
-          { icon: "map", text: "Guía para quien recién llega a Santa Rita." },
+        "eyebrow": "Qué encuentra la gente",
+        "title": "Los vecinos buscan todo en la Guía",
+        "points": [
+          {
+            "icon": "store",
+            "text": "Qué comer, qué hacer, dónde quedarse y negocios por categoría."
+          },
+          {
+            "icon": "phone",
+            "text": "Farmacias, números de emergencia y feriados."
+          },
+          {
+            "icon": "calendar",
+            "text": "Agenda de eventos de la ciudad."
+          },
+          {
+            "icon": "users",
+            "text": "Empleos, clasificados y alquileres."
+          },
+          {
+            "icon": "map",
+            "text": "Guía para quien recién llega y para conocer Santa Rita."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Por qué estar en la Guía",
+        "title": "Cuando lo buscan, que lo encuentren a usted",
+        "points": [
+          {
+            "icon": "search",
+            "text": "Aparece en la búsqueda y en su categoría."
+          },
+          {
+            "icon": "store",
+            "text": "Ficha completa: logo, rubro, WhatsApp, horarios, dirección y mapa."
+          },
+          {
+            "icon": "globe",
+            "text": "Link propio para su Instagram."
+          },
+          {
+            "icon": "refresh",
+            "text": "Panel para cambiar horarios, servicios y fotos cuando quiera."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Ya están en la Guía",
+        "title": "Negocios de Santa Rita que ya aparecen",
+        "chips": [
+          "Boi de Ouro",
+          "Restaurante Santin",
+          "Divina Mesa",
+          "Le Café",
+          "Pizzaria Franci",
+          "Rústico Burguer",
+          "Pollo Crocante",
+          "Grido",
+          "Gelatus",
+          "América Helados",
+          "Lucio Viagens",
+          "Fachinello Muebles"
         ],
+        "text": "Restaurantes, heladerías, pizzerías, consultorios, viajes, mueblerías, iglesias y organizaciones."
       },
       {
-        eyebrow: "Su negocio en la guía",
-        title: "Que lo encuentren a usted",
-        points: [
-          { icon: "store", text: "Ficha de su negocio en la categoría que corresponde." },
-          { icon: "refresh", text: "Usted la edita cuando quiera." },
-          { icon: "tag", text: "Panel para su catálogo, horarios y pedidos." },
-          { icon: "globe", text: "Visible en español y portugués: llega también a la comunidad brasileña." },
-        ],
+        "eyebrow": "Planes para aparecer",
+        "title": "Elija cómo quiere que lo vean",
+        "cards": [
+          {
+            "title": "Presencia",
+            "price": "Gs. 300.000 / mes",
+            "items": [
+              "Ficha completa con WhatsApp, horarios y mapa",
+              "En la búsqueda y en su categoría",
+              "Link propio para Instagram"
+            ]
+          },
+          {
+            "title": "Recomendado",
+            "price": "Gs. 450.000 / mes",
+            "highlight": true,
+            "items": [
+              "Todo lo de Presencia",
+              "Sello Recomendado",
+              "En Negocios destacados con foto de portada",
+              "Aparece primero en las listas"
+            ]
+          },
+          {
+            "title": "Portada",
+            "price": "Gs. 800.000 / mes",
+            "items": [
+              "Todo lo de Recomendado",
+              "Anuncio en el slider de la portada: lo primero que ve quien entra"
+            ]
+          }
+        ]
       },
       {
-        eyebrow: "Para todo tipo de negocio",
-        title: "Restaurantes, comercios, servicios, iglesias y organizaciones",
-        text: "Heladerías, pizzerías, panaderías, consultorios, transporte, mueblerías y mucho más.",
+        "eyebrow": "Con tienda online",
+        "title": "Catálogo Vitrix: vender por internet",
+        "cards": [
+          {
+            "title": "Catálogo Vitrix",
+            "price": "Desde Gs. 150.000 / mes",
+            "note": "+ instalación desde Gs. 350.000",
+            "items": [
+              "Página propia en la Guía",
+              "Catálogo con fotos y precios",
+              "Pedidos por WhatsApp sin comisión",
+              "Panel, caja y control de stock"
+            ]
+          }
+        ]
       },
       {
-        eyebrow: "Una iniciativa de Araújo Tech Sistemas y Tu Delivery",
-        title: "Sume su negocio a la Guía",
-        text: "Le mostramos los planes y dejamos su ficha lista.",
-        cta: { label: "Quiero mi negocio en la Guía", message: "Hola, quiero poner mi negocio en la Guía de Santa Rita.", link: { label: "Abrir la Guía", href: "https://guiadesantarita.com" } },
+        "eyebrow": "Condiciones",
+        "title": "Claras y sin sorpresas",
+        "points": [
+          {
+            "icon": "calendar",
+            "text": "Pago adelantado, mínimo 3 meses."
+          },
+          {
+            "icon": "tag",
+            "text": "Pagando 6 meses, paga 5. Pagando 12, paga 10."
+          },
+          {
+            "icon": "file",
+            "text": "Contrato simple con el plan, el valor y lo que incluye."
+          },
+          {
+            "icon": "refresh",
+            "text": "Puede cambiar de plan cuando quiera."
+          }
+        ]
       },
-    ],
+      {
+        "eyebrow": "Cómo funciona",
+        "title": "En pocos días su negocio está en la Guía",
+        "points": [
+          {
+            "icon": "phone",
+            "text": "1. Nos pasa los datos de su negocio."
+          },
+          {
+            "icon": "wrench",
+            "text": "2. Armamos su ficha (o su catálogo) y le enseñamos el panel."
+          },
+          {
+            "icon": "check",
+            "text": "3. Aparece en la Guía y los clientes le escriben por WhatsApp."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Preguntas frecuentes",
+        "title": "Lo que suelen preguntar",
+        "faq": [
+          {
+            "q": "¿Hace falta saber de tecnología?",
+            "a": "No. Nosotros armamos todo y le enseñamos el panel."
+          },
+          {
+            "q": "¿Necesito WhatsApp Business?",
+            "a": "No. Funciona con el WhatsApp que ya usa."
+          },
+          {
+            "q": "¿Cobran comisión por pedido?",
+            "a": "No. Es un plan fijo, sin comisión ni límite de pedidos."
+          },
+          {
+            "q": "¿Puedo cambiar de plan?",
+            "a": "Sí, en cualquier momento."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Empecemos",
+        "title": "Sume su negocio a la Guía",
+        "text": "Elegimos juntos el plan y dejamos su ficha lista.",
+        "cta": {
+          "label": "Quiero mi negocio en la Guía",
+          "message": "Hola, quiero poner mi negocio en la Guía de Santa Rita.",
+          "link": {
+            "label": "Abrir la Guía",
+            "href": "https://guiadesantarita.com"
+          }
+        }
+      }
+    ]
   },
   {
-    slug: "vitrix",
-    name: "VITRIX",
-    tagline: "Catálogo Digital Inteligente",
-    slides: [
+    "slug": "vitrix",
+    "name": "VITRIX",
+    "tagline": "Su tienda online con pedidos por WhatsApp",
+    "slides": [
       {
-        eyebrow: "Un sistema de Araújo Tech Sistemas",
-        title: "VITRIX · Catálogo Digital Inteligente",
-        text: "Sus productos, precios y promociones en el celular de sus clientes, siempre actualizados.",
+        "eyebrow": "Un sistema de Araújo Tech Sistemas",
+        "title": "VITRIX: su tienda online con pedidos por WhatsApp",
+        "text": "Catálogo con fotos y precios, pedidos que llegan a su WhatsApp y un panel con caja y stock."
       },
       {
-        eyebrow: "Hoy",
-        title: "Folletos que quedan viejos y clientes que preguntan uno por uno",
-        points: [
-          { icon: "file", text: "El folleto impreso cuesta y queda desactualizado en días." },
-          { icon: "tag", text: "Los precios cambian y el cliente ve el precio viejo." },
-          { icon: "phone", text: "Se responde precio por precio en WhatsApp." },
+        "eyebrow": "¿Le pasa en su negocio?",
+        "title": "Vender por WhatsApp sin orden cuesta caro",
+        "points": [
+          {
+            "icon": "phone",
+            "text": "Los clientes preguntan precio por precio, uno por uno."
+          },
+          {
+            "icon": "file",
+            "text": "Fotos y precios mandados sueltos, que quedan viejos."
+          },
+          {
+            "icon": "clock",
+            "text": "Pedidos que se pierden entre mensajes."
+          },
+          {
+            "icon": "chart",
+            "text": "No sabe bien qué vendió ni qué tiene en stock."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Qué es VITRIX",
+        "title": "Una tienda online para vender por internet",
+        "points": [
+          {
+            "icon": "store",
+            "text": "Catálogo online con fotos y precios."
+          },
+          {
+            "icon": "phone",
+            "text": "El cliente elige los productos y el pedido le llega por WhatsApp."
+          },
+          {
+            "icon": "globe",
+            "text": "Un link para compartir en WhatsApp, Instagram y Facebook."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Sin comisión",
+        "title": "Usted paga un plan fijo, no un porcentaje",
+        "points": [
+          {
+            "icon": "tag",
+            "text": "Sin comisión por pedido y sin límite de pedidos."
+          },
+          {
+            "icon": "phone",
+            "text": "Funciona con el WhatsApp que ya usa. No necesita WhatsApp Business."
+          },
+          {
+            "icon": "check",
+            "text": "Lo que vende es todo suyo."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Panel del negocio",
+        "title": "Controle su negocio desde el panel",
+        "points": [
+          {
+            "icon": "refresh",
+            "text": "Cambie productos, precios y fotos cuando quiera."
+          },
+          {
+            "icon": "chart",
+            "text": "Caja: lo que entra en el día."
+          },
+          {
+            "icon": "tag",
+            "text": "Control de stock de sus productos."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Incluido",
+        "title": "Además, su página propia en la Guía de Santa Rita",
+        "text": "Todos los planes VITRIX incluyen una página de su negocio en la Guía, donde los vecinos buscan dónde comprar.",
+        "points": [
+          {
+            "icon": "search",
+            "text": "Aparece en la Guía, en su categoría."
+          },
+          {
+            "icon": "check",
+            "text": "Premium: suma el sello Recomendado."
+          },
+          {
+            "icon": "tag",
+            "text": "VIP: suma también el anuncio en la portada de la Guía."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Cómo funciona",
+        "title": "Lista en hasta 3 días",
+        "points": [
+          {
+            "icon": "phone",
+            "text": "1. Nos envía sus datos y la lista de productos."
+          },
+          {
+            "icon": "wrench",
+            "text": "2. Cargamos sus productos y le enseñamos el panel."
+          },
+          {
+            "icon": "check",
+            "text": "3. Comparte su link y recibe pedidos por WhatsApp."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Inversión",
+        "title": "Precio fijo, sin comisión",
+        "cards": [
+          {
+            "title": "VITRIX",
+            "price": "Desde Gs. 150.000 / mes",
+            "note": "+ instalación desde Gs. 350.000",
+            "highlight": true,
+            "items": [
+              "Catálogo online con fotos y precios",
+              "Pedidos por WhatsApp sin comisión",
+              "Panel, caja y stock",
+              "Página propia en la Guía de Santa Rita"
+            ]
+          }
         ],
+        "text": "Planes Premium y VIP con más visibilidad en la Guía. Contrato simple; puede cambiar de plan cuando quiera."
       },
       {
-        eyebrow: "Con VITRIX",
-        title: "Un catálogo digital que el cliente abre en el celular",
-        points: [
-          { icon: "store", text: "Productos organizados con foto y precio." },
-          { icon: "tag", text: "Promociones destacadas." },
-          { icon: "phone", text: "Un link para compartir por WhatsApp y redes." },
-        ],
+        "eyebrow": "Preguntas frecuentes",
+        "title": "Lo que suelen preguntar",
+        "faq": [
+          {
+            "q": "¿Hace falta saber de tecnología?",
+            "a": "No. Nosotros armamos todo, cargamos los productos y le enseñamos el panel."
+          },
+          {
+            "q": "¿Cuánto tarda?",
+            "a": "Hasta 3 días después de enviarnos los productos."
+          },
+          {
+            "q": "¿Cobran comisión?",
+            "a": "No. Plan fijo, sin comisión ni límite de pedidos."
+          },
+          {
+            "q": "¿Hay contrato?",
+            "a": "Sí, un contrato simple con el plan, el valor y lo que incluye."
+          }
+        ]
       },
       {
-        eyebrow: "Nosotros nos encargamos",
-        title: "Implementación y mantenimiento mensual",
-        points: [
-          { icon: "wrench", text: "Dejamos el catálogo instalado con sus productos." },
-          { icon: "refresh", text: "Actualizamos precios, promociones y productos cada mes." },
-          { icon: "users", text: "Usted se dedica a vender." },
-        ],
-      },
-      {
-        eyebrow: "Para supermercados y comercios",
-        title: "Hablemos de su negocio",
-        text: "Le armamos una propuesta según la cantidad de productos y la frecuencia de actualización.",
-        cta: { label: "Quiero una propuesta", message: "Hola, quiero una propuesta de VITRIX para mi negocio." },
-      },
-    ],
+        "eyebrow": "Empecemos",
+        "title": "Su tienda online lista esta semana",
+        "text": "Le armamos el catálogo con sus productos y lo dejamos funcionando.",
+        "cta": {
+          "label": "Quiero mi tienda VITRIX",
+          "message": "Hola, quiero mi tienda online VITRIX.",
+          "link": {
+            "label": "Ver negocios en la Guía",
+            "href": "https://guiadesantarita.com/negocios/"
+          }
+        }
+      }
+    ]
   },
 ];
 
@@ -395,92 +697,388 @@ const DECKS_PT: Deck[] = [
     ],
   },
   {
-    slug: "guia-santa-rita",
-    name: "Guía de Santa Rita",
-    tagline: "Toda Santa Rita no seu celular",
-    slides: [
+    "slug": "guia-santa-rita",
+    "name": "Guía de Santa Rita",
+    "tagline": "Toda Santa Rita no seu celular",
+    "slides": [
       {
-        eyebrow: "Guía de Santa Rita",
-        title: "Santa Rita, tudo o que você procura num só lugar",
-        text: "O guia da cidade no celular: comércios, serviços, eventos e informações úteis, em espanhol e português.",
+        "eyebrow": "Guía de Santa Rita",
+        "title": "Santa Rita, tudo o que você procura num só lugar",
+        "text": "O guia da cidade no celular. Gratuito para os moradores, em espanhol e português. Uma iniciativa da Araújo Tech Sistemas e da Tu Delivery."
       },
       {
-        eyebrow: "Os moradores procuram no celular",
-        title: "Quando alguém procura onde comer, comprar ou resolver algo, olha o guia",
-        points: [
-          { icon: "store", text: "Onde comer, o que fazer, onde ficar e negócios por categoria." },
-          { icon: "phone", text: "Farmácias, emergências, feriados, empregos e classificados." },
-          { icon: "calendar", text: "Agenda de eventos da cidade." },
-          { icon: "map", text: "Guia para quem acabou de chegar em Santa Rita." },
+        "eyebrow": "O que as pessoas encontram",
+        "title": "Os moradores procuram tudo no Guia",
+        "points": [
+          {
+            "icon": "store",
+            "text": "Onde comer, o que fazer, onde ficar e negócios por categoria."
+          },
+          {
+            "icon": "phone",
+            "text": "Farmácias, números de emergência e feriados."
+          },
+          {
+            "icon": "calendar",
+            "text": "Agenda de eventos da cidade."
+          },
+          {
+            "icon": "users",
+            "text": "Empregos, classificados e aluguéis."
+          },
+          {
+            "icon": "map",
+            "text": "Guia para quem acabou de chegar e para conhecer Santa Rita."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Por que estar no Guia",
+        "title": "Quando procurarem, que encontrem você",
+        "points": [
+          {
+            "icon": "search",
+            "text": "Aparece na busca e na sua categoria."
+          },
+          {
+            "icon": "store",
+            "text": "Página completa: logo, ramo, WhatsApp, horários, endereço e mapa."
+          },
+          {
+            "icon": "globe",
+            "text": "Link próprio para o seu Instagram."
+          },
+          {
+            "icon": "refresh",
+            "text": "Painel para mudar horários, serviços e fotos quando quiser."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Já estão no Guia",
+        "title": "Negócios de Santa Rita que já aparecem",
+        "chips": [
+          "Boi de Ouro",
+          "Restaurante Santin",
+          "Divina Mesa",
+          "Le Café",
+          "Pizzaria Franci",
+          "Rústico Burguer",
+          "Pollo Crocante",
+          "Grido",
+          "Gelatus",
+          "América Helados",
+          "Lucio Viagens",
+          "Fachinello Muebles"
         ],
+        "text": "Restaurantes, sorveterias, pizzarias, consultórios, viagens, lojas de móveis, igrejas e organizações."
       },
       {
-        eyebrow: "Seu negócio no guia",
-        title: "Que encontrem você",
-        points: [
-          { icon: "store", text: "Página do seu negócio na categoria certa." },
-          { icon: "refresh", text: "Você edita quando quiser." },
-          { icon: "tag", text: "Painel para seu catálogo, horários e pedidos." },
-          { icon: "globe", text: "Em espanhol e português: chega também à comunidade brasileira." },
-        ],
+        "eyebrow": "Planos para aparecer",
+        "title": "Escolha como quer ser visto",
+        "cards": [
+          {
+            "title": "Presença",
+            "price": "Gs. 300.000 / mês",
+            "items": [
+              "Página completa com WhatsApp, horários e mapa",
+              "Na busca e na sua categoria",
+              "Link próprio para o Instagram"
+            ]
+          },
+          {
+            "title": "Recomendado",
+            "price": "Gs. 450.000 / mês",
+            "highlight": true,
+            "items": [
+              "Tudo do Presença",
+              "Selo Recomendado",
+              "Em Negócios em destaque com foto de capa",
+              "Aparece primeiro nas listas"
+            ]
+          },
+          {
+            "title": "Capa",
+            "price": "Gs. 800.000 / mês",
+            "items": [
+              "Tudo do Recomendado",
+              "Anúncio no slider da capa: a primeira coisa que quem entra vê"
+            ]
+          }
+        ]
       },
       {
-        eyebrow: "Para todo tipo de negócio",
-        title: "Restaurantes, comércios, serviços, igrejas e organizações",
-        text: "Sorveterias, pizzarias, padarias, consultórios, transporte, lojas de móveis e muito mais.",
+        "eyebrow": "Com loja online",
+        "title": "Catálogo Vitrix: vender pela internet",
+        "cards": [
+          {
+            "title": "Catálogo Vitrix",
+            "price": "A partir de Gs. 150.000 / mês",
+            "note": "+ instalação a partir de Gs. 350.000",
+            "items": [
+              "Página própria no Guia",
+              "Catálogo com fotos e preços",
+              "Pedidos pelo WhatsApp sem comissão",
+              "Painel, caixa e controle de estoque"
+            ]
+          }
+        ]
       },
       {
-        eyebrow: "Uma iniciativa da Araújo Tech Sistemas e Tu Delivery",
-        title: "Coloque seu negócio no Guia",
-        text: "Mostramos os planos e deixamos sua página pronta.",
-        cta: { label: "Quero meu negócio no Guia", message: "Olá, quero colocar meu negócio na Guía de Santa Rita.", link: { label: "Abrir o Guia", href: "https://guiadesantarita.com" } },
+        "eyebrow": "Condições",
+        "title": "Claras e sem surpresas",
+        "points": [
+          {
+            "icon": "calendar",
+            "text": "Pagamento antecipado, mínimo de 3 meses."
+          },
+          {
+            "icon": "tag",
+            "text": "Pagando 6 meses, paga 5. Pagando 12, paga 10."
+          },
+          {
+            "icon": "file",
+            "text": "Contrato simples com o plano, o valor e o que inclui."
+          },
+          {
+            "icon": "refresh",
+            "text": "Pode mudar de plano quando quiser."
+          }
+        ]
       },
-    ],
+      {
+        "eyebrow": "Como funciona",
+        "title": "Em poucos dias seu negócio está no Guia",
+        "points": [
+          {
+            "icon": "phone",
+            "text": "1. Você nos passa os dados do seu negócio."
+          },
+          {
+            "icon": "wrench",
+            "text": "2. Montamos sua página (ou seu catálogo) e ensinamos o painel."
+          },
+          {
+            "icon": "check",
+            "text": "3. Você aparece no Guia e os clientes chamam pelo WhatsApp."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Perguntas frequentes",
+        "title": "O que costumam perguntar",
+        "faq": [
+          {
+            "q": "Precisa entender de tecnologia?",
+            "a": "Não. Nós montamos tudo e ensinamos o painel."
+          },
+          {
+            "q": "Preciso de WhatsApp Business?",
+            "a": "Não. Funciona com o WhatsApp que você já usa."
+          },
+          {
+            "q": "Cobram comissão por pedido?",
+            "a": "Não. É um plano fixo, sem comissão nem limite de pedidos."
+          },
+          {
+            "q": "Posso mudar de plano?",
+            "a": "Sim, a qualquer momento."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Vamos começar",
+        "title": "Coloque seu negócio no Guia",
+        "text": "Escolhemos juntos o plano e deixamos sua página pronta.",
+        "cta": {
+          "label": "Quero meu negócio no Guia",
+          "message": "Olá, quero colocar meu negócio na Guía de Santa Rita.",
+          "link": {
+            "label": "Abrir o Guia",
+            "href": "https://guiadesantarita.com"
+          }
+        }
+      }
+    ]
   },
   {
-    slug: "vitrix",
-    name: "VITRIX",
-    tagline: "Catálogo Digital Inteligente",
-    slides: [
+    "slug": "vitrix",
+    "name": "VITRIX",
+    "tagline": "Sua loja online com pedidos pelo WhatsApp",
+    "slides": [
       {
-        eyebrow: "Um sistema da Araújo Tech Sistemas",
-        title: "VITRIX · Catálogo Digital Inteligente",
-        text: "Seus produtos, preços e promoções no celular dos seus clientes, sempre atualizados.",
+        "eyebrow": "Um sistema da Araújo Tech Sistemas",
+        "title": "VITRIX: sua loja online com pedidos pelo WhatsApp",
+        "text": "Catálogo com fotos e preços, pedidos que chegam no seu WhatsApp e um painel com caixa e estoque."
       },
       {
-        eyebrow: "Hoje",
-        title: "Folhetos que ficam velhos e clientes perguntando um por um",
-        points: [
-          { icon: "file", text: "O folheto impresso custa caro e fica desatualizado em dias." },
-          { icon: "tag", text: "Os preços mudam e o cliente vê o preço antigo." },
-          { icon: "phone", text: "Responde preço por preço no WhatsApp." },
+        "eyebrow": "Acontece no seu negócio?",
+        "title": "Vender pelo WhatsApp sem organização sai caro",
+        "points": [
+          {
+            "icon": "phone",
+            "text": "Os clientes perguntam preço por preço, um por um."
+          },
+          {
+            "icon": "file",
+            "text": "Fotos e preços enviados soltos, que ficam desatualizados."
+          },
+          {
+            "icon": "clock",
+            "text": "Pedidos que se perdem no meio das mensagens."
+          },
+          {
+            "icon": "chart",
+            "text": "Não sabe direito o que vendeu nem o que tem em estoque."
+          }
+        ]
+      },
+      {
+        "eyebrow": "O que é o VITRIX",
+        "title": "Uma loja online para vender pela internet",
+        "points": [
+          {
+            "icon": "store",
+            "text": "Catálogo online com fotos e preços."
+          },
+          {
+            "icon": "phone",
+            "text": "O cliente escolhe os produtos e o pedido chega no seu WhatsApp."
+          },
+          {
+            "icon": "globe",
+            "text": "Um link para compartilhar no WhatsApp, Instagram e Facebook."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Sem comissão",
+        "title": "Você paga um plano fixo, não uma porcentagem",
+        "points": [
+          {
+            "icon": "tag",
+            "text": "Sem comissão por pedido e sem limite de pedidos."
+          },
+          {
+            "icon": "phone",
+            "text": "Funciona com o WhatsApp que você já usa. Não precisa de WhatsApp Business."
+          },
+          {
+            "icon": "check",
+            "text": "O que você vende é todo seu."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Painel do negócio",
+        "title": "Controle seu negócio pelo painel",
+        "points": [
+          {
+            "icon": "refresh",
+            "text": "Mude produtos, preços e fotos quando quiser."
+          },
+          {
+            "icon": "chart",
+            "text": "Caixa: o que entra no dia."
+          },
+          {
+            "icon": "tag",
+            "text": "Controle de estoque dos seus produtos."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Incluído",
+        "title": "Além disso, sua página própria na Guía de Santa Rita",
+        "text": "Todos os planos VITRIX incluem uma página do seu negócio no Guia, onde os moradores procuram onde comprar.",
+        "points": [
+          {
+            "icon": "search",
+            "text": "Aparece no Guia, na sua categoria."
+          },
+          {
+            "icon": "check",
+            "text": "Premium: soma o selo Recomendado."
+          },
+          {
+            "icon": "tag",
+            "text": "VIP: soma também o anúncio na capa do Guia."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Como funciona",
+        "title": "Pronta em até 3 dias",
+        "points": [
+          {
+            "icon": "phone",
+            "text": "1. Você nos envia seus dados e a lista de produtos."
+          },
+          {
+            "icon": "wrench",
+            "text": "2. Cadastramos seus produtos e ensinamos o painel."
+          },
+          {
+            "icon": "check",
+            "text": "3. Você compartilha seu link e recebe pedidos pelo WhatsApp."
+          }
+        ]
+      },
+      {
+        "eyebrow": "Investimento",
+        "title": "Preço fixo, sem comissão",
+        "cards": [
+          {
+            "title": "VITRIX",
+            "price": "A partir de Gs. 150.000 / mês",
+            "note": "+ instalação a partir de Gs. 350.000",
+            "highlight": true,
+            "items": [
+              "Catálogo online com fotos e preços",
+              "Pedidos pelo WhatsApp sem comissão",
+              "Painel, caixa e estoque",
+              "Página própria na Guía de Santa Rita"
+            ]
+          }
         ],
+        "text": "Planos Premium e VIP com mais visibilidade no Guia. Contrato simples; pode mudar de plano quando quiser."
       },
       {
-        eyebrow: "Com o VITRIX",
-        title: "Um catálogo digital que o cliente abre no celular",
-        points: [
-          { icon: "store", text: "Produtos organizados com foto e preço." },
-          { icon: "tag", text: "Promoções em destaque." },
-          { icon: "phone", text: "Um link para compartilhar no WhatsApp e nas redes." },
-        ],
+        "eyebrow": "Perguntas frequentes",
+        "title": "O que costumam perguntar",
+        "faq": [
+          {
+            "q": "Precisa entender de tecnologia?",
+            "a": "Não. Nós montamos tudo, cadastramos os produtos e ensinamos o painel."
+          },
+          {
+            "q": "Quanto tempo demora?",
+            "a": "Até 3 dias depois de você enviar os produtos."
+          },
+          {
+            "q": "Cobram comissão?",
+            "a": "Não. Plano fixo, sem comissão nem limite de pedidos."
+          },
+          {
+            "q": "Tem contrato?",
+            "a": "Sim, um contrato simples com o plano, o valor e o que inclui."
+          }
+        ]
       },
       {
-        eyebrow: "Nós cuidamos de tudo",
-        title: "Implantação e manutenção mensal",
-        points: [
-          { icon: "wrench", text: "Deixamos o catálogo instalado com seus produtos." },
-          { icon: "refresh", text: "Atualizamos preços, promoções e produtos todo mês." },
-          { icon: "users", text: "Você se dedica a vender." },
-        ],
-      },
-      {
-        eyebrow: "Para supermercados e comércios",
-        title: "Vamos conversar sobre o seu negócio",
-        text: "Montamos uma proposta conforme a quantidade de produtos e a frequência de atualização.",
-        cta: { label: "Quero uma proposta", message: "Olá, quero uma proposta do VITRIX para o meu negócio." },
-      },
-    ],
+        "eyebrow": "Vamos começar",
+        "title": "Sua loja online pronta esta semana",
+        "text": "Montamos o catálogo com seus produtos e deixamos funcionando.",
+        "cta": {
+          "label": "Quero minha loja VITRIX",
+          "message": "Olá, quero minha loja online VITRIX.",
+          "link": {
+            "label": "Ver negócios no Guia",
+            "href": "https://guiadesantarita.com/negocios/"
+          }
+        }
+      }
+    ]
   },
 ];
 
