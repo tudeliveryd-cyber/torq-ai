@@ -43,7 +43,6 @@ export default async function DashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-8 sm:py-10">
       <section className="relative overflow-hidden rounded-xl bg-brand-deep px-5 py-6 text-white sm:px-8 sm:py-7">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand/30 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <h1 className="h-display text-[26px] leading-tight sm:text-3xl">{firstName ? fmt(d.greeting, { name: firstName }) : d.greetingNoName}</h1>
@@ -219,7 +218,7 @@ export default async function DashboardPage() {
 
       {/* Centro de ajuda: manual, tutoriais e perguntas frequentes */}
       <Link href="/ajuda" className="flex items-center gap-4 rounded-xl border border-mist-200 bg-white p-5 transition-colors hover:border-graphite-500 sm:p-6" data-testid="help-card">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mist-200">
           <BookOpen className="h-5 w-5 text-brand" strokeWidth={1.75} aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">

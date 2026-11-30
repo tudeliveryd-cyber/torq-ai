@@ -68,7 +68,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             {stats.map(([label, value]) => (
               <div key={label} className="rounded-xl border border-mist-200 bg-white p-4">
                 <dt className="eyebrow text-[11px] text-graphite-500">{label}</dt>
-                <dd className="mt-2 font-mono text-xl">{value}</dd>
+                <dd className="mt-2 tabular-nums text-xl">{value}</dd>
               </div>
             ))}
           </dl>
@@ -81,7 +81,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   const pct = rep.opened ? (n / rep.opened) * 100 : 0;
                   return (
                     <li key={k}>
-                      <div className="flex justify-between"><span>{label}</span><span className="font-mono">{n}</span></div>
+                      <div className="flex justify-between"><span>{label}</span><span className="tabular-nums">{n}</span></div>
                       <div className="mt-1 h-1.5 rounded-full bg-mist"><div className="h-1.5 rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
                     </li>
                   );
@@ -95,7 +95,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               ) : (
                 <ol className="divide-y divide-mist-200 text-sm">
                   {rep.topServices.map((s) => (
-                    <li key={s.description} className="flex justify-between py-2"><span>{s.description}</span><span className="font-mono">{s.count}</span></li>
+                    <li key={s.description} className="flex justify-between py-2"><span>{s.description}</span><span className="tabular-nums">{s.count}</span></li>
                   ))}
                 </ol>
               )}
@@ -108,10 +108,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 {rep.deliveredOrders.slice(-LIST_MAX).map((o) => (
                   <li key={o.id}>
                     <Link href={`/oficina/os/${o.id}`} className="flex gap-4 px-5 py-2.5 hover:bg-mist">
-                      <span className="w-14 font-mono">#{o.number}</span>
+                      <span className="w-14 tabular-nums">#{o.number}</span>
                       <span className="hidden w-24 text-graphite-500 sm:block">{shopDate(o.closed_at, locale, tz)}</span>
                       <span className="min-w-0 flex-1 truncate">{o.client} · {o.vehicle}</span>
-                      <span className="font-mono">{money(o.total)}</span>
+                      <span className="tabular-nums">{money(o.total)}</span>
                     </Link>
                   </li>
                 ))}

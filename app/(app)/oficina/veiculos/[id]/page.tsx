@@ -57,9 +57,9 @@ export default async function ShopVehiclePage({ params }: { params: Promise<{ id
               <li key={o.id}>
                 <Link href={`/oficina/os/${o.id}`} className="block rounded-xl border border-mist-200 bg-white p-5 hover:border-graphite-500">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                    <span className="font-mono font-medium">#{o.number} · {shopDate(o.opened_at, locale, tz)}</span>
+                    <span className="tabular-nums font-medium">#{o.number} · {shopDate(o.opened_at, locale, tz)}</span>
                     <span className="text-graphite-500">
-                      {w.orders.status[o.status]} · <span className="font-mono">{shopMoney(Number(o.total), ws.currency, locale)}</span>
+                      {w.orders.status[o.status]} · <span className="tabular-nums">{shopMoney(Number(o.total), ws.currency, locale)}</span>
                     </span>
                   </div>
                   {o.mileage != null && <p className="mt-1 text-xs text-graphite-500">{o.mileage.toLocaleString(locale === "pt" ? "pt-BR" : "es-PY")} {usageUnit(v.category)}</p>}

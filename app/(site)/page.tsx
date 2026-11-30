@@ -57,7 +57,7 @@ const featureIcons: Record<string, LucideIcon> = {
 };
 
 /** Fundo escuro da identidade v2: preto com brilho roxo. */
-const darkBg = "bg-[#0B0414] bg-[radial-gradient(90%_60%_at_15%_0%,rgba(138,18,214,.35)_0%,transparent_60%),radial-gradient(70%_50%_at_100%_100%,rgba(138,18,214,.22)_0%,transparent_70%)]";
+const darkBg = "bg-[#0B0414] bg-[radial-gradient(80%_50%_at_50%_0%,rgba(138,18,214,.16)_0%,transparent_70%)]";
 
 function SectionHeading({ eyebrow, title, subtitle, tone = "dark", center }: { eyebrow: string; title: string; subtitle?: string; tone?: "dark" | "light"; center?: boolean }) {
   return (
@@ -79,7 +79,7 @@ export default async function HomePage() {
     <>
       {/* PRIMEIRA TELA */}
       <section id="inicio" className={clsx("relative overflow-hidden text-white", darkBg)}>
-        <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand to-transparent" aria-hidden="true" />
+        <div className="absolute inset-x-0 bottom-0 h-px bg-white/10" aria-hidden="true" />
         <div className="container relative grid gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:py-24">
           <div className="text-center lg:text-left">
             <p className="flex items-center justify-center gap-3 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 sm:text-xs sm:tracking-[0.22em] lg:justify-start" data-testid="hero-slogan">
@@ -87,7 +87,7 @@ export default async function HomePage() {
               {t.hero.slogan}
               <span className="hidden h-0.5 w-6 bg-accent sm:block" aria-hidden="true" />
             </p>
-            <h1 className="h-display mt-5 bg-gradient-to-b from-white via-[#E9E6EE] to-[#A9A3B5] bg-clip-text text-[2.4rem] leading-[1.05] text-transparent sm:text-5xl lg:text-[3.6rem]">
+            <h1 className="h-display mt-5 text-white text-[2.4rem] leading-[1.05] sm:text-5xl lg:text-[3.6rem]">
               {t.hero.title}
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-white/75 lg:mx-0">{t.hero.subtitle}</p>
@@ -104,7 +104,6 @@ export default async function HomePage() {
             <p className="mt-4 text-sm text-white/60">{t.hero.note}</p>
           </div>
           <div className="relative mx-auto flex w-full justify-center lg:justify-end" data-testid="hero-shots">
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/30 blur-3xl lg:left-auto lg:right-[-4%] lg:translate-x-0" aria-hidden="true" />
             <PhoneShot src={shot("hero-diagnostico")} alt={t.hero.shotDiagnosis} priority className="relative w-[230px] sm:w-[270px] lg:mr-10" />
           </div>
         </div>
@@ -188,7 +187,7 @@ export default async function HomePage() {
               const Icon = featureIcons[f.icon] ?? Cpu;
               return (
                 <article key={f.title} data-reveal className="bg-white p-6 sm:p-7">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand-deep text-accent">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-mist-200 bg-white text-brand">
                     <Icon className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
                   </span>
                   <h3 className="mt-4 text-[16px] font-semibold">{f.title}</h3>
@@ -222,7 +221,7 @@ export default async function HomePage() {
                 const Icon = [CheckCircle2, Camera, Wallet, CalendarClock][i] ?? CheckCircle2;
                 return (
                   <li key={it.title} className="flex gap-4" data-reveal>
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep text-accent">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-mist-200 bg-white text-brand">
                       <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <span>
@@ -245,7 +244,6 @@ export default async function HomePage() {
             </div>
           </div>
           <div className="relative flex justify-center" data-reveal>
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[75%] w-[75%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/20 blur-3xl" aria-hidden="true" />
             <PhoneShot src={shot("hero-presupuesto")} alt={t.hero.shotQuote} className="relative w-[250px] sm:w-[280px]" />
           </div>
         </div>
@@ -321,7 +319,7 @@ export default async function HomePage() {
 
       {/* OFICINAS */}
       <section id="oficinas" className="relative bg-[#12071F] py-20 text-white sm:py-28">
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" aria-hidden="true" />
+        <div className="absolute inset-x-0 top-0 h-px bg-white/10" aria-hidden="true" />
         <div className="container grid gap-12 lg:grid-cols-2 lg:items-center">
           <div className="lg:order-1">
             <SectionHeading eyebrow={t.workshops.eyebrow} title={t.workshops.title} subtitle={t.workshops.text} tone="light" />
@@ -372,7 +370,7 @@ export default async function HomePage() {
 
       {/* PLANOS */}
       <section id="planos" className={clsx("relative scroll-mt-16 py-20 text-white sm:py-28", darkBg)}>
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" aria-hidden="true" />
+        <div className="absolute inset-x-0 top-0 h-px bg-white/10" aria-hidden="true" />
         <div className="container">
           <SectionHeading eyebrow={t.pricing.eyebrow} title={t.pricing.title} subtitle={t.pricing.subtitle} center tone="light" />
           <div className="mt-10">
@@ -388,7 +386,7 @@ export default async function HomePage() {
             const Icon = trustIcons[it.icon] ?? BadgeCheck;
             return (
               <li key={it.title} className="flex items-start gap-4">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep text-accent">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-mist-200 bg-white text-brand">
                   <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                 </span>
                 <span>
@@ -423,7 +421,7 @@ export default async function HomePage() {
       <section className="bg-white pb-20 sm:pb-28">
         <div className="container">
           <div className={clsx("relative overflow-hidden rounded-2xl px-7 py-14 text-center sm:px-14", darkBg)}>
-            <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" aria-hidden="true" />
+            <div className="absolute inset-x-0 top-0 h-px bg-accent/40" aria-hidden="true" />
             <h2 className="h-display mx-auto max-w-2xl text-3xl text-white sm:text-4xl">{t.cta.title}</h2>
             <p className="mx-auto mt-4 max-w-lg text-white/60">{t.cta.text}</p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

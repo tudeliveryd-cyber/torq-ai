@@ -87,7 +87,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                       : null;
                     return (
                       <li key={a.id} className={clsx("space-y-1.5 px-3 py-2.5", ["canceled", "no_show"].includes(a.status) && "opacity-60")}>
-                        <p className="font-mono text-xs text-graphite-500">{shopTime(a.starts_at, locale, tz)}–{shopTime(a.ends_at, locale, tz)}</p>
+                        <p className="tabular-nums text-xs text-graphite-500">{shopTime(a.starts_at, locale, tz)}–{shopTime(a.ends_at, locale, tz)}</p>
                         <p className={clsx("text-sm font-medium leading-snug", a.status === "canceled" && "line-through")}>{a.title}</p>
                         {(c || v) && <p className="text-xs leading-snug text-graphite-600">{[c?.name, v && shopVehicleLabel(v)].filter(Boolean).join(" · ")}</p>}
                         {a.notes && <p className="text-xs text-graphite-500">{a.notes}</p>}

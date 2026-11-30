@@ -28,7 +28,7 @@
 
 @layer components {
   .eyebrow {
-    @apply font-mono text-[11px] font-medium uppercase tracking-[0.18em];
+    @apply text-[12px] font-semibold uppercase tracking-[0.06em];
   }
   /* Área de toque de 40px para links de texto, sem mudar o espaçamento visual */
   .tap {

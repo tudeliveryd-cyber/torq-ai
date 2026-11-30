@@ -33,7 +33,7 @@ export function Pager({
               {labels.prev}
             </Link>
           ) : null}
-          <span className="font-mono text-xs text-graphite-500">{page} / {last}</span>
+          <span className="tabular-nums text-xs text-graphite-500">{page} / {last}</span>
           {page < last ? (
             <Link href={hrefFor(page + 1)} rel="next" className={buttonClass("ghost", "sm", "border border-mist-200 bg-white")}>
               {labels.next}

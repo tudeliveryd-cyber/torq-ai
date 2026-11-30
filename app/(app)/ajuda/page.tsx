@@ -28,7 +28,6 @@ export default async function HelpPage() {
 
       {/* Manual */}
       <section className="relative overflow-hidden rounded-xl bg-brand-deep p-6 text-white sm:p-8" data-testid="help-manual">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand/30 blur-3xl" aria-hidden="true" />
         <div className="relative">
           <BookOpen className="h-6 w-6 text-accent" strokeWidth={1.75} aria-hidden="true" />
           <h2 className="mt-3 font-display text-xl font-bold tracking-wide">{h.manualTitle}</h2>

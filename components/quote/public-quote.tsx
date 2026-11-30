@@ -87,7 +87,7 @@ export async function PublicQuoteView({ token, r, back }: { token: string | null
   return (
     <main lang={locale === "pt" ? "pt-BR" : "es"} className="min-h-dvh bg-mist px-4 py-6 sm:py-10">
       <div className="mx-auto max-w-xl space-y-4">
-        <header className="overflow-hidden rounded-xl text-white" style={{ background: "radial-gradient(circle at 100% 100%, #3A0C63 0%, #0B0414 60%)" }}>
+        <header className="overflow-hidden rounded-xl border-b-4 border-[#FFC21A] bg-[#0B0414] text-white">
           <div className="flex items-center justify-between border-b border-white/10 px-5 py-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element -- logo do sistema */}
             <img src="/brand/torq-ai-logo-horizontal.png" alt="TORQ AI" className="h-6 w-auto" />
@@ -108,9 +108,9 @@ export async function PublicQuoteView({ token, r, back }: { token: string | null
           <div className="flex items-end justify-between border-t border-white/10 px-5 py-4">
             <div>
               <p className="text-[11px] tracking-[0.2em] text-white/60">{t.title.toUpperCase()}</p>
-              <p className="font-mono text-sm">{f(t.order, { n: q.number })}</p>
+              <p className="tabular-nums text-sm">{f(t.order, { n: q.number })}</p>
             </div>
-            <p className="font-mono text-2xl font-semibold" style={{ color: "#FFC21A" }}>{money(q.total)}</p>
+            <p className="tabular-nums text-2xl font-semibold" style={{ color: "#FFC21A" }}>{money(q.total)}</p>
           </div>
         </header>
 
@@ -149,13 +149,13 @@ export async function PublicQuoteView({ token, r, back }: { token: string | null
                   <span className="block font-medium">{i.description}</span>
                   <span className="block text-graphite-500">{i.kind === "labor" ? t.labor : t.part} · {Number(i.quantity).toLocaleString(locale === "pt" ? "pt-BR" : "es-PY", { maximumFractionDigits: 2 })} × {money(i.unit_price)}</span>
                 </span>
-                <span className="font-mono">{money(Number(i.quantity) * Number(i.unit_price))}</span>
+                <span className="tabular-nums">{money(Number(i.quantity) * Number(i.unit_price))}</span>
               </li>
             ))}
           </ul>
           <div className="flex items-center justify-between border-t border-mist-200 bg-mist px-5 py-3">
             <span className="font-medium">{t.total}</span>
-            <span className="font-mono text-lg font-semibold" data-testid="public-total">{money(q.total)}</span>
+            <span className="tabular-nums text-lg font-semibold" data-testid="public-total">{money(q.total)}</span>
           </div>
         </section>
 

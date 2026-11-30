@@ -103,7 +103,7 @@ export async function WorkshopOverview({ supabase, ws, isOwner, canWrite, d, act
             {attention.map(({ r, k }) => (
               <li key={r.id}>
                 <Link href={`/oficina/os/${r.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-mist/50" data-testid="attention-row" data-kind={k}>
-                  <span className="w-10 shrink-0 font-mono text-xs text-graphite-500">#{r.number}</span>
+                  <span className="w-10 shrink-0 tabular-nums text-xs text-graphite-500">#{r.number}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{r.clients?.name}</span>
                     <span className="block truncate text-xs text-graphite-500">{r.shop_vehicles ? shopVehicleLabel(r.shop_vehicles) : ""}</span>

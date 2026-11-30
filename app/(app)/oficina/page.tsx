@@ -148,7 +148,7 @@ export default async function WorkshopHome() {
               <p className="mt-0.5 text-xs text-graphite-500">{w.receivables.hint}</p>
             </div>
             {receivables.length > 0 && (
-              <p className="font-mono text-sm font-semibold text-red-700" data-testid="receivables-total">
+              <p className="tabular-nums text-sm font-semibold text-red-700" data-testid="receivables-total">
                 {fmt(w.receivables.total, { total: shopMoney(receivables.reduce((a, r) => a + Number(r.balance), 0), ws.currency, locale) })}
               </p>
             )}
@@ -168,7 +168,7 @@ export default async function WorkshopHome() {
                       <span className="block truncate text-graphite-500">{vehicle}</span>
                       <span className="block text-xs text-graphite-600">{fmt(w.receivables.since, { date: shopDate(r.closed_at ?? r.opened_at, locale, tz) })}</span>
                     </Link>
-                    <span className="font-mono font-semibold text-red-700">{balance}</span>
+                    <span className="tabular-nums font-semibold text-red-700">{balance}</span>
                     <a href={waLink(text, r.client_phone, ws.country)} target="_blank" rel="noopener" className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-mist-200 bg-white px-3 text-sm font-medium hover:border-graphite-500" data-testid="receivable-whatsapp">
                       <MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                       {w.receivables.charge}
@@ -186,7 +186,7 @@ export default async function WorkshopHome() {
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl border border-mist-200 bg-white p-5">
             <dt className="eyebrow text-[11px] text-graphite-500">{s.label}</dt>
-            <dd className="mt-2 font-mono text-2xl">{s.value}</dd>
+            <dd className="mt-2 tabular-nums text-2xl">{s.value}</dd>
           </div>
         ))}
       </dl>
@@ -203,7 +203,7 @@ export default async function WorkshopHome() {
                 const c = a.clients as unknown as { name: string } | null;
                 return (
                   <li key={a.id} className="flex items-center gap-4 px-5 py-3 text-sm">
-                    <span className="w-12 font-mono">{shopTime(a.starts_at, locale, tz)}</span>
+                    <span className="w-12 tabular-nums">{shopTime(a.starts_at, locale, tz)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.title}</span>
                       <span className="block truncate text-graphite-500">{[c?.name, v && shopVehicleLabel(v)].filter(Boolean).join(" · ")}</span>
@@ -231,13 +231,13 @@ export default async function WorkshopHome() {
                 return (
                   <li key={o.id}>
                     <Link href={`/oficina/os/${o.id}`} className="flex items-center gap-4 px-5 py-3 text-sm hover:bg-mist">
-                      <span className="w-16 font-mono">#{o.number}</span>
+                      <span className="w-16 tabular-nums">#{o.number}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{c?.name}</span>
                         <span className="block truncate text-graphite-500">{v && shopVehicleLabel(v)}</span>
                       </span>
                       <span className="text-right">
-                        <span className="block font-mono">{shopMoney(Number(o.total), ws.currency, locale)}</span>
+                        <span className="block tabular-nums">{shopMoney(Number(o.total), ws.currency, locale)}</span>
                         <span className="block text-xs text-graphite-500">{w.orders.status[o.status]}</span>
                       </span>
                     </Link>
