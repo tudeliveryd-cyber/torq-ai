@@ -12,6 +12,11 @@ import type { Connector, FoundClient } from "./types";
 const SYS_TO_CONNECTOR: Record<string, Connector> = { catalogo: "vitrix", guia: "guia", agenda: "agenda", caja: "caixa", pulpito: "pulpito", iglesia: "igreja", otro: "outro" };
 
 interface ServiceAccount { project_id: string; client_email: string; private_key: string }
+/** "ok", "missing" (não está na Vercel) ou "invalid" (está, mas o texto não é a chave inteira). */
+export function serviceAccountState(): "ok" | "missing" | "invalid" {
+  if (!(process.env.FIREBASE_SERVICE_ACCOUNT ?? "").trim()) return "missing";
+  return serviceAccount() ? "ok" : "invalid";
+}
 export function serviceAccount(): ServiceAccount | null {
   const raw = (process.env.FIREBASE_SERVICE_ACCOUNT ?? "").trim();
   if (!raw) return null;

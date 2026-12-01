@@ -1,5 +1,5 @@
 import "server-only";
-import { listCentralClients, serviceAccount } from "./central";
+import { listCentralClients, serviceAccount, serviceAccountState } from "./central";
 import { listTorqClients } from "./torq";
 import { syncClients } from "./sync";
 
@@ -13,4 +13,5 @@ export function activeSources() {
   ];
 }
 export const centralConfigured = () => !!serviceAccount();
+export const centralState = serviceAccountState;
 export const syncAll = (db: Db, opts?: { force?: boolean }) => syncClients(db, activeSources(), opts);
