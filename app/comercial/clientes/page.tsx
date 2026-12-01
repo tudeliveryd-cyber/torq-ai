@@ -5,7 +5,7 @@ import { QuickAction } from "@/components/admin/sales-forms";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
-import { blockClient, confirmClient, markClientPaid, saveClient, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
+import { blockClient, confirmClient, retryClientSystem, markClientPaid, saveClient, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
@@ -62,7 +62,7 @@ function ClientFields({ c, products, reps, today }: { c?: SalesClient; products:
 const FILTERS: [string, string][] = [["todos", "Ativos"], ["bloquear", "Para bloquear"], ["tolerancia", "Em tolerância"], ["vencendo", "Vencem em 7 dias"], ["bloqueados", "Bloqueados"], ["emdia", "Em dia"], ["inativos", "Pausados/cancelados"]];
 const BY_FILTER: Record<string, ChargeStage[]> = { bloquear: ["to_block"], tolerancia: ["grace"], vencendo: ["soon"], bloqueados: ["blocked"], emdia: ["ok"], inativos: ["inactive"] };
 const ORDER: Record<ChargeStage, number> = { to_block: 0, grace: 1, soon: 2, blocked: 3, ok: 4, inactive: 5 };
-const LOG_LABEL: Record<SalesClientLog["action"], string> = { blocked: "Bloqueado", unblocked: "Desbloqueado", paid: "Pago", unpaid: "Pagamento desfeito" };
+const LOG_LABEL: Record<SalesClientLog["action"], string> = { blocked: "Bloqueado", unblocked: "Desbloqueado", paid: "Pago", unpaid: "Pagamento desfeito", system_blocked: "No sistema", system_unblocked: "No sistema", system_error: "Erro no sistema" };
 
 /** Lembrete por WhatsApp (clientes no Paraguai: mensagem em espanhol). */
 function waReminder(c: SalesClient, due: string, late: number) {
@@ -224,8 +224,14 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               {ch.stage === "blocked" && (
                 <p className="mt-1 text-sm text-red-700" data-testid="client-blocked-info">
                   Bloqueado {c.blocked_at ? `em ${fmtDateTime(c.blocked_at, "pt")}` : ""}{c.blocked_by ? ` por ${c.blocked_by}` : ""}{c.block_reason ? ` · ${c.block_reason}` : ""}.
-                  <span className="block text-xs text-graphite-500">Por enquanto o bloqueio fica só registrado aqui: bloqueie também no sistema do cliente.</span>
+                  {!c.source && <span className="block text-xs text-graphite-500">Este cliente não está ligado a um sistema: o bloqueio fica só registrado aqui.</span>}
                 </p>
+              )}
+              {c.sync_state === "error" && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-red-50 p-2 text-sm text-red-800" data-testid="client-sync-fail">
+                  <span>Não chegou ao sistema: {c.sync_error}</span>
+                  <QuickAction tone="ghost" label="Tentar de novo" action={retryClientSystem.bind(null, c.id)} testId="client-sync-retry" />
+                </div>
               )}
               {c.status === "active" && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
