@@ -28,8 +28,8 @@ function Seg<T extends string>({ name, value, onChange, options }: { name: strin
 
 /** Registrar como foi a visita e, se quiser, agendar o próximo contato. */
 export function ReportForm({
-  token, visit, defaults, minDate, dealStage, products,
-}: { token: string; visit: string; defaults?: { interest?: string | null; notes?: string | null }; minDate: string; dealStage?: Stage | null; products: { id: string; name: string }[] }) {
+  token, visit, defaults, minDate, dealStage, products, install,
+}: { token: string; visit: string; defaults?: { interest?: string | null; notes?: string | null }; minDate: string; dealStage?: Stage | null; products: { id: string; name: string }[]; install?: boolean }) {
   const router = useRouter();
   const [outcome, setOutcome] = useState<"done" | "not_done">("done");
   const [interest, setInterest] = useState<string>(defaults?.interest ?? "");
@@ -51,8 +51,8 @@ export function ReportForm({
     <form ref={formRef} onSubmit={keepForm(action)} className="space-y-4" data-testid="report-form">
       <input type="hidden" name="t" value={token} />
       <input type="hidden" name="visit" value={visit} />
-      <Seg name="outcome" value={outcome} onChange={setOutcome} options={[["done", "Realizada"], ["not_done", "No se pudo"]]} />
-      {outcome === "done" && (
+      <Seg name="outcome" value={outcome} onChange={setOutcome} options={install ? [["done", "Instalada"], ["not_done", "No se pudo"]] : [["done", "Realizada"], ["not_done", "No se pudo"]]} />
+      {outcome === "done" && !install && (
         <div>
           <p className="mb-1.5 text-sm font-medium">¿Mostró interés?</p>
           <input type="hidden" name="interest" value={interest} />
@@ -65,11 +65,11 @@ export function ReportForm({
           </div>
         </div>
       )}
-      <Field label={outcome === "done" ? "¿Cómo fue la conversación?" : "¿Qué pasó?"}>
-        <textarea name="result_notes" rows={4} maxLength={2000} defaultValue={defaults?.notes ?? ""} className={area} placeholder={outcome === "done" ? "Ej.: le gustó el presupuesto por WhatsApp, quiere ver precios con el socio." : "Ej.: el dueño no estaba."} data-testid="result-notes" />
+      <Field label={install ? (outcome === "done" ? "¿Qué se instaló y cómo quedó?" : "¿Qué pasó?") : outcome === "done" ? "¿Cómo fue la conversación?" : "¿Qué pasó?"}>
+        <textarea name="result_notes" rows={4} maxLength={2000} defaultValue={defaults?.notes ?? ""} className={area} placeholder={install ? (outcome === "done" ? "Ej.: sistema instalado en 2 celulares, capacitamos al dueño y a la cajera." : "Ej.: faltaba internet en el local.") : outcome === "done" ? "Ej.: le gustó el presupuesto por WhatsApp, quiere ver precios con el socio." : "Ej.: el dueño no estaba."} data-testid="result-notes" />
       </Field>
 
-      {outcome === "done" && (
+      {outcome === "done" && !install && (
         <div className="grid grid-cols-2 gap-2">
           <label className="flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-lg border border-mist-200 bg-white px-3 text-[14px] has-[:checked]:border-brand has-[:checked]:bg-brand-soft/50">
             <input type="checkbox" name="did_demo" className="h-5 w-5 accent-brand" data-testid="did-demo" /> Hizo demostración
@@ -79,9 +79,9 @@ export function ReportForm({
           </label>
         </div>
       )}
-      {outcome === "done" && dealStage && <StageFields lang="es" current={dealStage} stage={stage} onStage={(v) => { setStage(v); if (stageNeedsFollow(v)) setFollow(true); }} products={products} />}
+      {outcome === "done" && dealStage && !install && <StageFields lang="es" current={dealStage} stage={stage} onStage={(v) => { setStage(v); if (stageNeedsFollow(v)) setFollow(true); }} products={products} />}
 
-      <FollowFields lang="es" minDate={minDate} open={follow} onOpen={setFollow} required={outcome === "done" && !!dealStage && stageNeedsFollow(stage)} />
+      <FollowFields lang="es" minDate={minDate} open={follow} onOpen={setFollow} required={outcome === "done" && !!dealStage && !install && stageNeedsFollow(stage)} />
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert tone="success">{state.message}</Alert>}
       <SubmitButton disabled={busy} className="w-full" data-testid="report-submit">

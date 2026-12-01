@@ -19,6 +19,7 @@ const TX = {
     follow: "Agendar retorno", kind: ["Visita", "Ligação", "WhatsApp"], date: "Data", time: "Hora", reason: "Motivo do retorno", reasonPh: "Ex.: voltar com a proposta do plano anual.",
     q: ["Em 1 semana", "Em 15 dias", "Próximo mês"], months: "ou no mês", choose: "Escolha",
     needFollow: "Esta etapa precisa de uma data de retorno.",
+    inst: "Agendar a instalação", instHint: "Fica na agenda como Instalação, com dia e hora.", instNotes: "O que instalar / observações", instPh: "Ex.: instalar o sistema no computador do caixa e treinar 2 pessoas.",
   },
   es: {
     stage: "Etapa del negocio", product: "Sistema contratado", plan: "Plan contratado", amount: "Valor de la venta (Gs.)", due: "Día de vencimiento",
@@ -28,6 +29,7 @@ const TX = {
     follow: "Agendar nuevo contacto", kind: ["Visita", "Llamada", "WhatsApp"], date: "Fecha", time: "Hora", reason: "Motivo del próximo contacto", reasonPh: "Ej.: mostrar el plan con el socio y cerrar.",
     q: ["En 1 semana", "En 15 días", "Próximo mes"], months: "o en el mes", choose: "Elegir",
     needFollow: "Esta etapa necesita una fecha de retorno.",
+    inst: "Agendar la instalación", instHint: "Queda en la agenda como Instalación, con día y hora.", instNotes: "Qué instalar / observaciones", instPh: "Ej.: instalar el sistema en la computadora de la caja y capacitar a 2 personas.",
   },
 };
 
@@ -146,12 +148,42 @@ export function StageFields({
             <Field label={t.amount}><Input name="amount" inputMode="numeric" maxLength={14} data-testid="won-amount" /></Field>
           </div>
           <Field label={t.due}><Input name="due_day" type="number" min={1} max={31} inputMode="numeric" data-testid="won-due" /></Field>
+          <InstallFields lang={lang} />
         </div>
       )}
       {stage === "lost" && (
         <Field label={t.lost}>
           <textarea name="lost_reason" rows={2} maxLength={500} required className={area} placeholder={t.lostPh} data-testid="lost-reason" />
         </Field>
+      )}
+    </div>
+  );
+}
+
+/** Agendar a instalação junto com a venda. */
+function InstallFields({ lang }: { lang: L }) {
+  const t = TX[lang];
+  const [on, setOn] = useState(true);
+  const [min] = useState(() => iso(new Date()));
+  return (
+    <div className="space-y-3 border-t border-emerald-700/20 pt-3" data-testid="install-fields">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" name="install" checked={on} onChange={(e) => setOn(e.target.checked)} className="mt-0.5 h-5 w-5 accent-emerald-700" data-testid="install-toggle" />
+        <span>
+          <span className="block text-[15px] font-semibold text-emerald-900">{t.inst}</span>
+          <span className="block text-[13px] text-emerald-900/80">{t.instHint}</span>
+        </span>
+      </label>
+      {on && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t.date}><Input type="date" name="install_date" min={min} required data-testid="install-date" /></Field>
+            <Field label={t.time}><Input type="time" name="install_time" defaultValue="09:00" required data-testid="install-time" /></Field>
+          </div>
+          <Field label={t.instNotes}>
+            <textarea name="install_notes" rows={2} maxLength={1000} className={area} placeholder={t.instPh} data-testid="install-notes" />
+          </Field>
+        </>
       )}
     </div>
   );

@@ -149,3 +149,24 @@ export async function createFollowUp(
   await db.from("sales_deal_log").insert({ deal_id: deal.id, visit_id: data.id, actor: actor.kind, actor_name: actor.name, detail: [txt, f.reason].filter(Boolean).join(" · ") });
   return data.id as string;
 }
+
+/** Instalação pedida junto com a venda (dia, hora e o que instalar). */
+export function parseInstall(fd: FormData, lang: "pt" | "es"): { when: string; notes: string | null } | { error: string } | null {
+  if (fd.get("install") !== "on") return null;
+  const d = String(fd.get("install_date") ?? "");
+  const t = String(fd.get("install_time") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{2}:\d{2}$/.test(t)) return { error: lang === "es" ? "Elija el día y la hora de la instalación." : "Escolha o dia e a hora da instalação." };
+  const when = `${d}T${t}:00-03:00`;
+  if (new Date(when).getTime() < Date.now() - 12 * 3600e3) return { error: lang === "es" ? "La instalación no puede ser en días anteriores." : "A instalação não pode ser em dias anteriores." };
+  const notes = String(fd.get("install_notes") ?? "").trim().slice(0, 1000) || null;
+  return { when, notes };
+}
+
+/** Marca a instalação como feita no negócio e registra no histórico. */
+export async function markInstalled(db: SupabaseClient, dealId: string, visitId: string, actor: Actor, notes: string | null) {
+  await db.from("sales_deals").update({ installed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", dealId);
+  await db.from("sales_deal_log").insert({
+    deal_id: dealId, visit_id: visitId, actor: actor.kind, actor_name: actor.name,
+    detail: [actor.lang === "es" ? "Instalación realizada" : "Instalação realizada", notes].filter(Boolean).join(" · ").slice(0, 2000),
+  });
+}

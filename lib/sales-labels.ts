@@ -1,7 +1,7 @@
 /* Textos da agenda comercial: admin em português, vendedor em espanhol. */
 export const KIND = {
-  pt: { visit: "Visita", call: "Ligação", whatsapp: "WhatsApp" },
-  es: { visit: "Visita", call: "Llamada", whatsapp: "WhatsApp" },
+  pt: { visit: "Visita", call: "Ligação", whatsapp: "WhatsApp", install: "Instalação" },
+  es: { visit: "Visita", call: "Llamada", whatsapp: "WhatsApp", install: "Instalación" },
 } as const;
 export const STATUS = {
   pt: { scheduled: "Agendada", done: "Realizada", not_done: "Não realizada", canceled: "Cancelada" },

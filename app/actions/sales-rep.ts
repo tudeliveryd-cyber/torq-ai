@@ -43,9 +43,10 @@ export async function reportVisit(_: RepState, fd: FormData): Promise<RepState> 
   const outcome = fd.get("outcome") === "not_done" ? "not_done" : "done";
   const interest = ["high", "medium", "low", "none"].includes(String(fd.get("interest"))) ? String(fd.get("interest")) : null;
   const notes = opt(fd, "result_notes", 2000);
-  if (outcome === "done" && !notes) return { error: "Escriba un resumen de cómo fue la conversación." };
-  const didDemo = outcome === "done" && fd.get("did_demo") === "on";
-  const sentProposal = outcome === "done" && fd.get("sent_proposal") === "on";
+  const isInstall = visit.kind === "install";
+  if (outcome === "done" && !notes) return { error: isInstall ? "Escriba qué se instaló y cómo quedó." : "Escriba un resumen de cómo fue la conversación." };
+  const didDemo = !isInstall && outcome === "done" && fd.get("did_demo") === "on";
+  const sentProposal = !isInstall && outcome === "done" && fd.get("sent_proposal") === "on";
 
   const { asuncionInstant } = await import("@/lib/sales");
   const wantFollow = fd.get("follow") === "on";
@@ -56,8 +57,10 @@ export async function reportVisit(_: RepState, fd: FormData): Promise<RepState> 
   if (wantFollow && !followReason) return { error: "Escriba el motivo del próximo contacto." };
 
   // Etapa del negocio (solo cuando la visita se hizo)
-  const { parseStageInput, checkStage, applyStage, createFollowUp } = await import("@/lib/sales-deal");
-  let stageInput = outcome === "done" && deal ? parseStageInput(fd) : null;
+  const { parseStageInput, checkStage, applyStage, createFollowUp, parseInstall, markInstalled } = await import("@/lib/sales-deal");
+  let stageInput = outcome === "done" && deal && !isInstall ? parseStageInput(fd) : null;
+  const install = stageInput?.stage === "won" ? parseInstall(fd, "es") : null;
+  if (install && "error" in install) return { error: install.error };
   if (stageInput) {
     // Con fecha de retorno y etapa "Visita realizada", el negocio pasa a "Retorno programado"
     if (wantFollow && stageInput.stage === "visited") stageInput = { ...stageInput, stage: "follow_up" };
@@ -85,6 +88,7 @@ export async function reportVisit(_: RepState, fd: FormData): Promise<RepState> 
   });
 
   const actor = { kind: "rep" as const, name: rep.name, repId: rep.id, lang: "es" as const };
+  let newInstallId: string | undefined;
   if (deal) {
     const patch: Record<string, unknown> = {};
     if (didDemo && !deal.demo_at) patch.demo_at = now;
@@ -92,9 +96,17 @@ export async function reportVisit(_: RepState, fd: FormData): Promise<RepState> 
     if (Object.keys(patch).length) await admin.from("sales_deals").update(patch).eq("id", deal.id);
     if (didDemo || sentProposal)
       await admin.from("sales_deal_log").insert({ deal_id: deal.id, visit_id: visit.id, actor: "rep", actor_name: rep.name, detail: [didDemo ? "Demostración realizada" : null, sentProposal ? "Propuesta enviada" : null].filter(Boolean).join(" · ") });
-    if (stageInput) {
+    if (isInstall && outcome === "done") {
+      await markInstalled(admin, deal.id, visit.id, actor, notes);
+    } else if (stageInput) {
       const err = await applyStage(admin, { ...deal, ...patch } as typeof deal, stageInput, actor, visit.id);
       if (err) return { error: err };
+      // Venta cerrada con instalación agendada: queda en la agenda como Instalación
+      if (install && !("error" in install)) {
+        const id = await createFollowUp(admin, { ...deal, stage: "won" }, visit, { when: install.when, kind: "install", reason: install.notes ?? "Instalación", repId: visit.rep_id }, actor);
+        if (!id) return { error: "La venta se guardó, pero no se pudo agendar la instalación. Agéndela de nuevo." };
+        newInstallId = id;
+      }
     } else if (outcome === "not_done" && wantFollow && (deal.stage === "new" || deal.stage === "visited")) {
       await applyStage(admin, deal, { stage: "follow_up", hasFollowUp: true }, actor, visit.id);
     }
@@ -102,14 +114,18 @@ export async function reportVisit(_: RepState, fd: FormData): Promise<RepState> 
 
   let newVisitId: string | undefined;
   if (wantFollow && followAt) {
-    const kind = ["visit", "call", "whatsapp"].includes(String(fd.get("follow_kind"))) ? String(fd.get("follow_kind")) : "visit";
+    const kind = (await import("@/lib/sales")).kindOf(fd.get("follow_kind"));
     if (deal) {
       newVisitId = (await createFollowUp(admin, deal, visit, { when: followAt, kind, reason: followReason, repId: visit.rep_id }, actor)) ?? undefined;
     }
     if (!newVisitId) return { error: "El resultado se guardó, pero no se pudo agendar el próximo contacto. Intente de nuevo." };
   }
   refresh(token);
-  return { ok: true, message: newVisitId ? "Guardado. El próximo contacto ya está en su agenda." : "Guardado.", newVisitId };
+  return {
+    ok: true,
+    message: newInstallId ? "Venta guardada. La instalación ya está en su agenda." : newVisitId ? "Guardado. El próximo contacto ya está en su agenda." : "Guardado.",
+    newVisitId: newVisitId ?? newInstallId,
+  };
 }
 
 /** Reprogramar una actividad todavía agendada (el cliente cambió la fecha). */
@@ -148,7 +164,7 @@ export async function createRepVisit(_: RepState, fd: FormData): Promise<RepStat
   if (new Date(when).getTime() < Date.now() - 12 * 3600e3) return { error: "La fecha no puede ser de días anteriores." };
   const mapsRaw = opt(fd, "maps_url", 500);
   if (mapsRaw && !/^https:\/\/\S+$/.test(mapsRaw)) return { error: "El link del mapa tiene que empezar con https://" };
-  const kind = ["visit", "call", "whatsapp"].includes(String(fd.get("kind"))) ? String(fd.get("kind")) : "visit";
+  const kind = (await import("@/lib/sales")).kindOf(fd.get("kind"));
   const { data: prods } = await admin.from("sales_products").select("id").eq("active", true);
   const valid = new Set((prods ?? []).map((p) => p.id as string));
   const products = fd.getAll("product_ids").map(String).filter((x) => valid.has(x));

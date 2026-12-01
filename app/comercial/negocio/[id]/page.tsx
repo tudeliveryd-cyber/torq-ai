@@ -56,6 +56,13 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             <div><dt className="text-emerald-900/70">Plano</dt><dd className="font-medium">{[products.find((p) => p.id === d.won_product_id)?.name, d.won_plan].filter(Boolean).join(" · ") || "—"}</dd></div>
             <div><dt className="text-emerald-900/70">Valor</dt><dd className="font-medium">{d.won_amount ? fmtGs(Number(d.won_amount)) : "—"}</dd></div>
           </dl>
+          <p className="mt-2 text-sm font-medium text-emerald-900" data-testid="deal-install">
+            {d.installed_at
+              ? `Instalação feita em ${fmtDateShort(d.installed_at, "pt")}.`
+              : visits.find((v) => v.kind === "install" && v.status === "scheduled")
+                ? `Instalação agendada para ${fmtDateTime(visits.find((v) => v.kind === "install" && v.status === "scheduled")!.scheduled_at, "pt")}.`
+                : "Instalação ainda não agendada: use Nova atividade → Instalação."}
+          </p>
           {client ? (
             <p className="mt-2 text-sm text-emerald-900">Na tabela de clientes: vence todo dia {client.due_day}. <Link href="/comercial/clientes" className="underline">Ver vencimentos</Link></p>
           ) : null}

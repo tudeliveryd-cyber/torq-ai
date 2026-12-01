@@ -87,6 +87,7 @@ export function VisitForm({ reps, products, d, today }: { reps: Opt[]; products:
           <option value="visit">Visita</option>
           <option value="call">Ligação</option>
           <option value="whatsapp">WhatsApp</option>
+          <option value="install">Instalação</option>
         </Select>
       </Field>
       <Field label="Estabelecimento">

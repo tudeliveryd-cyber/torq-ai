@@ -27,11 +27,11 @@ export default async function Funnel({ searchParams }: { searchParams: Promise<{
   const from = since(period);
   let dq = supabase.from("sales_deals").select("*").order("updated_at", { ascending: false }).limit(3000);
   if (rep) dq = dq.eq("rep_id", rep);
-  let vq = supabase.from("sales_visits").select("id, deal_id, rep_id, status, scheduled_at, reported_at, parent_id").limit(10000);
+  let vq = supabase.from("sales_visits").select("id, deal_id, rep_id, status, scheduled_at, reported_at, parent_id, kind").limit(10000);
   if (rep) vq = vq.eq("rep_id", rep);
   const [{ data: dd }, { data: vv }, { data: reps }] = await Promise.all([dq, vq, supabase.from("sales_reps").select("id, name, active").order("name")]);
   const deals = (dd ?? []) as SalesDeal[];
-  const visits = (vv ?? []) as Pick<SalesVisit, "id" | "deal_id" | "rep_id" | "status" | "scheduled_at" | "reported_at" | "parent_id">[];
+  const visits = (vv ?? []) as Pick<SalesVisit, "id" | "deal_id" | "rep_id" | "status" | "scheduled_at" | "reported_at" | "parent_id" | "kind">[];
   const repList = (reps ?? []) as { id: string; name: string; active: boolean }[];
   const repName = new Map(repList.map((r) => [r.id, r.name]));
   const inP = (iso: string | null) => !!iso && (!from || iso >= from);
@@ -39,7 +39,9 @@ export default async function Funnel({ searchParams }: { searchParams: Promise<{
   const won = deals.filter((d) => d.stage === "won" && inP(d.won_at));
   const lost = deals.filter((d) => d.stage === "lost" && inP(d.lost_at));
   const visitedIds = new Set(visits.filter((v) => v.status === "done" && inP(v.reported_at)).map((v) => v.deal_id));
-  const pendingReturns = visits.filter((v) => v.status === "scheduled" && v.parent_id).length;
+  const pendingReturns = visits.filter((v) => v.status === "scheduled" && v.parent_id && v.kind !== "install").length;
+  const installAt = new Map<string, string>();
+  for (const v of visits.filter((x) => x.kind === "install" && x.status === "scheduled").sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))) if (v.deal_id && !installAt.has(v.deal_id)) installAt.set(v.deal_id, v.scheduled_at);
   const nextOf = new Map<string, string>();
   for (const v of visits.filter((x) => x.status === "scheduled").sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))) if (v.deal_id && !nextOf.has(v.deal_id)) nextOf.set(v.deal_id, v.scheduled_at);
   const total = won.reduce((s, d) => s + Number(d.won_amount ?? 0), 0);
@@ -51,6 +53,7 @@ export default async function Funnel({ searchParams }: { searchParams: Promise<{
     ["Em negociação", count("negotiating"), "agora"],
     ["Em análise", count("analysis"), "agora"],
     ["Retornos pendentes", pendingReturns, "agora"],
+    ["Instalações pendentes", installAt.size, "vendas para instalar"],
     ["Vendas concretadas", won.length, "no período", "ok"],
     ["Perdidos", lost.length, "no período"],
     ["Valor vendido", fmtGs(total), "no período", "ok"],
@@ -140,7 +143,12 @@ export default async function Funnel({ searchParams }: { searchParams: Promise<{
                         <p className="truncate text-[14px] font-semibold">{d.business_name}</p>
                         <p className="truncate text-[12px] text-graphite-500">{[repName.get(d.rep_id ?? ""), d.city].filter(Boolean).join(" · ") || "Sem vendedor"}</p>
                         {s === "won" ? (
-                          <p className="mt-1.5 text-[12px] font-semibold text-emerald-800">Venda confirmada{d.won_amount ? ` · ${fmtGs(Number(d.won_amount))}` : ""}{d.won_at ? ` · ${fmtDateShort(d.won_at, "pt").slice(0, 5)}` : ""}</p>
+                          <>
+                            <p className="mt-1.5 text-[12px] font-semibold text-emerald-800">Venda confirmada{d.won_amount ? ` · ${fmtGs(Number(d.won_amount))}` : ""}{d.won_at ? ` · ${fmtDateShort(d.won_at, "pt").slice(0, 5)}` : ""}</p>
+                            <p className="mt-0.5 text-[12px] text-graphite-600" data-testid="install-status">
+                              {d.installed_at ? `Instalado em ${fmtDateShort(d.installed_at, "pt").slice(0, 5)}` : installAt.get(d.id) ? `Instalação: ${fmtDateTime(installAt.get(d.id)!, "pt")}` : "Instalação não agendada"}
+                            </p>
+                          </>
                         ) : s === "lost" ? (
                           <p className="mt-1.5 line-clamp-2 text-[12px] text-red-800">{d.lost_reason}</p>
                         ) : (

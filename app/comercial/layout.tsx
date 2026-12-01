@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 export default async function SalesLayout({ children }: { children: React.ReactNode }) {
   const { supabase, isAdmin, name } = await requireSales();
   const [{ data: open }, { data: clients }] = await Promise.all([
-    supabase.from("sales_visits").select("parent_id").eq("status", "scheduled").limit(2000),
+    supabase.from("sales_visits").select("parent_id, kind").eq("status", "scheduled").limit(2000),
     supabase.from("sales_clients").select("id, start_date, due_day").eq("status", "active").limit(2000),
   ]);
-  const pending = (open ?? []).filter((r: { parent_id: string | null }) => r.parent_id).length;
+  const pending = (open ?? []).filter((r: { parent_id: string | null; kind: string }) => r.parent_id && r.kind !== "install").length;
   // Clientes com vencimento em aberto até hoje (atrasados ou vencendo hoje)
   let late = 0;
   if ((clients ?? []).length) {

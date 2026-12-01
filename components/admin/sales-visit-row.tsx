@@ -7,7 +7,7 @@ import { INTEREST, KIND, STATUS, fmtTime, interestTone, statusTone } from "@/lib
 /** Linha de uma atividade na agenda do admin. */
 export function AdminVisitRow({ v, rep, overdue, date }: { v: SalesVisit; rep?: string; overdue?: boolean; date?: string }) {
   return (
-    <Link href={`/comercial/visita/${v.id}`} className={clsx("flex items-center gap-4 rounded-xl border bg-white p-4 hover:border-graphite-500", overdue ? "border-red-300" : "border-mist-200")} data-testid="admin-visit">
+    <Link href={`/comercial/visita/${v.id}`} className={clsx("flex items-center gap-4 rounded-xl border bg-white p-4 hover:border-graphite-500", overdue ? "border-red-300" : v.kind === "install" ? "border-emerald-600/40 bg-emerald-50/50" : "border-mist-200")} data-testid="admin-visit">
       <div className="w-16 shrink-0 text-center">
         <p className={clsx("text-[17px] font-semibold tabular-nums", overdue && "text-red-700")}>{fmtTime(v.scheduled_at)}</p>
         {date && <p className="text-[11px] text-graphite-500">{date}</p>}
@@ -19,7 +19,7 @@ export function AdminVisitRow({ v, rep, overdue, date }: { v: SalesVisit; rep?: 
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <Badge tone={overdue ? "warn" : statusTone(v.status)}>{overdue ? "Atrasada" : STATUS.pt[v.status]}</Badge>
-        {v.parent_id && <Badge tone="brand">Retorno</Badge>}
+        {v.kind === "install" ? <Badge tone="ok">Instalação</Badge> : v.parent_id && <Badge tone="brand">Retorno</Badge>}
         {v.interest && <Badge tone={interestTone(v.interest)}>{INTEREST.pt[v.interest]}</Badge>}
       </div>
     </Link>
