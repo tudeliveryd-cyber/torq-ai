@@ -34,7 +34,10 @@ export interface SalesClient {
   id: string; business_name: string; contact_name: string | null; contact_phone: string | null; city: string | null; product_id: string | null;
   plan: string | null; amount: number; start_date: string; due_day: number; status: "active" | "paused" | "canceled";
   rep_id: string | null; deal_id: string | null; visit_id: string | null; notes: string | null; demo: boolean; created_at: string;
+  // Migração 26 (cobrança): podem faltar se a migração ainda não foi rodada.
+  grace_days?: number | null; external_id?: string | null; blocked_at?: string | null; blocked_by?: string | null; block_reason?: string | null;
 }
+export interface SalesClientLog { id: number; client_id: string; actor_name: string | null; action: "blocked" | "unblocked" | "paid" | "unpaid"; detail: string | null; created_at: string }
 export interface SalesPayment { id: number; client_id: string; period: string; amount: number; paid_at: string; note: string | null }
 
 /** Data de vencimento de um mês (dia ajustado para o último dia quando o mês é mais curto). */
@@ -75,6 +78,23 @@ export function billingStatus(c0: Pick<SalesClient, "start_date" | "due_day">, p
   const due = dueDateOf(p, c.due_day);
   const days = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
   return { period: p, due, days, openMonths: open };
+}
+
+export const DEFAULT_GRACE = 5;
+export type ChargeStage = "ok" | "soon" | "grace" | "to_block" | "blocked" | "inactive";
+/**
+ * Situação de cobrança: em dia (mais de 7 dias), vence em breve (até 7 dias), em tolerância
+ * (venceu há no máximo `grace_days` dias), para bloquear (passou da tolerância) ou bloqueado.
+ */
+export function chargeStage(c: Pick<SalesClient, "status" | "grace_days" | "blocked_at">, days: number): { stage: ChargeStage; late: number; grace: number } {
+  const grace = Math.max(0, Math.min(30, Number(c.grace_days ?? DEFAULT_GRACE)));
+  const late = Math.max(0, -days);
+  if (c.status !== "active") return { stage: "inactive", late, grace };
+  if (c.blocked_at) return { stage: "blocked", late, grace };
+  if (days > 7) return { stage: "ok", late, grace };
+  if (days >= 0) return { stage: "soon", late, grace };
+  if (late <= grace) return { stage: "grace", late, grace };
+  return { stage: "to_block", late, grace };
 }
 
 /** Link novo do vendedor: o texto vai no link; o banco guarda só o resumo SHA-256. */
