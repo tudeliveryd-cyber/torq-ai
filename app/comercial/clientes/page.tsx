@@ -6,7 +6,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
 import { blockClient, confirmClient, markClientPaid, saveClient, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
-import { centralConfigured, syncAll } from "@/lib/connectors";
+import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
 import { fmtDateShort, fmtDateTime, fmtGs } from "@/lib/sales-labels";
@@ -156,9 +156,11 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-mist-200 bg-white p-3 text-sm" data-testid="client-sync">
         <span className="text-graphite-600">
           Clientes dos sistemas: {lastOk ? `buscados em ${fmtDateTime(lastOk, "pt")}` : "ainda não buscados"}
-          {!centralConfigured() && " · Vitrix, Guía, Agenda e os outros da Central entram quando a chave do Firebase estiver na Vercel"}
+          {centralState() === "missing" && " · Vitrix, Guía, Agenda e os outros da Central entram quando a chave do Firebase estiver na Vercel"}
+          {centralState() === "ok" && " · TORQ e Central Araújo Tech (Vitrix, Guía, Agenda e outros)"}
         </span>
         <span className="ml-auto"><QuickAction tone="ghost" label="Buscar agora" action={syncClientsNow} testId="client-sync-now" /></span>
+        {centralState() === "invalid" && <p className="w-full text-xs text-red-700" data-testid="client-sync-key">A chave do Firebase está na Vercel, mas não deu para ler: confira se copiou o texto inteiro do arquivo .json, do {"{"} até o {"}"}.</p>}
         {syncErr.length > 0 && <p className="w-full text-xs text-red-700" data-testid="client-sync-error">{syncErr.join(" · ")}</p>}
       </div>
 
