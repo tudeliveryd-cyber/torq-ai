@@ -1,78 +1,216 @@
-import subprocess, sys
+import subprocess, re, hashlib, datetime
 from playwright.sync_api import sync_playwright
-BASE="http://localhost:3100"
-def sql(q):
-    r=subprocess.run(["psql","-h","/tmp","-p","5499","-U","postgres","-X","-q","-t","-A","-d","e2e","-c",q],capture_output=True,text=True)
-    if r.returncode: print("SQL ERR",r.stderr); 
-    return r.stdout.strip()
-res=[]
-def record(n,ok,info=""):
-    res.append(ok); print(("PASS " if ok else "FAIL ")+n+("" if ok else f"  [{str(info)[:300]}]"))
-sql("truncate auth.users cascade"); sql("truncate sales_clients cascade")
-def user(email,name):
-    return sql(f"insert into auth.users (email, raw_user_meta_data, encrypted_password) values ('{email}', '{{\"full_name\":\"{name}\"}}', 'senhaforte123') returning id").splitlines()[0]
-adm=user("adm@p32.test","Jean Admin"); sql(f"insert into admins(user_id) values ('{adm}')")
-soc=user("socio@p32.test","Socio Teste"); sql(f"insert into sales_staff(user_id,name) values ('{soc}','Sócio Teste')")
-prod=sql("insert into sales_products(name) values ('Guía de Santa Rita') returning id").splitlines()[0]
-def cli(name,start,due,paid,phone="null",grace=5):
-    i=sql(f"insert into sales_clients(business_name,product_id,plan,amount,start_date,due_day,contact_phone,contact_name,grace_days) values ('{name}','{prod}','Destaque',150000,'{start}',{due},{phone},'Ana Paula',{grace}) returning id").splitlines()[0]
-    for p in paid: sql(f"insert into sales_client_payments(client_id,period,amount) values ('{i}','{p}',150000)")
-    return i
-ok_=cli("Loja Em Dia","2026-11-01",20,["2026-11-01"])
-soon=cli("Loja Vence Logo","2026-11-01",5,["2026-11-01"],"'0982 111 222'")
-gr=cli("Loja Tolerancia","2026-10-01",28,["2026-10-01"])
-blk=cli("Loja Atrasada","2026-10-01",20,["2026-10-01"],"'0982 123 456'")
-def stage(pg,name): 
-    r=pg.locator("[data-testid=client-row]",has_text=name); return r.get_attribute("data-stage") if r.count() else None
+from lib import sql, sql_as, record, new_user, BASE, summary
+from ui_lib import launch, ctx, body, login, mock_mode
+A="Agenda comercial"
+subprocess.run(["bash","/home/claude/torq-ai/tests/e2e/reset.sh"],capture_output=True); mock_mode("ok")
+sql("truncate public.sales_visits, public.sales_reps, public.sales_products, public.sales_deals, public.sales_clients, public.sales_staff cascade")
+adm=new_user("adm@p32.test","Jean Carlos"); sql(f"insert into admins(user_id) values ('{adm}')")
+other=new_user("mec@p32.test","Mecânico")
+py=datetime.datetime.utcnow()-datetime.timedelta(hours=3)
+today=py.strftime("%Y-%m-%d"); tomorrow=(py+datetime.timedelta(days=1)).strftime("%Y-%m-%d"); in2=(py+datetime.timedelta(days=2)).strftime("%Y-%m-%d")
+later=(py+datetime.timedelta(hours=2)).strftime("%H:%M") if py.hour<21 else "23:30"
+SH={}
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome",args=["--no-sandbox"]); c=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True); pg=c.new_page()
-    pg.goto(BASE+"/entrar",wait_until="networkidle"); pg.fill("input[name=email]","adm@p32.test"); pg.fill("input[name=password]","senhaforte123"); pg.click("button[type=submit]:not([aria-label])"); pg.wait_for_timeout(3000)
+    b=launch(p); c=ctx(b,390,844,mobile=True); pg=c.new_page()
+    login(pg,"adm@p32.test",wait=None); pg.wait_for_timeout(2500)
+    # sistemas
+    pg.goto(BASE+"/comercial/sistemas",wait_until="networkidle")
+    pg.fill("input[name=name]","TORQ AI"); pg.fill("input[name=link]","https://torqaiassist.com"); pg.fill("input[name=description]","Orçamentos e IA para oficinas")
+    pg.locator("button:has-text('Cadastrar sistema')").click(); pg.wait_for_timeout(2500)
+    pg.reload(wait_until="networkidle"); pg.locator("[data-testid=product-new]").click()
+    pg.locator("form").first.locator("input[name=name]").fill("VITRIX"); pg.locator("form").first.locator("input[name=link]").fill("javascript:alert(1)")
+    pg.locator("button:has-text('Cadastrar sistema')").click(); pg.wait_for_timeout(2500)
+    pr=sql("select string_agg(name||':'||coalesce(link,'-'),',' order by name) from sales_products").strip()
+    record(A,"Cadastra sistemas; link inseguro não é aceito", pr in ("TORQ AI:https://torqaiassist.com","TORQ AI:https://torqaiassist.com,VITRIX:-"), pr)
+    # vendedores
+    pg.goto(BASE+"/comercial/vendedores",wait_until="networkidle")
+    pg.fill("input[name=name]","Carlos Benítez"); pg.fill("input[name=phone]","0981 000 111")
+    pg.locator("button:has-text('Cadastrar vendedor')").click(); pg.wait_for_timeout(2500); pg.reload(wait_until="networkidle")
+    pg.locator("[data-testid=rep-new]").click(); f=pg.locator("details").first.locator("form")
+    f.locator("input[name=name]").fill("Ana Duarte"); pg.locator("button:has-text('Cadastrar vendedor')").click(); pg.wait_for_timeout(2500)
+    r1=sql("select id from sales_reps where name='Carlos Benítez'").strip(); r2=sql("select id from sales_reps where name='Ana Duarte'").strip()
+    record(A,"Cadastra vendedores", bool(r1 and r2), r1+" "+r2)
+    pg.goto(BASE+"/comercial/vendedores",wait_until="networkidle")
+    card=pg.locator(f"[data-testid=rep-{r1}]"); card.locator("[data-testid=rep-issue-link]").click(); pg.wait_for_timeout(2500)
+    link=card.locator("[data-testid=rep-link]").inner_text().strip()
+    raw=link.rsplit("/v/",1)[-1]
+    h=sql(f"select token_hash from sales_reps where id='{r1}'").strip()
+    record(A,"Gera link; banco guarda só o resumo (não o link)", "/v/" in link and h==hashlib.sha256(raw.encode()).hexdigest() and raw not in sql("select row_to_json(r)::text from sales_reps r"), link[:60])
+    SH["vend"]="/tmp/p32-vendedores.png"; pg.screenshot(path=SH["vend"],full_page=True)
+    pg.goto(BASE+"/comercial/vendedores",wait_until="networkidle")
+    pg.locator(f"[data-testid=rep-{r2}] [data-testid=rep-issue-link]").click(); pg.wait_for_timeout(2500)
+    link2=pg.locator(f"[data-testid=rep-{r2}] [data-testid=rep-link]").inner_text().strip()
+    # visitas
+    pg.goto(BASE+"/comercial/visita/nova",wait_until="networkidle")
+    pg.select_option("select[name=rep_id]",r1); pg.fill("input[name=business_name]","Taller Don Ramón"); pg.fill("input[name=contact_name]","Ramón")
+    pg.fill("input[name=contact_phone]","0985 222 333"); pg.fill("input[name=address]","Av. Santa Rita 1234"); pg.fill("input[name=city]","Santa Rita")
+    pg.fill("input[name=date]",today); pg.fill("input[name=time]",later)
+    pg.locator("label:has-text('TORQ AI') input").check(); pg.fill("textarea[name=instructions]","Mostrar orçamento por link")
+    SH["nova"]="/tmp/p32-nova.png"; pg.screenshot(path=SH["nova"],full_page=True)
+    pg.locator("[data-testid=visit-save]").click(); pg.wait_for_timeout(3500)
+    v1=sql("select id from sales_visits where business_name='Taller Don Ramón'").strip()
+    record(A,"Cria visita e abre o detalhe", bool(v1) and f"/visita/{v1}" in pg.url, pg.url)
+    sql(f"insert into sales_deals (id,rep_id,business_name) values ('00000000-0000-4000-8000-000000000002','{r2}','Visita da Ana')")
+    sql(f"insert into sales_visits (rep_id,deal_id,business_name,scheduled_at) values ('{r2}','00000000-0000-4000-8000-000000000002','Visita da Ana', now()+interval '3 hours')")
+    d1=sql(f"select deal_id from sales_visits where id='{v1}'").strip()
+    record(A,"Visita nova cria a empresa no funil como Novo contato", sql(f"select stage from sales_deals where id='{d1}'").strip()=="new", d1)
+    v2=sql("select id from sales_visits where business_name='Visita da Ana'").strip()
+    pg.goto(BASE+"/comercial",wait_until="networkidle")
+    t=body(pg); record(A,"Agenda do dia mostra as duas visitas", "Taller Don Ramón" in t and "Visita da Ana" in t, t[:300])
+    pg.goto(BASE+f"/comercial?rep={r1}",wait_until="networkidle"); t=body(pg)
+    record(A,"Filtro por vendedor", "Taller Don Ramón" in t and "Visita da Ana" not in t, "")
+    pg.goto(BASE+"/comercial?v=semana",wait_until="networkidle"); record(A,"Vista semana abre", "Taller Don Ramón" in body(pg), "")
+    pg.goto(BASE+"/comercial?v=mes",wait_until="networkidle"); record(A,"Vista mês abre", "Taller Don Ramón" in body(pg), "")
+    SH["agenda"]="/tmp/p32-agenda.png"; pg.goto(BASE+"/comercial",wait_until="networkidle"); pg.screenshot(path=SH["agenda"],full_page=True)
+
+    # vendedor
+    c2=ctx(b,390,844,locale="es-PY",mobile=True); q=c2.new_page()
+    q.goto(link.replace("https://app.torqaiassist.com",BASE).replace("http://localhost:3100",BASE),wait_until="networkidle")
+    t=body(q); record(A,"Vendedor vê a visita de hoje (sem login)", "Taller Don Ramón" in t and "Visita da Ana" not in t, t[:300])
+    SH["hoy"]="/tmp/p32-vend-hoy.png"; q.screenshot(path=SH["hoy"],full_page=True)
+    base_v=q.url.split("?")[0]
+    q.goto(base_v+f"/{v2}",wait_until="networkidle"); t=body(q)
+    record(A,"Vendedor não abre visita de outro vendedor", "Visita da Ana" not in t, t[:150])
+    q.goto(base_v+f"/{v1}",wait_until="networkidle"); t=body(q)
+    record(A,"Detalhe: mapa, ligar, WhatsApp e o que apresentar", "Abrir en el mapa" in t and "TORQ AI" in t and "Mostrar orçamento" in t and q.locator("a[href*='google.com/maps']").count()>=1, t[:400])
+    SH["det"]="/tmp/p32-vend-detalle.png"; q.screenshot(path=SH["det"],full_page=True)
+    # reprograma
+    q.fill("[data-testid=resched-date]",tomorrow); q.fill("[data-testid=resched-time]","10:00"); q.click("[data-testid=resched-submit]"); q.wait_for_timeout(3000)
+    lg=sql(f"select count(*) from sales_visit_log where visit_id='{v1}' and action='rescheduled' and actor='rep'").strip()
+    record(A,"Vendedor reprograma (fica no histórico)", lg=="1" and tomorrow in sql(f"select (scheduled_at at time zone 'America/Asuncion')::text from sales_visits where id='{v1}'"), lg)
+    # tentar reportar sem resumo
+    q.reload(wait_until="networkidle")
+    q.click("[data-testid=outcome-done]"); q.click("[data-testid=interest-high]")
+    q.fill("[data-testid=result-notes]","Le gustó el presupuesto por link. Pidió precio del plan multi.")
+    q.click("[data-testid=follow-toggle]"); q.fill("[data-testid=follow-date]",in2); q.fill("[data-testid=follow-time]","15:30"); q.fill("[data-testid=follow-reason]","Llevar propuesta del plan Multi")
+    SH["rep"]="/tmp/p32-vend-reporte.png"; q.locator("[data-testid=report-form]").screenshot(path=SH["rep"])
+    q.click("[data-testid=report-submit]"); q.wait_for_timeout(3500)
+    st=sql(f"select status||'|'||interest||'|'||(result_notes is not null) from sales_visits where id='{v1}'").strip()
+    nv=sql(f"select id||'|'||parent_id||'|'||root_id||'|'||status||'|'||instructions from sales_visits where parent_id='{v1}'").strip()
+    record(A,"Marca realizada com resumo e interesse", st in ("done|high|true","done|high|t"), st)
+    record(A,"Novo contato vira atividade nova ligada à anterior", nv.count("|")==4 and f"|{v1}|{v1}|scheduled|Llevar propuesta" in nv, nv)
+    v3=nv.split("|")[0]
+    record(A,"Com retorno agendado, etapa vira Retorno programado", sql(f"select stage from sales_deals where id='{d1}'").strip()=="follow_up", sql(f"select stage from sales_deals where id='{d1}'"))
+    record(A,"Mudança de etapa fica no histórico do negócio", sql(f"select count(*) from sales_deal_log where deal_id='{d1}' and to_stage='follow_up'").strip()=="1", "")
+    q.reload(wait_until="networkidle"); t=body(q)
+    record(A,"Detalhe mostra último e próximo contato", q.locator("[data-testid=chain-dates]").count()==1 and "Llevar propuesta" in t, t[:400])
+    q.goto(base_v+f"/{v3}",wait_until="networkidle"); t=body(q)
+    record(A,"Retorno mostra histórico com a visita anterior", "Le gustó el presupuesto" in t, t[:400])
+    SH["ret"]="/tmp/p32-vend-retorno.png"; q.screenshot(path=SH["ret"],full_page=True)
+    # reprogramar de novo o retorno
+    q.fill("[data-testid=resched-date]",in2); q.fill("[data-testid=resched-time]","17:00"); q.click("[data-testid=resched-submit]"); q.wait_for_timeout(3000)
+    record(A,"Pode reprogramar o retorno de novo", sql(f"select count(*) from sales_visit_log where visit_id='{v3}' and action='rescheduled'").strip()=="1", "")
+    q.goto(base_v+"?tab=historial",wait_until="networkidle"); record(A,"Historial do vendedor", "Taller Don Ramón" in body(q), "")
+    q.goto(base_v+"?tab=proximas",wait_until="networkidle"); record(A,"Próximas mostra o retorno", "Taller Don Ramón" in body(q), "")
+    SH["prox"]="/tmp/p32-vend-proximas.png"; q.screenshot(path=SH["prox"],full_page=True)
+    record(A,"Notas da primeira visita não se perdem", "Le gustó" in sql(f"select result_notes from sales_visits where id='{v1}'"), "")
+
+    # admin vê retornos e histórico
+    pg.goto(BASE+"/comercial/retornos",wait_until="networkidle"); t=body(pg)
+    record(A,"Admin vê retornos pendentes", "Taller Don Ramón" in t and "Llevar propuesta" in t, t[:300])
+    SH["retadm"]="/tmp/p32-admin-retornos.png"; pg.screenshot(path=SH["retadm"],full_page=True)
+    pg.goto(BASE+f"/comercial/visita/{v1}",wait_until="networkidle"); t=body(pg)
+    record(A,"Admin vê resultado, notas e histórico", "Le gustó" in t and "Reprogramada" in t and "Novo contato agendado" in t and pg.locator("[data-testid=visit-deal-link]").count()==1, t[:400])
+    SH["detadm"]="/tmp/p32-admin-visita.png"; pg.screenshot(path=SH["detadm"],full_page=True)
+    pg.goto(BASE+f"/comercial?st=done",wait_until="networkidle")
+
+    # vendedor: no retorno, tenta fechar sem confirmar, depois confirma
+    q.goto(base_v+f"/{v3}",wait_until="networkidle")
+    q.click("[data-testid=outcome-done]"); q.click("[data-testid=interest-high]"); q.fill("[data-testid=result-notes]","Mostré la propuesta del plan Multi.")
+    q.check("[data-testid=did-demo]"); q.check("[data-testid=sent-proposal]")
+    q.click("[data-testid=stage-won]"); q.select_option("[data-testid=won-product]", label="TORQ AI"); q.fill("[data-testid=won-plan]","TORQ MULTI"); q.fill("[data-testid=won-amount]","250.000"); q.fill("[data-testid=won-due]","10"); q.fill("[data-testid=install-date]",in2); q.fill("[data-testid=install-time]","14:00"); q.fill("[data-testid=install-notes]","Instalar en la PC del taller y capacitar")
+    q.click("[data-testid=report-submit]"); q.wait_for_timeout(2500)
+    t=body(q)
+    record(A,"Sem 'Contratação confirmada' não registra venda", "Marque “Contratación confirmada”" in t and sql(f"select stage from sales_deals where id='{d1}'").strip()=="follow_up", t[:200])
+    SH["won"]="/tmp/p32-vend-cierre.png"; q.locator("[data-testid=report-form]").screenshot(path=SH["won"])
+    q.check("[data-testid=won-confirm]"); q.click("[data-testid=report-submit]"); q.wait_for_timeout(3500)
+    inst=sql(f"select id||'|'||kind||'|'||status||'|'||instructions from sales_visits where deal_id='{d1}' and kind='install'").strip()
+    record(A,"Venda com instalação agendada vira atividade Instalação", inst.count("|")==3 and "|install|scheduled|Instalar en la PC" in inst, inst)
+    iv=inst.split("|")[0]
+    q.goto(base_v+f"/{iv}",wait_until="networkidle"); t=body(q)
+    record(A,"Instalação aparece para o vendedor sem pedir etapa", "Instalada" in t and q.locator("[data-testid=stage-fields]").count()==0, t[:200])
+    SH["inst"]="/tmp/p32-instalacion.png"; q.screenshot(path=SH["inst"],full_page=True)
+    q.click("[data-testid=outcome-done]"); q.fill("[data-testid=result-notes]","Sistema instalado y dueño capacitado."); q.click("[data-testid=report-submit]"); q.wait_for_timeout(3000)
+    record(A,"Instalação feita marca o negócio como instalado", sql(f"select (installed_at is not null) from sales_deals where id='{d1}'").strip() in ("t","true"), "")
+    w=sql(f"select stage||'|'||(won_at is not null)||'|'||won_plan||'|'||won_amount::bigint||'|'||(won_rep_id='{r1}')||'|'||(proposal_at is not null)||'|'||(demo_at is not null) from sales_deals where id='{d1}'").strip()
+    record(A,"Venda concretada: data, vendedor, plano e valor", w.replace("true","t") in ("won|t|TORQ MULTI|250000|t|t|t",), w)
+    cl=sql(f"select business_name||'|'||due_day||'|'||amount::bigint from sales_clients where deal_id='{d1}'").strip()
+    record(A,"Venda entra na tabela de clientes com vencimento", cl=="Taller Don Ramón|10|250000", cl)
+    q.goto(base_v+"?tab=negocios",wait_until="networkidle"); t=body(q)
+    record(A,"Aba Negocios do vendedor mostra só os dele", "Taller Don Ramón" in t and "Venta concretada" in t and "Visita da Ana" not in t, t[:300])
+    SH["neg"]="/tmp/p32-vend-negocios.png"; q.screenshot(path=SH["neg"],full_page=True)
+
+    # escritório: perder negócio exige motivo; análise exige retorno
+    d2="00000000-0000-4000-8000-000000000002"
+    pg.goto(BASE+f"/comercial/negocio/{d2}",wait_until="networkidle")
+    pg.click("[data-testid=stage-analysis]"); pg.fill("[data-testid=dfollow-date]",in2); pg.fill("[data-testid=dfollow-time]","11:00"); pg.fill("[data-testid=dfollow-reason]","Consulta con el socio"); pg.fill("[data-testid=stage-note]","Está pensando")
+    pg.click("[data-testid=deal-stage-save]"); pg.wait_for_timeout(3000)
+    record(A,"Escritório: Em análise com retorno vira atividade na agenda", sql(f"select stage from sales_deals where id='{d2}'").strip()=="analysis" and sql(f"select count(*) from sales_visits where deal_id='{d2}' and status='scheduled' and instructions='Consulta con el socio'").strip()=="1", "")
+    pg.reload(wait_until="networkidle"); pg.click("[data-testid=stage-lost]"); pg.fill("[data-testid=lost-reason]","Le pareció caro"); pg.click("[data-testid=deal-stage-save]"); pg.wait_for_timeout(3000)
+    record(A,"Perdido com motivo", sql(f"select stage||'|'||lost_reason from sales_deals where id='{d2}'").strip()=="lost|Le pareció caro", "")
+    SH["deal"]="/tmp/p32-admin-negocio.png"; pg.goto(BASE+f"/comercial/negocio/{d1}",wait_until="networkidle"); pg.screenshot(path=SH["deal"],full_page=True)
+    record(A,"Negócio mostra venda e histórico", "Venda concretada" in body(pg) and "Retorno programado" in body(pg), "")
+
+    pg.goto(BASE+"/comercial/funil?p=tudo",wait_until="networkidle"); t=body(pg)
+    record(A,"Funil mostra se a venda já foi instalada", "Instalado em" in t, "")
+    record(A,"Funil: vendas, perdidos, valor e conversão", "Gs. 250.000" in t and pg.locator("[data-testid=col-won] [data-testid=deal-card]").count()==1 and pg.locator("[data-testid=col-lost] [data-testid=deal-card]").count()==1 and "100%" in t and pg.locator("[data-testid='kpi-Conversão geral']").inner_text()=="50%", t[:400])
+    SH["funil"]="/tmp/p32-funil.png"; pg.screenshot(path=SH["funil"],full_page=True)
+    pg.goto(BASE+f"/comercial/funil?p=tudo&rep={r2}",wait_until="networkidle")
+    record(A,"Funil filtra por vendedor", pg.locator("[data-testid=col-won] [data-testid=deal-card]").count()==0 and pg.locator("[data-testid=col-lost] [data-testid=deal-card]").count()==1, "")
+
+    # clientes e vencimentos
     pg.goto(BASE+"/comercial/clientes",wait_until="networkidle")
-    record("Em dia", stage(pg,"Loja Em Dia")=="ok", stage(pg,"Loja Em Dia"))
-    record("Vence em breve", stage(pg,"Loja Vence Logo")=="soon")
-    row=pg.locator("[data-testid=client-row]",has_text="Loja Tolerancia")
-    record("Em tolerância dia 3 de 5", stage(pg,"Loja Tolerancia")=="grace" and "dia 3 de 5" in row.inner_text(), row.inner_text())
-    record("Para bloquear com 11 dias de atraso", stage(pg,"Loja Atrasada")=="to_block" and "11 dia(s)" in pg.locator("[data-testid=client-row]",has_text="Loja Atrasada").inner_text())
-    record("Para bloquear aparece primeiro", pg.locator("[data-testid=client-row]").first.get_attribute("data-stage")=="to_block")
-    record("Contador Para bloquear = 1", "1" in pg.locator("[data-testid='client-kpi-Para bloquear']").inner_text())
-    wa=pg.locator("[data-testid=client-row]",has_text="Loja Atrasada").locator("[data-testid=client-wa]").get_attribute("href") or ""
-    record("Lembrete WhatsApp com número do Paraguai e mensagem de vencido", wa.startswith("https://wa.me/595982123456?text=") and "venci%C3%B3" in wa, wa)
-    record("Botão bloquear só em quem passou da tolerância", pg.locator("[data-testid=client-block]").count()==1)
-    pg.screenshot(path="/tmp/p32-lista.png",full_page=True)
-    pg.locator("[data-testid=client-row]",has_text="Loja Atrasada").locator("[data-testid=client-block]").click(); pg.wait_for_timeout(2500)
-    pg.goto(BASE+"/comercial/clientes",wait_until="networkidle")
-    record("Bloquear marca como bloqueado", stage(pg,"Loja Atrasada")=="blocked" and "por Jean Admin" in pg.locator("[data-testid=client-row]",has_text="Loja Atrasada").inner_text(), pg.locator("[data-testid=client-row]",has_text="Loja Atrasada").inner_text())
-    db=sql(f"select blocked_by||'|'||block_reason from sales_clients where id='{blk}'")
-    record("Banco guarda quem e motivo", db.startswith("Jean Admin|Atrasado 11 dia(s)"), db)
-    record("Histórico registra o bloqueio", sql(f"select count(*) from sales_client_log where client_id='{blk}' and action='blocked'")=="1")
-    pg.goto(BASE+"/comercial/clientes?f=bloqueados",wait_until="networkidle")
-    record("Filtro Bloqueados", pg.locator("[data-testid=client-row]").count()==1)
-    pg.screenshot(path="/tmp/p32-bloqueado.png",full_page=True)
-    pg.locator("[data-testid=client-row]",has_text="Loja Atrasada").locator("[data-testid=client-pay]").click(); pg.wait_for_timeout(2500)
-    pg.goto(BASE+"/comercial/clientes",wait_until="networkidle")
-    record("Pagar novembro desbloqueia sozinho", stage(pg,"Loja Atrasada") in ("ok","soon") and sql(f"select blocked_at is null from sales_clients where id='{blk}'")=="t", stage(pg,"Loja Atrasada"))
-    acts=sql(f"select string_agg(action,',' order by id) from sales_client_log where client_id='{blk}'")
-    record("Histórico: bloqueado, pago, desbloqueado", acts=="blocked,paid,unblocked", acts)
-    # tolerância editável
-    row=pg.locator("[data-testid=client-row]",has_text="Loja Tolerancia"); row.locator("summary").click()
-    row.locator("input[name=grace_days]").fill("2"); row.locator("button[type=submit]").click(); pg.wait_for_timeout(2500)
-    pg.goto(BASE+"/comercial/clientes",wait_until="networkidle")
-    record("Tolerância 2 dias: passa a Para bloquear", stage(pg,"Loja Tolerancia")=="to_block" and sql(f"select grace_days from sales_clients where id='{gr}'")=="2", stage(pg,"Loja Tolerancia"))
-    # cadastro novo com tolerância e id
-    pg.locator("[data-testid=client-new]").click(); f=pg.locator("details",has=pg.locator("[data-testid=client-new]"))
-    f.locator("input[name=business_name]").fill("Barbearia Nova"); f.locator("input[name=grace_days]").fill("3"); f.locator("input[name=external_id]").fill("barbearia-nova"); f.locator("button[type=submit]").click(); pg.wait_for_timeout(2500)
-    record("Cadastro novo salva tolerância e id no sistema", sql("select grace_days||'|'||external_id from sales_clients where business_name='Barbearia Nova'")=="3|barbearia-nova")
-    # desbloquear manual
-    sql(f"update sales_clients set blocked_at=now(), blocked_by='x' where id='{gr}'")
-    pg.goto(BASE+"/comercial/clientes?f=bloqueados",wait_until="networkidle")
-    pg.locator("[data-testid=client-unblock]").click(); pg.wait_for_timeout(2500)
-    record("Desbloquear manual", sql(f"select blocked_at is null from sales_clients where id='{gr}'")=="t")
-    # sócio (só Comercial) vê e usa
-    c2=b.new_context(viewport={"width":390,"height":844},is_mobile=True); q=c2.new_page()
-    q.goto(BASE+"/entrar",wait_until="networkidle"); q.fill("input[name=email]","socio@p32.test"); q.fill("input[name=password]","senhaforte123"); q.click("button[type=submit]:not([aria-label])"); q.wait_for_timeout(3000)
-    q.goto(BASE+"/comercial/clientes",wait_until="networkidle")
-    record("Sócio vê a lista e o histórico", q.locator("[data-testid=client-row]").count()==5 and q.locator("[data-testid=client-history]").count()>=1, q.url)
-    q.locator("[data-testid=client-block]").first.click(); q.wait_for_timeout(2500)
-    record("Sócio consegue bloquear", sql(f"select blocked_by from sales_clients where id='{gr}'") in ("Socio Teste","Sócio Teste"), sql(f"select blocked_by from sales_clients where id='{gr}'"))
+    due1=pg.locator("[data-testid=client-due]").first.inner_text()
+    pg.locator("[data-testid=client-pay]").first.click(); pg.wait_for_timeout(2500); pg.reload(wait_until="networkidle")
+    due2=pg.locator("[data-testid=client-due]").first.inner_text()
+    record(A,"Marcar pago passa para o próximo vencimento", due1!=due2 and sql("select count(*) from sales_client_payments").strip()=="1", due1+" -> "+due2)
+    SH["cli"]="/tmp/p32-clientes.png"; pg.screenshot(path=SH["cli"],full_page=True)
+    pg.locator("[data-testid=client-unpay]").first.click(); pg.wait_for_timeout(2500)
+    record(A,"Desfazer pagamento", sql("select count(*) from sales_client_payments").strip()=="0", "")
+
+    # equipe: sócio com acesso só ao Comercial
+    pg.goto(BASE+"/comercial/equipe",wait_until="networkidle")
+    pg.fill("[data-testid=staff-name]","Sócio Teste"); pg.fill("[data-testid=staff-username]","socio.teste"); pg.fill("[data-testid=staff-password]","socio12345")
+    pg.locator("button:has-text('Criar acesso')").click(); pg.wait_for_timeout(3000)
+    record(A,"Cria acesso do sócio", sql("select count(*) from sales_staff").strip()=="1", body(pg)[:200])
+    c4=ctx(b,390,844,mobile=True); z=c4.new_page(); login(z,"socio.teste","socio12345",wait=None); z.wait_for_timeout(3000)
+    record(A,"Sócio entra direto no Comercial", "/comercial/funil" in z.url and "Taller Don Ramón" in body(z), z.url)
+    SH["socio"]="/tmp/p32-socio.png"; z.screenshot(path=SH["socio"],full_page=True)
+    z.goto(BASE+"/admin",wait_until="networkidle"); record(A,"Sócio não abre o admin", "Visão geral" not in body(z) and "Cobranças" not in body(z), z.url)
+    z.goto(BASE+"/painel",wait_until="networkidle"); record(A,"Sócio não usa o app das oficinas", "/comercial" in z.url, z.url)
+    z.goto(BASE+"/comercial/equipe",wait_until="networkidle"); record(A,"Sócio não gerencia a equipe", "Novo acesso" not in body(z), "")
+    sid=sql("select user_id from sales_staff").strip()
+    rl=sql_as(sid,"select count(*) from sales_deals")[1]
+    rl2=sql_as(sid,"select count(*) from payments")[1]
+    record(A,"Banco: sócio lê o Comercial e não lê cobranças", rl.strip()=="2" and rl2.strip()=="0", rl+" / "+rl2)
+
+    # dados de exemplo
+    pg.goto(BASE+"/comercial/equipe",wait_until="networkidle"); pg.locator("button:has-text('Carregar dados de exemplo')").click(); pg.wait_for_timeout(9000)
+    cnt=sql("select (select count(*) from sales_deals where demo)||'|'||(select count(distinct stage) from sales_deals where demo)||'|'||(select count(*) from sales_clients where demo)||'|'||(select count(*) from sales_reps where demo)||'|'||(select count(*) from sales_deals where demo and coalesce(contact_phone,'')<>'')").strip()
+    record(A,"Dados de exemplo em todas as etapas, sem telefones", cnt=="15|7|3|3|0", cnt)
+    pg.goto(BASE+"/comercial/funil?p=tudo",wait_until="networkidle"); SH["funil_demo"]="/tmp/p32-funil-demo.png"; pg.screenshot(path=SH["funil_demo"],full_page=True)
+    pg.goto(BASE+"/comercial/clientes",wait_until="networkidle"); SH["cli_demo"]="/tmp/p32-clientes-demo.png"; pg.screenshot(path=SH["cli_demo"],full_page=True)
+    pg.goto(BASE+"/comercial/equipe",wait_until="networkidle"); pg.locator("button:has-text('Apagar dados de exemplo')").click(); pg.wait_for_timeout(6000)
+    cnt=sql("select (select count(*) from sales_deals where demo)||'|'||(select count(*) from sales_reps where demo)||'|'||(select count(*) from sales_products where demo)||'|'||(select count(*) from sales_deals)").strip()
+    record(A,"Apagar exemplo mantém os dados reais", cnt=="0|0|0|2", cnt)
+
+    # segurança
+    q.goto(BASE+"/v/abc",wait_until="networkidle"); record(A,"Link inválido é recusado", "Enlace no válido" in body(q), "")
+    pg.goto(BASE+"/comercial/vendedores",wait_until="networkidle")
+    pg.locator(f"[data-testid=rep-{r2}] button:has-text('Cancelar link')").click(); pg.locator(f"[data-testid=rep-{r2}] button:has-text('Confirmar')").click(); pg.wait_for_timeout(2500)
+    q.goto(link2.replace("http://localhost:3100",BASE),wait_until="networkidle"); record(A,"Link cancelado deixa de funcionar", "Enlace no válido" in body(q), "")
+    sql(f"update sales_reps set token_expires_at=now()-interval '1 minute' where id='{r1}'")
+    q.goto(base_v,wait_until="networkidle"); record(A,"Link vencido deixa de funcionar", "Enlace no válido" in body(q), "")
+    sql(f"update sales_reps set token_expires_at=now()+interval '30 days' where id='{r1}'")
+    sql(f"update sales_reps set active=false where id='{r1}'")
+    q.goto(base_v,wait_until="networkidle"); record(A,"Vendedor desativado não acessa", "Enlace no válido" in body(q), "")
+    sql(f"update sales_reps set active=true where id='{r1}'")
+    # mecânico comum não entra no admin nem lê tabelas
+    c3=ctx(b,390,844,mobile=True); m=c3.new_page(); login(m,"mec@p32.test",wait=None); m.wait_for_timeout(2000)
+    m.goto(BASE+"/comercial",wait_until="networkidle"); record(A,"Usuário comum não abre o admin comercial", "/comercial" not in m.url or "Taller Don Ramón" not in body(m), m.url)
+    rls=sql_as(other,"select count(*) from sales_visits")[1]
+    record(A,"Banco: usuário comum não lê visitas (RLS)", rls.strip()=="0", rls)
     b.close()
-print(f"\n{sum(res)}/{len(res)}"); sys.exit(0 if all(res) else 1)
+for k,v in SH.items(): print("SHOT",k,v)
+summary()
