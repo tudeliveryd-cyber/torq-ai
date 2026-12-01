@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSales } from "@/lib/sales-auth";
 import type { AdminState } from "@/app/actions/admin";
+import { billingStatus, chargeStage, todayAsuncion, type SalesClient } from "@/lib/sales";
 
 /* Agenda comercial — ações do administrador (tabelas com acesso só de admin). */
 
@@ -176,15 +177,25 @@ export async function saveClient(_: AdminState, fd: FormData): Promise<AdminStat
     amount: Math.max(0, Math.round(Number(String(fd.get("amount") ?? "").replace(/\D/g, "")) || 0)),
     start_date: start, due_day: dueDay, status, rep_id: uuid.safeParse(rep).success ? rep : null, notes: opt(fd, "notes", 1000), updated_at: new Date().toISOString(),
   };
+  // Migração 26: tolerância e id no sistema (só quando o formulário manda; sem a migração, salva como antes)
+  const extra: Record<string, unknown> = {};
+  if (fd.has("grace_days")) {
+    const g = Number(fd.get("grace_days"));
+    if (!(Number.isInteger(g) && g >= 0 && g <= 30)) return fail("Tolerância entre 0 e 30 dias.");
+    extra.grace_days = g;
+  }
+  if (fd.has("external_id")) extra.external_id = opt(fd, "external_id", 160);
   if (id) {
     if (!uuid.safeParse(id).success) return fail("Cliente inválido.");
-    const { error } = await supabase.from("sales_clients").update(row).eq("id", id);
+    let { error } = await supabase.from("sales_clients").update({ ...row, ...extra }).eq("id", id);
+    if (error && (error.code === "42703" || error.code === "PGRST204") && Object.keys(extra).length) ({ error } = await supabase.from("sales_clients").update(row).eq("id", id));
     if (error) return fail(error.code === "42P01" ? "Falta rodar a migração 24." : "Não foi possível salvar.");
     refresh();
     return { ok: true, message: "Cliente salvo.", clientId: id };
   }
   const dealId = uuid.safeParse(deal).success ? deal : null;
-  const { data, error } = await supabase.from("sales_clients").insert({ ...row, deal_id: dealId }).select("id").single();
+  let { data, error } = await supabase.from("sales_clients").insert({ ...row, ...extra, deal_id: dealId }).select("id").single();
+  if (error && (error.code === "42703" || error.code === "PGRST204") && Object.keys(extra).length) ({ data, error } = await supabase.from("sales_clients").insert({ ...row, deal_id: dealId }).select("id").single());
   if (error || !data) return fail(error?.code === "42P01" ? "Falta rodar a migração 24." : "Não foi possível cadastrar.");
   void who;
   refresh();
@@ -192,23 +203,71 @@ export async function saveClient(_: AdminState, fd: FormData): Promise<AdminStat
 }
 
 const periodOk = (p: string) => /^\d{4}-\d{2}-01$/.test(p);
+const monthPt = (period: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${period}T12:00:00Z`)).replace(".", "");
+type Db = Awaited<ReturnType<typeof requireSales>>["supabase"];
+/** Histórico de cobrança (migração 26). Se a tabela ainda não existe, segue sem registrar. */
+async function clientLog(db: Db, clientId: string, who: string | null, action: "blocked" | "unblocked" | "paid" | "unpaid", detail: string | null) {
+  await db.from("sales_client_log").insert({ client_id: clientId, actor_name: who ? who.slice(0, 120) : null, action, detail: detail ? detail.slice(0, 500) : null });
+}
+
 export async function markClientPaid(clientId: string, period: string): Promise<AdminState> {
-  const { supabase } = await requireSales();
+  const { supabase, name: who } = await requireSales();
   if (!uuid.safeParse(clientId).success || !periodOk(period)) return fail("Dados inválidos.");
-  const { data: c } = await supabase.from("sales_clients").select("amount").eq("id", clientId).maybeSingle();
+  const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
   if (!c) return fail("Cliente não encontrado.");
   const { error } = await supabase.from("sales_client_payments").insert({ client_id: clientId, period, amount: c.amount });
   if (error && error.code !== "23505") return fail("Não foi possível marcar.");
+  await clientLog(supabase, clientId, who, "paid", `${monthPt(period)} · Gs. ${Number(c.amount).toLocaleString("es-PY")}`);
+  // Estava bloqueado e, com este pagamento, saiu do "para bloquear": desbloqueia na hora.
+  let message = "Marcado como pago.";
+  if ((c as SalesClient).blocked_at) {
+    const { data: pays } = await supabase.from("sales_client_payments").select("period").eq("client_id", clientId).limit(2000);
+    const st = billingStatus(c as SalesClient, new Set((pays ?? []).map((p: { period: string }) => p.period)), todayAsuncion());
+    if (chargeStage({ ...(c as SalesClient), blocked_at: null }, st.days).stage !== "to_block") {
+      const { error: e2 } = await supabase.from("sales_clients").update({ blocked_at: null, blocked_by: null, block_reason: null, updated_at: new Date().toISOString() }).eq("id", clientId);
+      if (!e2) {
+        await clientLog(supabase, clientId, who, "unblocked", "Desbloqueado pelo pagamento");
+        message = "Pago e desbloqueado.";
+      }
+    }
+  }
   refresh();
-  return { ok: true, message: "Marcado como pago." };
+  return { ok: true, message };
 }
 export async function unmarkClientPaid(clientId: string, period: string): Promise<AdminState> {
-  const { supabase } = await requireSales();
+  const { supabase, name: who } = await requireSales();
   if (!uuid.safeParse(clientId).success || !periodOk(period)) return fail("Dados inválidos.");
   const { error } = await supabase.from("sales_client_payments").delete().eq("client_id", clientId).eq("period", period);
   if (error) return fail("Não foi possível desfazer.");
+  await clientLog(supabase, clientId, who, "unpaid", monthPt(period));
   refresh();
   return { ok: true, message: "Pagamento desfeito." };
+}
+
+/** Bloqueio por falta de pagamento (Etapa 1: fica registrado no Comercial; o bloqueio no sistema vem na Etapa 3). */
+export async function blockClient(clientId: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(clientId).success) return fail("Dados inválidos.");
+  const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
+  if ((c as SalesClient).blocked_at) return { ok: true, message: "Já estava bloqueado." };
+  const { data: pays } = await supabase.from("sales_client_payments").select("period").eq("client_id", clientId).limit(2000);
+  const st = billingStatus(c as SalesClient, new Set((pays ?? []).map((p: { period: string }) => p.period)), todayAsuncion());
+  const reason = st.days < 0 ? `Atrasado ${-st.days} dia(s) · vencimento de ${monthPt(st.period)}` : "Bloqueado manualmente";
+  const { error } = await supabase.from("sales_clients").update({ blocked_at: new Date().toISOString(), blocked_by: who ? who.slice(0, 120) : null, block_reason: reason.slice(0, 300), updated_at: new Date().toISOString() }).eq("id", clientId);
+  if (error) return fail(error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 26 no Supabase." : "Não foi possível bloquear.");
+  await clientLog(supabase, clientId, who, "blocked", reason);
+  refresh();
+  return { ok: true, message: "Cliente marcado como bloqueado." };
+}
+export async function unblockClient(clientId: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(clientId).success) return fail("Dados inválidos.");
+  const { error } = await supabase.from("sales_clients").update({ blocked_at: null, blocked_by: null, block_reason: null, updated_at: new Date().toISOString() }).eq("id", clientId);
+  if (error) return fail(error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 26 no Supabase." : "Não foi possível desbloquear.");
+  await clientLog(supabase, clientId, who, "unblocked", "Desbloqueado manualmente");
+  refresh();
+  return { ok: true, message: "Cliente desbloqueado." };
 }
 
 /* ---------- Equipe comercial (só o administrador) ---------- */

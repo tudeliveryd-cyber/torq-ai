@@ -5,9 +5,9 @@ import { QuickAction } from "@/components/admin/sales-forms";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
-import { markClientPaid, saveClient, unmarkClientPaid } from "@/app/actions/sales";
-import { billingStatus, todayAsuncion, type SalesClient, type SalesProduct } from "@/lib/sales";
-import { fmtDateShort, fmtGs } from "@/lib/sales-labels";
+import { blockClient, markClientPaid, saveClient, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
+import { billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
+import { fmtDateShort, fmtDateTime, fmtGs } from "@/lib/sales-labels";
 
 export const metadata = { title: "Clientes e vencimentos" };
 export const dynamic = "force-dynamic";
@@ -31,6 +31,10 @@ function ClientFields({ c, products, reps, today }: { c?: SalesClient; products:
         <Field label="Início"><Input type="date" name="start_date" defaultValue={c?.start_date ?? today} required /></Field>
         <Field label="Dia do vencimento"><Input type="number" name="due_day" min={1} max={31} defaultValue={c?.due_day ?? Number(today.slice(8, 10))} required /></Field>
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Tolerância (dias)" hint="Dias depois do vencimento antes de bloquear"><Input type="number" name="grace_days" min={0} max={30} defaultValue={c?.grace_days ?? DEFAULT_GRACE} required /></Field>
+        <Field label="ID no sistema" hint="Ex.: nome na Central ou e-mail no TORQ"><Input name="external_id" defaultValue={c?.external_id ?? ""} maxLength={160} /></Field>
+      </div>
       <Field label="Situação">
         <Select name="status" defaultValue={c?.status ?? "active"}>
           <option value="active">Ativo</option>
@@ -52,47 +56,76 @@ function ClientFields({ c, products, reps, today }: { c?: SalesClient; products:
   );
 }
 
+const FILTERS: [string, string][] = [["todos", "Ativos"], ["bloquear", "Para bloquear"], ["tolerancia", "Em tolerância"], ["vencendo", "Vencem em 7 dias"], ["bloqueados", "Bloqueados"], ["emdia", "Em dia"], ["inativos", "Pausados/cancelados"]];
+const BY_FILTER: Record<string, ChargeStage[]> = { bloquear: ["to_block"], tolerancia: ["grace"], vencendo: ["soon"], bloqueados: ["blocked"], emdia: ["ok"], inativos: ["inactive"] };
+const ORDER: Record<ChargeStage, number> = { to_block: 0, grace: 1, soon: 2, blocked: 3, ok: 4, inactive: 5 };
+const LOG_LABEL: Record<SalesClientLog["action"], string> = { blocked: "Bloqueado", unblocked: "Desbloqueado", paid: "Pago", unpaid: "Pagamento desfeito" };
+
+/** Lembrete por WhatsApp (clientes no Paraguai: mensagem em espanhol). */
+function waReminder(c: SalesClient, due: string, late: number) {
+  const digits = (c.contact_phone ?? "").replace(/\D/g, "");
+  if (digits.length < 8) return null;
+  const phone = digits.startsWith("0") ? `595${digits.slice(1)}` : digits;
+  const d = `${due.slice(8, 10)}/${due.slice(5, 7)}/${due.slice(0, 4)}`;
+  const who = c.contact_name ? ` ${c.contact_name.split(" ")[0]}` : "";
+  const txt = late > 0
+    ? `Hola${who}, te escribimos de Araújo Tech Sistemas. El pago de ${c.business_name}${c.plan ? ` (plan ${c.plan})` : ""} venció el ${d}. ¿Nos avisás cuando lo hagas para que el sistema siga sin cortes? Gracias.`
+    : `Hola${who}, te escribimos de Araújo Tech Sistemas. Te recordamos que el pago de ${c.business_name}${c.plan ? ` (plan ${c.plan})` : ""} vence el ${d}. ¡Gracias!`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(txt)}`;
+}
+
 export default async function Clients({ searchParams }: { searchParams: Promise<{ f?: string; sys?: string }> }) {
   const { supabase } = await requireSales();
   const sp = await searchParams;
-  const f = ["atrasados", "vencendo", "emdia", "inativos"].includes(sp.f ?? "") ? sp.f! : "todos";
-  const [{ data: cs }, { data: pays }, { data: prods }, { data: reps }] = await Promise.all([
+  const f = FILTERS.some(([k]) => k === sp.f) ? sp.f! : "todos";
+  const [{ data: cs }, { data: pays }, { data: prods }, { data: reps }, { data: logs }] = await Promise.all([
     supabase.from("sales_clients").select("*").order("business_name").limit(2000),
     supabase.from("sales_client_payments").select("client_id, period, paid_at").order("period").limit(20000),
     supabase.from("sales_products").select("*").order("sort").order("name"),
     supabase.from("sales_reps").select("id, name").order("name"),
+    // Migração 26: se ainda não foi rodada, vem vazio
+    supabase.from("sales_client_log").select("*").order("created_at", { ascending: false }).limit(3000),
   ]);
   const today = todayAsuncion();
   const products = (prods ?? []) as SalesProduct[];
   const prodName = new Map(products.map((p) => [p.id, p.name]));
   const paid = new Map<string, string[]>();
   for (const p of (pays ?? []) as { client_id: string; period: string }[]) paid.set(p.client_id, [...(paid.get(p.client_id) ?? []), p.period]);
+  const logOf = new Map<string, SalesClientLog[]>();
+  for (const l of (logs ?? []) as SalesClientLog[]) logOf.set(l.client_id, [...(logOf.get(l.client_id) ?? []), l]);
   const all = ((cs ?? []) as SalesClient[]).filter((c) => !sp.sys || c.product_id === sp.sys).map((c) => {
     const list = paid.get(c.id) ?? [];
-    return { c, list, st: billingStatus(c, new Set(list), today) };
+    const st = billingStatus(c, new Set(list), today);
+    return { c, list, st, ch: chargeStage(c, st.days) };
   });
-  const active = all.filter((x) => x.c.status === "active");
-  const late = active.filter((x) => x.st.days < 0);
-  const soon = active.filter((x) => x.st.days >= 0 && x.st.days <= 7);
-  const shown = (f === "atrasados" ? late : f === "vencendo" ? soon : f === "emdia" ? active.filter((x) => x.st.days > 7) : f === "inativos" ? all.filter((x) => x.c.status !== "active") : active).sort((a, b) => a.st.due.localeCompare(b.st.due));
+  const count = (k: ChargeStage) => all.filter((x) => x.ch.stage === k).length;
+  const active = all.filter((x) => x.ch.stage !== "inactive");
+  const shown = (f === "todos" ? active : all.filter((x) => BY_FILTER[f].includes(x.ch.stage))).sort((a, b) => ORDER[a.ch.stage] - ORDER[b.ch.stage] || a.st.due.localeCompare(b.st.due));
   const monthly = active.reduce((s, x) => s + Number(x.c.amount), 0);
   const q = (k: string) => `/comercial/clientes?f=${k}${sp.sys ? `&sys=${sp.sys}` : ""}`;
+  const toBlock = count("to_block");
+  const blocked = count("blocked");
 
   return (
-    <AdminPage title="Clientes e vencimentos" subtitle="Clientes que contrataram. Mostra o próximo vencimento de cada um; marque como pago quando receber.">
+    <AdminPage title="Clientes e vencimentos" subtitle="Clientes que contrataram, de todos os sistemas. Mostra o próximo vencimento, a tolerância e quem já pode ser bloqueado.">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[["Ativos", String(active.length)], ["Receita mensal", fmtGs(monthly)], ["Vencem em 7 dias", String(soon.length)], ["Atrasados", String(late.length)]].map(([l, v]) => (
-          <div key={l} className={clsx("rounded-xl border bg-white p-3.5", l === "Atrasados" && late.length ? "border-red-300" : "border-mist-200")}>
+        {[["Ativos", String(active.length), false], ["Receita mensal", fmtGs(monthly), false], ["Para bloquear", String(toBlock), toBlock > 0], ["Bloqueados", String(blocked), false]].map(([l, v, alert]) => (
+          <div key={String(l)} className={clsx("rounded-xl border bg-white p-3.5", alert ? "border-red-300" : "border-mist-200")} data-testid={`client-kpi-${l}`}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-graphite-500">{l}</p>
-            <p className={clsx("mt-1 text-[clamp(18px,5vw,22px)] font-semibold tabular-nums", l === "Atrasados" && late.length && "text-red-700")}>{v}</p>
+            <p className={clsx("mt-1 text-[clamp(18px,5vw,22px)] font-semibold tabular-nums", alert && "text-red-700")}>{v}</p>
           </div>
         ))}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {[["todos", "Ativos"], ["atrasados", "Atrasados"], ["vencendo", "Vencem em 7 dias"], ["emdia", "Em dia"], ["inativos", "Pausados/cancelados"]].map(([k, l]) => (
-          <Link key={k} href={q(k)} className={clsx("h-9 rounded-full border px-3 text-[13px] font-medium leading-9", f === k ? "border-graphite bg-graphite text-white" : "border-mist-200 bg-white text-graphite-600")}>{l}</Link>
-        ))}
+        {FILTERS.map(([k, l]) => {
+          const n = k === "todos" ? active.length : all.filter((x) => BY_FILTER[k].includes(x.ch.stage)).length;
+          return (
+            <Link key={k} href={q(k)} className={clsx("h-9 rounded-full border px-3 text-[13px] font-medium leading-9", f === k ? "border-graphite bg-graphite text-white" : k === "bloquear" && n ? "border-red-300 bg-white text-red-700" : "border-mist-200 bg-white text-graphite-600")} data-testid={`client-filter-${k}`}>
+              {l} {n ? `(${n})` : ""}
+            </Link>
+          );
+        })}
         <form className="ml-auto flex gap-2">
           <input type="hidden" name="f" value={f} />
           <select name="sys" defaultValue={sp.sys ?? ""} className="h-9 rounded-lg border border-mist-200 bg-white px-2 text-[13px]">
@@ -109,35 +142,57 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       </details>
 
       <div className="space-y-2.5" data-testid="client-list">
-        {shown.map(({ c, list, st }) => {
+        {shown.map(({ c, list, st, ch }) => {
           const lastPaid = list[list.length - 1];
-          const state = c.status !== "active" ? null : st.days < 0 ? "late" : st.days <= 7 ? "soon" : "ok";
+          const wa = ["soon", "grace", "to_block", "blocked"].includes(ch.stage) ? waReminder(c, st.due, ch.late) : null;
+          const hist = logOf.get(c.id) ?? [];
           return (
-            <section key={c.id} className={clsx("rounded-xl border bg-white p-4", state === "late" ? "border-red-300" : state === "soon" ? "border-amber-300" : "border-mist-200")} data-testid="client-row">
+            <section key={c.id} className={clsx("rounded-xl border bg-white p-4", ch.stage === "to_block" || ch.stage === "blocked" ? "border-red-300" : ch.stage === "grace" ? "border-orange-300" : ch.stage === "soon" ? "border-amber-300" : "border-mist-200")} data-testid="client-row" data-stage={ch.stage}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold">{c.business_name}</p>
                   <p className="text-sm text-graphite-600">{[prodName.get(c.product_id ?? ""), c.plan, c.amount ? `${fmtGs(Number(c.amount))}/mês` : null].filter(Boolean).join(" · ")}</p>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {c.status !== "active" ? <Badge>{c.status === "paused" ? "Pausado" : "Cancelado"}</Badge> : state === "late" ? <Badge tone="bad">Atrasado {-st.days} dia(s)</Badge> : state === "soon" ? <Badge tone="warn">{st.days === 0 ? "Vence hoje" : `Vence em ${st.days} dia(s)`}</Badge> : <Badge tone="ok">Em dia</Badge>}
+                <div className="flex flex-wrap gap-1" data-testid="client-badge">
+                  {ch.stage === "inactive" ? <Badge>{c.status === "paused" ? "Pausado" : "Cancelado"}</Badge>
+                    : ch.stage === "blocked" ? <Badge tone="bad">Bloqueado</Badge>
+                    : ch.stage === "to_block" ? <Badge tone="bad">Para bloquear · {ch.late} dia(s) de atraso</Badge>
+                    : ch.stage === "grace" ? <Badge tone="warn">Em tolerância · dia {ch.late} de {ch.grace}</Badge>
+                    : ch.stage === "soon" ? <Badge tone="warn">{st.days === 0 ? "Vence hoje" : `Vence em ${st.days} dia(s)`}</Badge>
+                    : <Badge tone="ok">Em dia</Badge>}
                   {c.demo && <Badge>Exemplo</Badge>}
                 </div>
               </div>
               <p className="mt-2 text-sm" data-testid="client-due">
-                Vence todo dia {c.due_day} · próximo em aberto: <b>{fmtDateShort(`${st.due}T12:00:00-03:00`, "pt")}</b> ({monthLabel(st.period)})
+                Vence todo dia {c.due_day} · próximo em aberto: <b>{fmtDateShort(`${st.due}T12:00:00-03:00`, "pt")}</b> ({monthLabel(st.period)}) · tolerância de {ch.grace} dia(s)
                 {st.openMonths > 1 && <span className="text-red-700"> · {st.openMonths} meses em aberto</span>}
               </p>
+              {ch.stage === "blocked" && (
+                <p className="mt-1 text-sm text-red-700" data-testid="client-blocked-info">
+                  Bloqueado {c.blocked_at ? `em ${fmtDateTime(c.blocked_at, "pt")}` : ""}{c.blocked_by ? ` por ${c.blocked_by}` : ""}{c.block_reason ? ` · ${c.block_reason}` : ""}.
+                  <span className="block text-xs text-graphite-500">Por enquanto o bloqueio fica só registrado aqui: bloqueie também no sistema do cliente.</span>
+                </p>
+              )}
               {c.status === "active" && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <QuickAction label={`Marcar pago ${monthLabel(st.period)}`} action={markClientPaid.bind(null, c.id, st.period)} testId="client-pay" />
+                  {ch.stage === "to_block" && <QuickAction label="Bloquear" action={blockClient.bind(null, c.id)} testId="client-block" />}
+                  {ch.stage === "blocked" && <QuickAction tone="ghost" label="Desbloquear" action={unblockClient.bind(null, c.id)} testId="client-unblock" />}
+                  {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3 text-sm font-medium" data-testid="client-wa">Lembrar por WhatsApp</a>}
                   {lastPaid && <QuickAction tone="ghost" label={`Desfazer pago ${monthLabel(lastPaid)}`} action={unmarkClientPaid.bind(null, c.id, lastPaid)} testId="client-unpay" />}
                 </div>
               )}
               <details className="mt-2">
-                <summary className="cursor-pointer text-sm text-graphite-600">Editar{c.deal_id ? "" : ""}</summary>
+                <summary className="cursor-pointer text-sm text-graphite-600">Editar e histórico</summary>
                 <div className="mt-3"><AdminForm action={saveClient} submitLabel="Salvar"><ClientFields c={c} products={products} reps={(reps ?? []) as { id: string; name: string }[]} today={today} /></AdminForm></div>
-                {c.deal_id && <Link href={`/comercial/negocio/${c.deal_id}`} className="mt-2 inline-block text-sm text-brand underline">Ver negócio e histórico</Link>}
+                {c.deal_id && <Link href={`/comercial/negocio/${c.deal_id}`} className="mt-2 inline-block text-sm text-brand underline">Ver negócio e histórico de vendas</Link>}
+                {hist.length > 0 && (
+                  <ul className="mt-3 space-y-1 text-sm text-graphite-600" data-testid="client-history">
+                    {hist.slice(0, 12).map((l) => (
+                      <li key={l.id}><b>{LOG_LABEL[l.action]}</b> · {fmtDateTime(l.created_at, "pt")}{l.actor_name ? ` · ${l.actor_name}` : ""}{l.detail ? ` · ${l.detail}` : ""}</li>
+                    ))}
+                  </ul>
+                )}
               </details>
             </section>
           );
