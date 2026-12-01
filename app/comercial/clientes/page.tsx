@@ -5,7 +5,9 @@ import { QuickAction } from "@/components/admin/sales-forms";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
-import { blockClient, markClientPaid, saveClient, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
+import { blockClient, confirmClient, markClientPaid, saveClient, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
+import { centralConfigured, syncAll } from "@/lib/connectors";
+import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
 import { fmtDateShort, fmtDateTime, fmtGs } from "@/lib/sales-labels";
 
@@ -33,8 +35,9 @@ function ClientFields({ c, products, reps, today }: { c?: SalesClient; products:
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Tolerância (dias)" hint="Dias depois do vencimento antes de bloquear"><Input type="number" name="grace_days" min={0} max={30} defaultValue={c?.grace_days ?? DEFAULT_GRACE} required /></Field>
-        <Field label="ID no sistema" hint="Ex.: nome na Central ou e-mail no TORQ"><Input name="external_id" defaultValue={c?.external_id ?? ""} maxLength={160} /></Field>
+        <Field label="Primeiro vencimento" hint="Opcional. Para dar dias grátis até esse dia"><Input type="date" name="first_due" defaultValue={c?.first_due ?? ""} /></Field>
       </div>
+      <Field label="ID no sistema" hint="Preenchido sozinho quando o cliente vem de um sistema"><Input name="external_id" defaultValue={c?.external_id ?? ""} maxLength={160} /></Field>
       <Field label="Situação">
         <Select name="status" defaultValue={c?.status ?? "active"}>
           <option value="active">Ativo</option>
@@ -77,14 +80,25 @@ function waReminder(c: SalesClient, due: string, late: number) {
 export default async function Clients({ searchParams }: { searchParams: Promise<{ f?: string; sys?: string }> }) {
   const { supabase } = await requireSales();
   const sp = await searchParams;
+  // Traz sozinho os clientes novos de todos os sistemas (no máximo a cada 10 minutos)
+  let syncErr: string[] = [];
+  let syncedNow: string | null = null;
+  try {
+    const r = await syncAll(supabase);
+    syncErr = r.errors;
+    if (!r.skipped && r.found) syncedNow = new Date().toISOString();
+  } catch (e) {
+    syncErr = [e instanceof Error ? e.message : "Erro ao buscar os clientes dos sistemas"];
+  }
   const f = FILTERS.some(([k]) => k === sp.f) ? sp.f! : "todos";
-  const [{ data: cs }, { data: pays }, { data: prods }, { data: reps }, { data: logs }] = await Promise.all([
+  const [{ data: cs }, { data: pays }, { data: prods }, { data: reps }, { data: logs }, { data: syncs }] = await Promise.all([
     supabase.from("sales_clients").select("*").order("business_name").limit(2000),
     supabase.from("sales_client_payments").select("client_id, period, paid_at").order("period").limit(20000),
     supabase.from("sales_products").select("*").order("sort").order("name"),
     supabase.from("sales_reps").select("id, name").order("name"),
     // Migração 26: se ainda não foi rodada, vem vazio
     supabase.from("sales_client_log").select("*").order("created_at", { ascending: false }).limit(3000),
+    supabase.from("sales_sync").select("*"),
   ]);
   const today = todayAsuncion();
   const products = (prods ?? []) as SalesProduct[];
@@ -103,6 +117,9 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const shown = (f === "todos" ? active : all.filter((x) => BY_FILTER[f].includes(x.ch.stage))).sort((a, b) => ORDER[a.ch.stage] - ORDER[b.ch.stage] || a.st.due.localeCompare(b.st.due));
   const monthly = active.reduce((s, x) => s + Number(x.c.amount), 0);
   const q = (k: string) => `/comercial/clientes?f=${k}${sp.sys ? `&sys=${sp.sys}` : ""}`;
+  const review = ((cs ?? []) as SalesClient[]).filter((c) => c.needs_review && c.status === "active").sort((a, b) => String(b.registered_at ?? "").localeCompare(String(a.registered_at ?? "")));
+  const lastSync = ((syncs ?? []) as { connector: string; last_ok: string | null; last_error: string | null }[]);
+  const lastOk = (lastSync.map((s) => s.last_ok).filter(Boolean).sort().pop() as string | undefined) ?? syncedNow ?? undefined;
   const toBlock = count("to_block");
   const blocked = count("blocked");
 
@@ -136,6 +153,40 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         </form>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-mist-200 bg-white p-3 text-sm" data-testid="client-sync">
+        <span className="text-graphite-600">
+          Clientes dos sistemas: {lastOk ? `buscados em ${fmtDateTime(lastOk, "pt")}` : "ainda não buscados"}
+          {!centralConfigured() && " · Vitrix, Guía, Agenda e os outros da Central entram quando a chave do Firebase estiver na Vercel"}
+        </span>
+        <span className="ml-auto"><QuickAction tone="ghost" label="Buscar agora" action={syncClientsNow} testId="client-sync-now" /></span>
+        {syncErr.length > 0 && <p className="w-full text-xs text-red-700" data-testid="client-sync-error">{syncErr.join(" · ")}</p>}
+      </div>
+
+      {review.length > 0 && (
+        <section className="space-y-2.5 rounded-xl border border-brand/40 bg-white p-4" data-testid="client-review">
+          <h2 className="font-semibold">Novos clientes dos sistemas: confirme o valor ({review.length})</h2>
+          <p className="text-sm text-graphite-600">Apareceram sozinhos. Confira o valor, o dia de vencimento e o primeiro vencimento (os dias até ele ficam grátis).</p>
+          {review.map((c) => (
+            <div key={c.id} className="rounded-lg border border-mist-200 p-3" data-testid="client-review-row">
+              <p className="font-semibold">{c.business_name}</p>
+              <p className="text-sm text-graphite-600">
+                {[isConnector(c.source) ? CONNECTOR_LABEL[c.source] : prodName.get(c.product_id ?? ""), c.plan, c.registered_at ? `cadastrado em ${fmtDateShort(c.registered_at, "pt")}` : null].filter(Boolean).join(" · ")}
+              </p>
+              <div className="mt-2">
+                <AdminForm action={confirmClient} submitLabel="Confirmar">
+                  <input type="hidden" name="id" value={c.id} />
+                  <div className="grid grid-cols-3 gap-2">
+                    <Field label="Valor (Gs.)"><Input name="amount" inputMode="numeric" defaultValue={Number(c.amount) > 0 ? String(c.amount) : ""} required maxLength={14} /></Field>
+                    <Field label="Dia venc."><Input type="number" name="due_day" min={1} max={31} defaultValue={c.due_day} required /></Field>
+                    <Field label="1º venc."><Input type="date" name="first_due" defaultValue={c.first_due ?? ""} required /></Field>
+                  </div>
+                </AdminForm>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
       <details className="rounded-xl border border-mist-200 bg-white p-4">
         <summary className="cursor-pointer text-sm font-semibold" data-testid="client-new">Cadastrar cliente (ex.: quem já anuncia na Guía)</summary>
         <div className="mt-4"><AdminForm action={saveClient} submitLabel="Cadastrar cliente"><ClientFields products={products} reps={(reps ?? []) as { id: string; name: string }[]} today={today} /></AdminForm></div>
@@ -160,6 +211,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                     : ch.stage === "grace" ? <Badge tone="warn">Em tolerância · dia {ch.late} de {ch.grace}</Badge>
                     : ch.stage === "soon" ? <Badge tone="warn">{st.days === 0 ? "Vence hoje" : `Vence em ${st.days} dia(s)`}</Badge>
                     : <Badge tone="ok">Em dia</Badge>}
+                  {c.needs_review && <Badge tone="brand">Falta confirmar</Badge>}
                   {c.demo && <Badge>Exemplo</Badge>}
                 </div>
               </div>

@@ -5,6 +5,7 @@ import { requireSales } from "@/lib/sales-auth";
 import { saveProduct } from "@/app/actions/sales";
 import type { SalesProduct } from "@/lib/sales";
 import { deckForProduct } from "@/lib/presentations";
+import { CONNECTORS, CONNECTOR_LABEL } from "@/lib/connectors/types";
 
 export const metadata = { title: "Sistemas para apresentar" };
 export const dynamic = "force-dynamic";
@@ -18,6 +19,12 @@ function ProductFields({ p }: { p?: SalesProduct }) {
         <Input name="link" type="url" defaultValue={p?.link ?? ""} maxLength={500} placeholder="https://" />
       </Field>
       <div className="sm:col-span-2"><Field label="O que destacar"><Input name="description" defaultValue={p?.description ?? ""} maxLength={300} /></Field></div>
+      <Field label="Clientes vêm de" hint="Liga este sistema ao cadastro de clientes dele, para os clientes aparecerem sozinhos em Clientes.">
+        <Select name="connector" defaultValue={(p as (SalesProduct & { connector?: string | null }) | undefined)?.connector ?? ""}>
+          <option value="">Nenhum (só apresentar)</option>
+          {CONNECTORS.map((c) => <option key={c} value={c}>{CONNECTOR_LABEL[c]}</option>)}
+        </Select>
+      </Field>
       <Field label="Ordem"><Input name="sort" type="number" min={0} max={999} defaultValue={p?.sort ?? 0} /></Field>
       <Field label="Situação">
         <Select name="active" defaultValue={p && !p.active ? "off" : "on"}>
