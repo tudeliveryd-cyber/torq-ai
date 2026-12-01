@@ -36,6 +36,8 @@ export interface SalesClient {
   rep_id: string | null; deal_id: string | null; visit_id: string | null; notes: string | null; demo: boolean; created_at: string;
   // Migração 26 (cobrança): podem faltar se a migração ainda não foi rodada.
   grace_days?: number | null; external_id?: string | null; blocked_at?: string | null; blocked_by?: string | null; block_reason?: string | null;
+  // Migração 27 (conectores): sistema de origem, data de cadastro lá, primeiro vencimento e "falta confirmar o valor".
+  source?: string | null; registered_at?: string | null; first_due?: string | null; needs_review?: boolean | null;
 }
 export interface SalesClientLog { id: number; client_id: string; actor_name: string | null; action: "blocked" | "unblocked" | "paid" | "unpaid"; detail: string | null; created_at: string }
 export interface SalesPayment { id: number; client_id: string; period: string; amount: number; paid_at: string; note: string | null }
@@ -56,16 +58,20 @@ const addMonth = (period: string, n: number) => {
  * Situação de um cliente fechado: primeiro mês sem pagamento (a partir do início do contrato).
  * Devolve o vencimento em aberto, quantos dias faltam (negativo = atrasado) e quantos meses estão em aberto.
  */
-export function billingStatus(c0: Pick<SalesClient, "start_date" | "due_day">, paid0: Set<string>, today: string) {
+export function billingStatus(c0: Pick<SalesClient, "start_date" | "due_day"> & { first_due?: string | null }, paid0: Set<string>, today: string) {
   const c = { ...c0, start_date: String(c0.start_date).slice(0, 10) };
   const paid = new Set([...paid0].map((p) => String(p).slice(0, 10)));
-  // Primeiro vencimento: no mês de início, se o dia ainda não passou; senão, no mês seguinte.
-  let period = `${c.start_date.slice(0, 7)}-01`;
-  if (dueDateOf(period, c.due_day) < c.start_date) period = addMonth(period, 1);
+  // Primeiro vencimento informado (ex.: dias grátis até o dia 5 do mês seguinte): a cobrança começa nele.
+  const firstDue = c0.first_due && /^\d{4}-\d{2}-\d{2}/.test(String(c0.first_due)) ? String(c0.first_due).slice(0, 10) : null;
+  // Senão, primeiro vencimento no mês de início, se o dia ainda não passou; senão, no mês seguinte.
+  let period = firstDue ? `${firstDue.slice(0, 7)}-01` : `${c.start_date.slice(0, 7)}-01`;
+  if (!firstDue && dueDateOf(period, c.due_day) < c.start_date) period = addMonth(period, 1);
+  const firstPeriod = period;
+  const dueOf = (p: string) => (firstDue && p === firstPeriod ? firstDue : dueDateOf(p, c.due_day));
   let open = 0;
   let first: string | null = null;
   for (let i = 0; i < 120; i++) {
-    const due = dueDateOf(period, c.due_day);
+    const due = dueOf(period);
     if (!paid.has(period)) {
       if (!first) first = period;
       if (due <= today) open++;
@@ -75,7 +81,7 @@ export function billingStatus(c0: Pick<SalesClient, "start_date" | "due_day">, p
     period = addMonth(period, 1);
   }
   const p = first ?? period;
-  const due = dueDateOf(p, c.due_day);
+  const due = dueOf(p);
   const days = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
   return { period: p, due, days, openMonths: open };
 }
