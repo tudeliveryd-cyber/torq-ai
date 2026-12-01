@@ -71,10 +71,21 @@ export async function saveProduct(_: AdminState, fd: FormData): Promise<AdminSta
   if (name.length < 2) return fail("Informe o nome do sistema.");
   const linkRaw = opt(fd, "link", 500);
   if (linkRaw && !https(linkRaw)) return fail("O link precisa começar com https://");
-  const row = { name: name.slice(0, 80), description: opt(fd, "description", 300), link: https(linkRaw), active: fd.get("active") !== "off", sort: Number(fd.get("sort")) || 0 };
-  const { error } = uuid.safeParse(id).success
-    ? await supabase.from("sales_products").update(row).eq("id", id)
-    : await supabase.from("sales_products").insert(row);
+  const row: Record<string, unknown> = { name: name.slice(0, 80), description: opt(fd, "description", 300), link: https(linkRaw), active: fd.get("active") !== "off", sort: Number(fd.get("sort")) || 0 };
+  // Migração 27: sistema ligado a um conector (de onde vêm os clientes)
+  if (fd.has("connector")) {
+    const { isConnector } = await import("@/lib/connectors/types");
+    const c = String(fd.get("connector") ?? "");
+    row.connector = isConnector(c) ? c : null;
+  }
+  const save = (r: Record<string, unknown>) => (uuid.safeParse(id).success ? supabase.from("sales_products").update(r).eq("id", id) : supabase.from("sales_products").insert(r));
+  let { error } = await save(row);
+  if (error && (error.code === "42703" || error.code === "PGRST204") && "connector" in row) {
+    const { connector: _c, ...rest } = row;
+    void _c;
+    ({ error } = await save(rest));
+  }
+  if (error?.code === "23505") return fail("Esse conector já está ligado a outro sistema.");
   if (error) return fail(error.code === "42P01" ? "Falta rodar a migração 24 no Supabase." : "Não foi possível salvar o sistema.");
   refresh();
   return { ok: true, message: "Sistema salvo." };
@@ -185,6 +196,14 @@ export async function saveClient(_: AdminState, fd: FormData): Promise<AdminStat
     extra.grace_days = g;
   }
   if (fd.has("external_id")) extra.external_id = opt(fd, "external_id", 160);
+  // Migração 27: primeiro vencimento (dias grátis) e, ao salvar, o cliente deixa de estar "falta confirmar"
+  if (fd.has("first_due")) {
+    const fdue = String(fd.get("first_due") ?? "");
+    if (fdue && !/^\d{4}-\d{2}-\d{2}$/.test(fdue)) return fail("Primeiro vencimento inválido.");
+    if (fdue && fdue < start) return fail("O primeiro vencimento não pode ser antes do início.");
+    extra.first_due = fdue || null;
+    extra.needs_review = false;
+  }
   if (id) {
     if (!uuid.safeParse(id).success) return fail("Cliente inválido.");
     let { error } = await supabase.from("sales_clients").update({ ...row, ...extra }).eq("id", id);
@@ -268,6 +287,39 @@ export async function unblockClient(clientId: string): Promise<AdminState> {
   await clientLog(supabase, clientId, who, "unblocked", "Desbloqueado manualmente");
   refresh();
   return { ok: true, message: "Cliente desbloqueado." };
+}
+
+/* ---------- Clientes de todos os sistemas (conectores) ---------- */
+export async function syncClientsNow(): Promise<AdminState> {
+  const { supabase } = await requireSales();
+  const { syncAll } = await import("@/lib/connectors");
+  const r = await syncAll(supabase, { force: true });
+  refresh();
+  if (r.errors.length && !r.found) return fail(r.errors.join(" · "));
+  const parts = [`${r.found} cliente(s) nos sistemas`, `${r.added} novo(s) no Comercial`];
+  if (r.linked) parts.push(`${r.linked} ligado(s) a quem já estava aqui`);
+  return { ok: true, message: parts.join(" · ") + (r.errors.length ? ` · Aviso: ${r.errors.join(" · ")}` : "") };
+}
+
+/** Confirma um cliente que veio de um sistema: valor, dia de vencimento e primeiro vencimento. */
+export async function confirmClient(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase } = await requireSales();
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return fail("Cliente inválido.");
+  const amount = Math.max(0, Math.round(Number(String(fd.get("amount") ?? "").replace(/\D/g, "")) || 0));
+  if (!amount) return fail("Informe o valor mensal.");
+  const dueDay = Number(fd.get("due_day"));
+  if (!(dueDay >= 1 && dueDay <= 31)) return fail("Dia de vencimento entre 1 e 31.");
+  const fdue = String(fd.get("first_due") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fdue)) return fail("Informe o primeiro vencimento.");
+  const { data: c } = await supabase.from("sales_clients").select("start_date").eq("id", id).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
+  const row: Record<string, unknown> = { amount, due_day: dueDay, first_due: fdue, needs_review: false, updated_at: new Date().toISOString() };
+  if (fdue < String(c.start_date)) row.start_date = fdue;
+  const { error } = await supabase.from("sales_clients").update(row).eq("id", id);
+  if (error) return fail(error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 27 no Supabase." : "Não foi possível confirmar.");
+  refresh();
+  return { ok: true, message: "Cliente confirmado." };
 }
 
 /* ---------- Equipe comercial (só o administrador) ---------- */

@@ -14,7 +14,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
   const { supabase, isAdmin, name } = await requireSales();
   const [{ data: open }, { data: clients }] = await Promise.all([
     supabase.from("sales_visits").select("parent_id, kind").eq("status", "scheduled").limit(2000),
-    supabase.from("sales_clients").select("id, start_date, due_day").eq("status", "active").limit(2000),
+    supabase.from("sales_clients").select("*").eq("status", "active").limit(2000),
   ]);
   const pending = (open ?? []).filter((r: { parent_id: string | null; kind: string }) => r.parent_id && r.kind !== "install").length;
   // Clientes com vencimento em aberto até hoje (atrasados ou vencendo hoje)
@@ -25,7 +25,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
     const paid = new Map<string, Set<string>>();
     for (const p of (pays ?? []) as { client_id: string; period: string }[]) (paid.get(p.client_id) ?? paid.set(p.client_id, new Set()).get(p.client_id)!).add(p.period);
     const today = todayAsuncion();
-    late = (clients as { id: string; start_date: string; due_day: number }[]).filter((c) => billingStatus(c, paid.get(c.id) ?? new Set(), today).days <= 0).length;
+    late = (clients as { id: string; start_date: string; due_day: number; first_due?: string | null }[]).filter((c) => billingStatus(c, paid.get(c.id) ?? new Set(), today).days <= 0).length;
   }
   return (
     <div className="min-h-dvh bg-mist pb-16">
