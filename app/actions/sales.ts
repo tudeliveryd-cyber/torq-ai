@@ -92,7 +92,7 @@ export async function saveVisit(_: AdminState, fd: FormData): Promise<AdminState
   if (!when) return fail("Informe a data e a hora.");
   const mapsRaw = opt(fd, "maps_url", 500);
   if (mapsRaw && !https(mapsRaw)) return fail("O link do mapa precisa começar com https://");
-  const kind = ["visit", "call", "whatsapp"].includes(String(fd.get("kind"))) ? String(fd.get("kind")) : "visit";
+  const kind = (await import("@/lib/sales")).kindOf(fd.get("kind"));
   const products = fd.getAll("product_ids").map(String).filter((x) => uuid.safeParse(x).success);
   const row = {
     rep_id: rep, kind, business_name: business.slice(0, 160), contact_name: opt(fd, "contact_name", 120), contact_phone: opt(fd, "contact_phone", 30),
@@ -265,7 +265,7 @@ export async function changeDealStage(_: AdminState, fd: FormData): Promise<Admi
   if (!uuid.safeParse(id).success) return fail("Negócio inválido.");
   const { data: deal } = await supabase.from("sales_deals").select("*").eq("id", id).maybeSingle();
   if (!deal) return fail("Negócio não encontrado.");
-  const { parseStageInput, applyStage, createFollowUp } = await import("@/lib/sales-deal");
+  const { parseStageInput, applyStage, createFollowUp, parseInstall } = await import("@/lib/sales-deal");
   const { asuncionInstant } = await import("@/lib/sales");
   const input = parseStageInput(fd);
   if (!input) return fail("Escolha a etapa.");
@@ -274,16 +274,25 @@ export async function changeDealStage(_: AdminState, fd: FormData): Promise<Admi
   if (followAt && new Date(followAt).getTime() < Date.now() - 60e3) return fail("O retorno precisa ser numa data futura.");
   const { data: openFollow } = await supabase.from("sales_visits").select("id").eq("deal_id", id).eq("status", "scheduled").limit(1);
   input.hasFollowUp = !!followAt || (openFollow ?? []).length > 0;
+  const install = input.stage === "won" ? parseInstall(fd, "pt") : null;
+  if (install && "error" in install) return fail(install.error);
   const actor = { kind: "admin" as const, name, lang: "pt" as const };
   const err = await applyStage(supabase, deal, input, actor);
   if (err) return fail(err);
   if (followAt) {
     const rep = (deal.rep_id as string | null) ?? String(fd.get("rep_id") ?? "");
     if (!uuid.safeParse(rep).success) return fail("Etapa salva, mas o negócio não tem vendedor para o retorno.");
-    const kind = ["visit", "call", "whatsapp"].includes(String(fd.get("follow_kind"))) ? String(fd.get("follow_kind")) : "visit";
+    const kind = (await import("@/lib/sales")).kindOf(fd.get("follow_kind"));
     const { data: lastV } = await supabase.from("sales_visits").select("*").eq("deal_id", id).neq("status", "scheduled").order("scheduled_at", { ascending: false }).limit(1).maybeSingle();
     const ok = await createFollowUp(supabase, deal, lastV ?? null, { when: followAt, kind, reason: opt(fd, "follow_reason", 1000), repId: rep }, actor);
     if (!ok) return fail("Etapa salva, mas não foi possível agendar o retorno.");
+  }
+  if (install && !("error" in install)) {
+    const rep = (deal.rep_id as string | null) ?? "";
+    if (!uuid.safeParse(rep).success) return fail("Venda salva, mas o negócio não tem vendedor para a instalação.");
+    const { data: lastV2 } = await supabase.from("sales_visits").select("*").eq("deal_id", id).neq("status", "scheduled").order("scheduled_at", { ascending: false }).limit(1).maybeSingle();
+    const ok = await createFollowUp(supabase, { ...deal, stage: "won" }, lastV2 ?? null, { when: install.when, kind: "install", reason: install.notes ?? "Instalação", repId: rep }, actor);
+    if (!ok) return fail("Venda salva, mas não foi possível agendar a instalação.");
   }
   refresh();
   return { ok: true, message: "Etapa atualizada." };

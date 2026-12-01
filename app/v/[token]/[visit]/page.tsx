@@ -39,7 +39,7 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={statusTone(v.status)}>{STATUS.es[v.status]}</Badge>
           <Badge>{KIND.es[v.kind]}</Badge>
-          {v.parent_id && <Badge tone="brand">Retorno</Badge>}
+          {v.parent_id && v.kind !== "install" && <Badge tone="brand">Retorno</Badge>}
           {deal && <span data-testid="deal-stage"><Badge tone={stageTone(deal.stage)}>{STAGE.es[deal.stage]}</Badge></span>}
         </div>
         <h1 className="h-display mt-3 text-[22px] leading-tight" data-testid="visit-title">{v.business_name}</h1>
@@ -77,7 +77,7 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
 
       {(products.length > 0 || v.instructions) && (
         <section className="rounded-2xl border border-mist-200 bg-white p-5" data-testid="present">
-          <h2 className="font-semibold">Qué presentar</h2>
+          <h2 className="font-semibold">{v.kind === "install" ? "Qué instalar" : "Qué presentar"}</h2>
           {v.instructions && <p className="mt-2 whitespace-pre-line rounded-xl bg-amber-50 px-3 py-2.5 text-[14px] text-amber-900">{v.instructions}</p>}
           <ul className="mt-3 space-y-2">
             {products.map((p) => (
@@ -111,7 +111,7 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
             </p>
           )}
           <div className="mt-4">
-            <ReportForm token={token} visit={v.id} minDate={today} defaults={{ interest: v.interest, notes: v.result_notes }} dealStage={deal?.stage ?? null} products={data.products.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))} />
+            <ReportForm token={token} visit={v.id} minDate={today} defaults={{ interest: v.interest, notes: v.result_notes }} dealStage={deal?.stage ?? null} install={v.kind === "install"} products={data.products.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))} />
           </div>
         </section>
       )}

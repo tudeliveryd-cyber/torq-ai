@@ -1,10 +1,10 @@
 import clsx from "clsx";
-import { ChevronRight, MapPin, MessageCircle, Phone, Users } from "lucide-react";
+import { ChevronRight, MapPin, MessageCircle, Phone, Users, Wrench } from "lucide-react";
 import Link from "next/link";
 import type { SalesVisit } from "@/lib/sales";
 import { KIND, STATUS, fmtTime } from "@/lib/sales-labels";
 
-const ICON = { visit: Users, call: Phone, whatsapp: MessageCircle };
+const ICON = { visit: Users, call: Phone, whatsapp: MessageCircle, install: Wrench };
 
 /** Cartão de uma atividade na agenda do vendedor. */
 export function RepVisitCard({ v, token, overdue, last, showDate }: { v: SalesVisit; token: string; overdue?: boolean; last?: string | null; showDate?: string }) {
@@ -12,7 +12,7 @@ export function RepVisitCard({ v, token, overdue, last, showDate }: { v: SalesVi
   return (
     <Link
       href={`/v/${token}/${v.id}`}
-      className={clsx("flex items-center gap-3 rounded-2xl border bg-white p-4 active:bg-mist", overdue ? "border-red-300" : "border-mist-200")}
+      className={clsx("flex items-center gap-3 rounded-2xl border p-4 active:bg-mist", overdue ? "border-red-300 bg-white" : v.kind === "install" ? "border-emerald-600/40 bg-emerald-50/60" : "border-mist-200 bg-white")}
       data-testid="rep-visit"
     >
       <div className="flex w-14 shrink-0 flex-col items-center">
@@ -31,7 +31,8 @@ export function RepVisitCard({ v, token, overdue, last, showDate }: { v: SalesVi
             </>
           )}
         </p>
-        {v.parent_id && <p className="mt-1 text-[12px] font-medium text-brand">Retorno{last ? ` · último contacto ${last}` : ""}</p>}
+        {v.kind === "install" && <p className="mt-1 text-[12px] font-semibold text-emerald-800">Instalación de cliente que ya contrató</p>}
+        {v.parent_id && v.kind !== "install" && <p className="mt-1 text-[12px] font-medium text-brand">Retorno{last ? ` · último contacto ${last}` : ""}</p>}
         {overdue && <p className="mt-1 text-[12px] font-medium text-red-700">Atrasada: registre cómo fue o reprograme</p>}
         {v.status !== "scheduled" && <p className="mt-1 text-[12px] text-graphite-500">{STATUS.es[v.status]}</p>}
       </div>

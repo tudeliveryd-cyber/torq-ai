@@ -7,7 +7,7 @@ import { adminClient } from "@/lib/supabase/admin";
 export interface SalesRep { id: string; name: string; phone: string | null; notes: string | null; active: boolean; token_hash: string | null; token_expires_at: string | null; created_at: string }
 export interface SalesProduct { id: string; name: string; description: string | null; link: string | null; active: boolean; sort: number; demo?: boolean }
 export interface SalesVisit {
-  id: string; rep_id: string; parent_id: string | null; root_id: string | null; kind: "visit" | "call" | "whatsapp";
+  id: string; rep_id: string; parent_id: string | null; root_id: string | null; kind: "visit" | "call" | "whatsapp" | "install";
   business_name: string; contact_name: string | null; contact_phone: string | null; address: string | null; city: string | null; maps_url: string | null;
   scheduled_at: string; product_ids: string[]; instructions: string | null;
   status: "scheduled" | "done" | "not_done" | "canceled"; interest: "high" | "medium" | "low" | "none" | null; result_notes: string | null;
@@ -16,13 +16,17 @@ export interface SalesVisit {
 }
 export interface SalesLog { id: number; visit_id: string; actor: "admin" | "rep"; actor_name: string | null; action: string; detail: string | null; created_at: string }
 
+/** Tipos de atividade aceitos nos formulários. */
+export const KINDS = ["visit", "call", "whatsapp", "install"] as const;
+export const kindOf = (v: unknown) => ((KINDS as readonly string[]).includes(String(v)) ? String(v) : "visit");
+
 export const STAGES = ["new", "visited", "negotiating", "analysis", "follow_up", "won", "lost"] as const;
 export type Stage = (typeof STAGES)[number];
 export interface SalesDeal {
   id: string; rep_id: string | null; business_name: string; contact_name: string | null; contact_phone: string | null; address: string | null; city: string | null;
   maps_url: string | null; stage: Stage; stage_changed_at: string; product_ids: string[]; notes: string | null; demo_at: string | null; proposal_at: string | null;
   won_at: string | null; won_rep_id: string | null; won_product_id: string | null; won_plan: string | null; won_amount: number | null;
-  lost_at: string | null; lost_reason: string | null; demo: boolean; created_at: string; updated_at: string;
+  lost_at: string | null; lost_reason: string | null; installed_at?: string | null; demo: boolean; created_at: string; updated_at: string;
 }
 export interface SalesDealLog { id: number; deal_id: string; visit_id: string | null; actor: "admin" | "rep"; actor_name: string | null; from_stage: string | null; to_stage: string | null; detail: string | null; created_at: string }
 

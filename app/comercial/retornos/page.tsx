@@ -13,7 +13,7 @@ export default async function SalesReturns({ searchParams }: { searchParams: Pro
   let q = supabase.from("sales_visits").select("*").eq("status", "scheduled").order("scheduled_at").limit(1000);
   if (rep) q = q.eq("rep_id", rep);
   const [{ data }, { data: reps }] = await Promise.all([q, supabase.from("sales_reps").select("id, name").order("name")]);
-  const rows = ((data ?? []) as SalesVisit[]).filter((v) => v.parent_id);
+  const rows = ((data ?? []) as SalesVisit[]).filter((v) => v.parent_id && v.kind !== "install");
   const parents = rows.length ? (((await supabase.from("sales_visits").select("id, scheduled_at, reported_at, interest").in("id", rows.map((r) => r.parent_id!))).data ?? []) as Pick<SalesVisit, "id" | "scheduled_at" | "reported_at" | "interest">[]) : [];
   const parentOf = new Map(parents.map((p) => [p.id, p]));
   const repName = new Map(((reps ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
