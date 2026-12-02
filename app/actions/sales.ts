@@ -290,8 +290,25 @@ const periodOk = (p: string) => /^\d{4}-\d{2}-01$/.test(p);
 const monthPt = (period: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${period}T12:00:00Z`)).replace(".", "");
 type Db = Awaited<ReturnType<typeof requireSales>>["supabase"];
 /** Histórico de cobrança (migração 26). Se a tabela ainda não existe, segue sem registrar. */
-async function clientLog(db: Db, clientId: string, who: string | null, action: "blocked" | "unblocked" | "paid" | "unpaid", detail: string | null) {
+async function clientLog(db: Db, clientId: string, who: string | null, action: "blocked" | "unblocked" | "paid" | "unpaid" | "system_blocked" | "system_unblocked" | "system_error", detail: string | null) {
   await db.from("sales_client_log").insert({ client_id: clientId, actor_name: who ? who.slice(0, 120) : null, action, detail: detail ? detail.slice(0, 500) : null });
+}
+
+
+/** Etapa 3: leva o bloqueio/liberação para o sistema do cliente e guarda o resultado (migração 28). */
+async function applyInSystem(db: Db, c: SalesClient, blocked: boolean, who: string | null): Promise<string | null> {
+  const { setBlockedInSystem } = await import("@/lib/connectors/block");
+  const r = await setBlockedInSystem(c, blocked);
+  if (!r) return null;
+  const at = new Date().toISOString();
+  if (r.ok) {
+    await db.from("sales_clients").update({ sync_state: "ok", sync_error: null, sync_at: at, ...(r.linkRef ? { link_ref: r.linkRef } : {}) }).eq("id", c.id);
+    await clientLog(db, c.id, who, blocked ? "system_blocked" : "system_unblocked", blocked ? `Bloqueado no ${r.label}` : `Liberado no ${r.label}`);
+    return null;
+  }
+  await db.from("sales_clients").update({ sync_state: "error", sync_error: r.error.slice(0, 300), sync_at: at }).eq("id", c.id);
+  await clientLog(db, c.id, who, "system_error", r.error);
+  return r.error;
 }
 
 export async function markClientPaid(clientId: string, period: string): Promise<AdminState> {
@@ -311,7 +328,8 @@ export async function markClientPaid(clientId: string, period: string): Promise<
       const { error: e2 } = await supabase.from("sales_clients").update({ blocked_at: null, blocked_by: null, block_reason: null, updated_at: new Date().toISOString() }).eq("id", clientId);
       if (!e2) {
         await clientLog(supabase, clientId, who, "unblocked", "Desbloqueado pelo pagamento");
-        message = "Pago e desbloqueado.";
+        const err = await applyInSystem(supabase, c as SalesClient, false, who);
+        message = err ? `Pago e desbloqueado aqui, mas não no sistema (${err}).` : "Pago e desbloqueado.";
       }
     }
   }
@@ -341,17 +359,34 @@ export async function blockClient(clientId: string): Promise<AdminState> {
   const { error } = await supabase.from("sales_clients").update({ blocked_at: new Date().toISOString(), blocked_by: who ? who.slice(0, 120) : null, block_reason: reason.slice(0, 300), updated_at: new Date().toISOString() }).eq("id", clientId);
   if (error) return fail(error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 26 no Supabase." : "Não foi possível bloquear.");
   await clientLog(supabase, clientId, who, "blocked", reason);
+  const err = await applyInSystem(supabase, c as SalesClient, true, who);
   refresh();
-  return { ok: true, message: "Cliente marcado como bloqueado." };
+  if (err) return fail(`Bloqueado aqui, mas não no sistema: ${err}`);
+  return { ok: true, message: (c as SalesClient).source ? "Cliente bloqueado no sistema." : "Cliente marcado como bloqueado." };
 }
 export async function unblockClient(clientId: string): Promise<AdminState> {
   const { supabase, name: who } = await requireSales();
   if (!uuid.safeParse(clientId).success) return fail("Dados inválidos.");
+  const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
   const { error } = await supabase.from("sales_clients").update({ blocked_at: null, blocked_by: null, block_reason: null, updated_at: new Date().toISOString() }).eq("id", clientId);
   if (error) return fail(error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 26 no Supabase." : "Não foi possível desbloquear.");
   await clientLog(supabase, clientId, who, "unblocked", "Desbloqueado manualmente");
+  const err = await applyInSystem(supabase, c as SalesClient, false, who);
   refresh();
+  if (err) return fail(`Desbloqueado aqui, mas não no sistema: ${err}`);
   return { ok: true, message: "Cliente desbloqueado." };
+}
+
+/** Tenta de novo levar o bloqueio/liberação atual para o sistema do cliente. */
+export async function retryClientSystem(clientId: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(clientId).success) return fail("Dados inválidos.");
+  const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
+  const err = await applyInSystem(supabase, c as SalesClient, !!(c as SalesClient).blocked_at, who);
+  refresh();
+  return err ? fail(err) : { ok: true, message: "Pronto: o sistema do cliente foi atualizado." };
 }
 
 /* ---------- Clientes de todos os sistemas (conectores) ---------- */

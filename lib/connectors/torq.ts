@@ -47,3 +47,16 @@ export async function listTorqClients(): Promise<FoundClient[]> {
   }
   return out;
 }
+
+/* Etapa 3: suspende ou reativa a conta no TORQ. Só reativa se quem suspendeu foi o Comercial. */
+const REASON = "Comercial: falta de pagamento";
+export async function setTorqBlocked(userId: string, blocked: boolean) {
+  const db = adminClient();
+  if (!db) throw new Error("Falta a chave do servidor do Supabase (SUPABASE_SECRET_KEY)");
+  const { data: p, error } = await db.from("profiles").select("suspended, suspended_reason").eq("id", userId).maybeSingle();
+  if (error || !p) throw new Error("Conta não encontrada no TORQ");
+  if (!blocked && p.suspended && !String(p.suspended_reason ?? "").startsWith("Comercial:")) throw new Error("A conta foi suspensa pelo admin do TORQ por outro motivo; libere por lá");
+  if (blocked && p.suspended) return;
+  const { error: e2 } = await db.from("profiles").update({ suspended: blocked, suspended_reason: blocked ? REASON : null }).eq("id", userId);
+  if (e2) throw new Error("Não foi possível mudar a conta no TORQ");
+}
