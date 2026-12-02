@@ -4,11 +4,19 @@ import Link from "@/components/app/app-link";
 import Image from "next/image";
 import araujoLogo from "@/public/brand/araujo-tech-logo.png";
 import { SalesNav } from "@/components/admin/sales-nav";
+import { PainelManifest } from "@/components/admin/painel-manifest";
 import { requireSales } from "@/lib/sales-auth";
 import { signOut } from "@/app/actions/auth";
 import { todayAsuncion } from "@/lib/sales";
 
-export const metadata: Metadata = { title: { default: "Painel Araújo Tech", template: "%s · Painel Araújo Tech" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: { default: "Painel Araújo Tech", template: "%s · Painel Araújo Tech" },
+  robots: { index: false, follow: false },
+  // Ícone e nome próprios ao adicionar o painel à tela inicial (sem mexer no ícone do TORQ AI)
+  applicationName: "Painel Araújo Tech",
+  appleWebApp: { capable: true, title: "Painel Araújo", statusBarStyle: "black-translucent" },
+  icons: { icon: "/icons/araujo/icon-192.png", apple: "/icons/araujo/apple-touch-icon.png" },
+};
 export const dynamic = "force-dynamic";
 
 export default async function SalesLayout({ children }: { children: React.ReactNode }) {
@@ -30,6 +38,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
   }
   return (
     <div className="min-h-dvh bg-mist pb-16">
+      <PainelManifest />
       <header className="sticky top-0 z-20 bg-[#0B0414] text-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
