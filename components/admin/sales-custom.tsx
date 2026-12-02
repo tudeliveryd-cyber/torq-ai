@@ -75,7 +75,7 @@ export function CustomQuoteForm({ id, status, amount, notes, days, items: initia
             <Field label="Valor da sua hora (Gs.)" className="min-w-[170px] flex-1">
               <Input value={rate} onChange={(e) => saveRate(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Ex.: 100000" data-testid="custom-rate-input" />
             </Field>
-            <button type="button" disabled={!rateN || !items.some((i) => i.hours)} onClick={() => setItems((l) => l.map((i) => (i.hours ? { ...i, amount: priced(i.hours) } : i)))} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-semibold text-white disabled:opacity-40" data-testid="custom-rate-apply">
+            <button type="button" disabled={!rateN} onClick={() => setItems((l) => (l.some((i) => i.hours) ? l.map((i) => (i.hours ? { ...i, amount: priced(i.hours) } : i)) : [...l.filter((i) => i.title.trim()), ...(suggested ?? []).map((x) => ({ title: x.title, description: x.description, hours: x.hours, amount: priced(x.hours) }))]))} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-semibold text-white disabled:opacity-40" data-testid="custom-rate-apply">
               <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Sugerir valores
             </button>
             <p className="w-full text-xs text-graphite-500">A IA estima as horas de cada item; o valor sugerido é horas × valor da hora. Você pode mudar qualquer valor.</p>
