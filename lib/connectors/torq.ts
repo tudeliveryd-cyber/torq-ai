@@ -60,3 +60,41 @@ export async function setTorqBlocked(userId: string, blocked: boolean) {
   const { error: e2 } = await db.from("profiles").update({ suspended: blocked, suspended_reason: blocked ? REASON : null }).eq("id", userId);
   if (e2) throw new Error("Não foi possível mudar a conta no TORQ");
 }
+
+export interface NewTorqAccount {
+  business: string; owner: string; login: string; password?: string; phone?: string; city?: string;
+  plan: string; until: string; locale: "es" | "pt"; specialties: string[]; segment: "light" | "heavy";
+}
+
+/**
+ * Criar acesso ao TORQ pelo Painel: conta de oficina já confirmada, plano pago até o primeiro vencimento
+ * e a oficina com nome/telefone/cidade. `grant` aplica o plano com a sessão do administrador (a função do banco confere).
+ */
+export async function createTorqAccount(a: NewTorqAccount, grant: (userId: string) => Promise<string | null>) {
+  const db = adminClient();
+  if (!db) throw new Error("Configuração do servidor incompleta (chave secreta do Supabase).");
+  const { data: created, error } = await db.auth.admin.createUser({
+    email: a.login,
+    email_confirm: true,
+    ...(a.password ? { password: a.password } : {}),
+    user_metadata: { full_name: a.owner, account_type: "workshop", segment: a.segment, locale: a.locale, specialties: a.specialties },
+  });
+  if (error || !created.user) {
+    const m = `${error?.message ?? ""} ${(error as { code?: string } | null)?.code ?? ""}`.toLowerCase();
+    if (m.includes("already") || m.includes("exists") || m.includes("registered")) throw new Error("Já existe uma conta no TORQ com esse e-mail ou usuário.");
+    throw new Error("Não foi possível criar a conta no TORQ.");
+  }
+  const id = created.user.id;
+  const notes: string[] = [];
+  const sub = await grant(id);
+  if (!sub) notes.push("O plano não foi aplicado: aplique em Admin › Usuários.");
+  else {
+    // Acesso pago até o primeiro vencimento (fim do dia em Assunção); depois o Painel cobra e bloqueia
+    const end = new Date(`${a.until}T23:59:00-03:00`).toISOString();
+    await db.from("subscriptions").update({ current_period_end: end }).eq("id", sub);
+    await db.from("payments").update({ period_end: end }).eq("subscription_id", sub);
+  }
+  const { error: wErr } = await db.from("workshops").insert({ owner_id: id, name: a.business, phone: a.phone || null, city: a.city || null, country: "PY", currency: "PYG", specialties: a.specialties });
+  if (wErr) notes.push("A oficina não foi criada: o cliente cria ao entrar.");
+  return { userId: id, notes };
+}

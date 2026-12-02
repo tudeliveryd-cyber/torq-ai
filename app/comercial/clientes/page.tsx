@@ -2,10 +2,11 @@ import clsx from "clsx";
 import { AdminPage, Badge } from "@/components/admin/ui";
 import { AdminForm } from "@/components/admin/forms";
 import { QuickAction } from "@/components/admin/sales-forms";
+import { CreateAccessForm } from "@/components/admin/sales-access-form";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
-import { blockClient, confirmClient, retryClientSystem, markClientPaid, saveClient, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
+import { blockClient, confirmClient, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
@@ -78,7 +79,7 @@ function waReminder(c: SalesClient, due: string, late: number) {
 }
 
 export default async function Clients({ searchParams }: { searchParams: Promise<{ f?: string; sys?: string }> }) {
-  const { supabase } = await requireSales();
+  const { supabase, isAdmin } = await requireSales();
   const sp = await searchParams;
   // Traz sozinho os clientes novos de todos os sistemas (no máximo a cada 10 minutos)
   let syncErr: string[] = [];
@@ -100,6 +101,11 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
     supabase.from("sales_client_log").select("*").order("created_at", { ascending: false }).limit(3000),
     supabase.from("sales_sync").select("*"),
   ]);
+  // Migração 30: se ainda não foi rodada, vem vazio (bloqueio automático desligado)
+  const { data: cfgRow } = await supabase.from("sales_config").select("*").eq("id", 1).maybeSingle();
+  const cfg = cfgRow as { auto_block: boolean; auto_last_run: string | null; auto_last_count: number; auto_last_error: string | null; updated_by: string | null } | null;
+  const { data: planRows } = isAdmin ? await supabase.from("plans").select("id, name, public_listed").neq("id", "free").eq("active", true).order("sort_order") : { data: [] };
+  const plans = ((planRows ?? []) as { id: string; name: string; public_listed?: boolean }[]).filter((p) => p.public_listed !== false);
   const today = todayAsuncion();
   const products = (prods ?? []) as SalesProduct[];
   const prodName = new Map(products.map((p) => [p.id, p.name]));
@@ -120,6 +126,9 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const review = ((cs ?? []) as SalesClient[]).filter((c) => c.needs_review && c.status === "active").sort((a, b) => String(b.registered_at ?? "").localeCompare(String(a.registered_at ?? "")));
   const lastSync = ((syncs ?? []) as { connector: string; last_ok: string | null; last_error: string | null }[]);
   const lastOk = (lastSync.map((s) => s.last_ok).filter(Boolean).sort().pop() as string | undefined) ?? syncedNow ?? undefined;
+  // Lembretes de hoje: vence em até 3 dias, em tolerância ou para bloquear, com WhatsApp
+  const remind = active.filter((x) => ((x.ch.stage === "soon" && x.st.days <= 3) || x.ch.stage === "grace" || x.ch.stage === "to_block") && !x.c.needs_review)
+    .map((x) => ({ ...x, wa: waReminder(x.c, x.st.due, x.ch.late) })).sort((a, b) => a.st.days - b.st.days);
   const toBlock = count("to_block");
   const blocked = count("blocked");
 
@@ -164,6 +173,40 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         {syncErr.length > 0 && <p className="w-full text-xs text-red-700" data-testid="client-sync-error">{syncErr.join(" · ")}</p>}
       </div>
 
+      <section className="space-y-2 rounded-xl border border-mist-200 bg-white p-4" data-testid="client-auto">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold">Bloqueio automático</h2>
+          <Badge tone={cfg?.auto_block ? "ok" : undefined}>{cfg ? (cfg.auto_block ? "Ligado" : "Desligado") : "Falta a migração 30"}</Badge>
+          {isAdmin && cfg && (
+            <span className="ml-auto"><QuickAction tone={cfg.auto_block ? "ghost" : undefined} label={cfg.auto_block ? "Desligar" : "Ligar"} action={setAutoBlock.bind(null, !cfg.auto_block)} testId="client-auto-toggle" /></span>
+          )}
+        </div>
+        <p className="text-sm text-graphite-600">
+          {cfg?.auto_block ? "Todo dia às 8h o painel bloqueia sozinho quem passou da tolerância, também no sistema do cliente." : "Desligado: ninguém é bloqueado sozinho. Você bloqueia pelo botão de cada cliente."}
+          {cfg?.auto_last_run ? ` Última rotina: ${fmtDateTime(cfg.auto_last_run, "pt")} · ${cfg.auto_last_count} bloqueado(s).` : ""}
+        </p>
+        {cfg?.auto_last_error && <p className="text-xs text-red-700">{cfg.auto_last_error}</p>}
+      </section>
+
+      {remind.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-amber-300 bg-white p-4" data-testid="client-remind">
+          <h2 className="font-semibold">Lembretes de hoje ({remind.length})</h2>
+          <p className="text-sm text-graphite-600">Vencem em até 3 dias ou já venceram. Toque para mandar o lembrete pronto no WhatsApp.</p>
+          <ul className="divide-y divide-mist-200">
+            {remind.map(({ c, st, ch, wa }) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2 py-2" data-testid="client-remind-row">
+                <span className="min-w-0 flex-1">
+                  <b>{c.business_name}</b>
+                  <span className="block text-xs text-graphite-600">{ch.late > 0 ? `${ch.late} dia(s) de atraso` : st.days === 0 ? "Vence hoje" : `Vence em ${st.days} dia(s)`} · {fmtGs(Number(c.amount))}</span>
+                </span>
+                {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-lg bg-[#1F8F4E] px-3 text-sm font-medium text-white" data-testid="client-remind-wa">WhatsApp</a>
+                  : <span className="text-xs text-graphite-500">Sem WhatsApp cadastrado</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {review.length > 0 && (
         <section className="space-y-2.5 rounded-xl border border-brand/40 bg-white p-4" data-testid="client-review">
           <h2 className="font-semibold">Novos clientes dos sistemas: confirme o valor ({review.length})</h2>
@@ -187,6 +230,14 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
             </div>
           ))}
         </section>
+      )}
+
+      {isAdmin && (
+        <details className="rounded-xl border border-brand/30 bg-white p-4" data-testid="access-box">
+          <summary className="cursor-pointer text-sm font-semibold" data-testid="access-open">Criar acesso em um sistema</summary>
+          <p className="mt-1 text-sm text-graphite-600">Cria o cliente no sistema e já deixa o valor e o vencimento aqui no painel.</p>
+          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} /></div>
+        </details>
       )}
 
       <details className="rounded-xl border border-mist-200 bg-white p-4">
@@ -261,4 +312,10 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       </div>
     </AdminPage>
   );
+}
+
+function addDaysIso(d: string, n: number) {
+  const t = new Date(`${d}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
 }
