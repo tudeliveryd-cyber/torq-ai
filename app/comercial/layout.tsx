@@ -5,7 +5,7 @@ import Image from "next/image";
 import araujoLogo from "@/public/brand/araujo-tech-logo-branco.png";
 import { SalesNav } from "@/components/admin/sales-nav";
 import { requireSales } from "@/lib/sales-auth";
-import { signOut } from "@/app/actions/auth";
+import { signOutAraujo } from "@/app/actions/auth";
 import { todayAsuncion } from "@/lib/sales";
 
 export const metadata: Metadata = {
@@ -43,7 +43,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
       <header className="sticky top-0 z-20 bg-[#0B0414] text-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Image src={araujoLogo} alt="Araújo Tech Sistemas" priority sizes="180px" className="h-10 w-auto select-none" draggable={false} data-testid="painel-logo" />
+            <a href="https://araujotechsistemas.com" aria-label="Site da Araújo Tech" className="shrink-0"><Image src={araujoLogo} alt="Araújo Tech Sistemas" priority sizes="180px" className="h-10 w-auto select-none" draggable={false} data-testid="painel-logo" /></a>
             <span className="eyebrow shrink-0 rounded border border-white/40 px-1.5 py-0.5 text-[10px] text-white">Painel</span>
           </div>
           {isAdmin ? (
@@ -51,7 +51,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
               <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Admin
             </Link>
           ) : (
-            <form action={signOut}>
+            <form action={signOutAraujo}>
               <button className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-sm text-white/80" data-testid="sales-logout">
                 <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Sair
               </button>
