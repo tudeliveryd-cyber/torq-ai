@@ -1,4 +1,4 @@
-import { billingStatus, chargeStage, type SalesClient } from "@/lib/sales";
+import { amountFor, billingStatus, chargeStage, type SalesClient } from "@/lib/sales";
 
 /** Pagamento como vem do banco (amount 0 = usa o valor do cliente). */
 export interface PayRow { client_id: string; period: string; amount: number | string; paid_at: string }
@@ -31,7 +31,8 @@ export function monthSummary(clients: SalesClient[], pays: PayRow[], today: stri
     const stage = chargeStage(c, st.days).stage;
     if (stage === "blocked") r.blocked++;
     if (st.days < 0 && st.openMonths > 0 && !c.needs_review) {
-      r.overdue += st.openMonths * (Number(c.amount) || 0);
+      // o 1º mês em aberto pode ter os dias a mais do fechamento (first_extra)
+      r.overdue += st.openMonths * (Number(c.amount) || 0) + (amountFor(c, st.period) - (Number(c.amount) || 0));
       r.overdueCount++;
     }
   }

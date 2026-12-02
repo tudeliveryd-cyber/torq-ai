@@ -25,6 +25,8 @@ export interface GuiaInput {
   dy?: GuiaDay[] | null; mu?: string; mt?: "menu" | "cat";
   lg?: string; lgh?: string; ph?: string; phh?: string; gl?: string[];
   pk?: "pres" | "rec" | "port"; on?: boolean;
+  /** Aliado Tu Delivery: selo "Aliado Tu Delivery" e Recomendado, grátis (sem plano, sem cobrança). */
+  td?: boolean;
 }
 export type GuiaDay = { on: boolean; a: [string, string]; b: [string, string] };
 /** Catálogo Vitrix como o "Nueva tienda" da Central: endereço próprio, logo, domínio e ramo livre. */
@@ -34,6 +36,8 @@ export interface NewCentralClient {
   sys: CentralSys; name: string; contact: string | null; phone: string | null; city: string | null;
   amount: number; firstDue: string; today: string; ramo?: string | null; guiaCat?: string | null;
   planId?: string | null; guia?: GuiaInput | null; vitrixOpts?: VitrixInput | null;
+  /** Cobrado no fechamento: sem dias grátis, já com o pagamento registrado (como o "Nueva tienda" sem trial). */
+  paidNow?: number;
 }
 export interface CentralCreated {
   externalId: string; linkRef: string | null; planName: string | null;
@@ -145,7 +149,7 @@ export function guiaEntry(id: string, name: string, g: GuiaInput, cat: string, s
     ig: String(g.ig ?? "").trim().replace(/^@+/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/[^\w.]/g, "").slice(0, 40),
     lg: dataImgOk(g.lg, 60000), lgh: gimgOk(g.lgh), ph: dataImgOk(g.ph, 120000), phh: gimgOk(g.phh),
     gl: (g.gl ?? []).map(gimgOk).filter(Boolean).slice(0, 6),
-    td: false, pr: true, qk: false, rc: pk === "rec" || pk === "port", po: pk === "port",
+    ...(g.td ? { td: true, pr: false, qk: false, rc: false, po: false } : { td: false, pr: true, qk: false, rc: pk === "rec" || pk === "port", po: pk === "port" }),
     ci: "", mo: ["dom", "ped", "cit", "del"].includes(String(g.mo)) ? String(g.mo) : "",
     vs: "", vf: "", vd: "", tu: [], mt: g.mt === "cat" ? "cat" : "menu", mu: httpsOk(g.mu), dy,
     on: g.on !== false, cmAt: now,
@@ -262,12 +266,15 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
   const cfgDoc = await fsRaw(sa, token, "platform/config", { readMask: ["plans"] });
   const plans = (((cfgDoc?.fields ? fromFields(cfgDoc.fields).plans : null) as Plan[] | null) ?? []).filter((p) => p && p.id);
   const ofSys = plans.filter((p) => (p.sys || "catalogo") === a.sys);
-  const plan = (a.planId ? ofSys.find((p) => p.id === a.planId) : null) ?? (a.sys === "guia" && a.guia?.pk ? ofSys.find((p) => guiaPk(p.n) === a.guia!.pk) : null) ?? ofSys[0];
+  // Aliado Tu Delivery: só a ficha na Guía, grátis (como o "Aliado Tu Delivery" do Registro rápido), sem plano nem cobrança
+  const aliado = a.sys === "guia" && !!a.guia?.td;
+  const plan = aliado ? ({ id: "", n: "Aliado Tu Delivery" } as Plan) : (a.planId ? ofSys.find((p) => p.id === a.planId) : null) ?? (a.sys === "guia" && a.guia?.pk ? ofSys.find((p) => guiaPk(p.n) === a.guia!.pk) : null) ?? ofSys[0];
   if (a.planId && plan?.id !== a.planId) throw new Error("Esse plano não existe mais na Central. Recarregue a página.");
   if (!plan) throw new Error("A Central não tem nenhum plano desse sistema. Crie um plano lá primeiro.");
 
   const now = new Date().toISOString();
-  const trial = Math.max(0, Math.min(120, daysBetween(a.today, a.firstDue)));
+  const trial = a.paidNow ? 0 : Math.max(0, Math.min(120, daysBetween(a.today, a.firstDue)));
+  const pays = a.paidNow ? [{ date: a.today, v: Math.round(a.paidNow) }] : [];
   const lockPrice = a.amount > 0 ? Math.round(a.amount) : undefined;
   const billing = await listIds(sa, token, "billing");
   const used = new Set(billing.ids);
@@ -324,7 +331,7 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
       method: "PATCH", mustNotExist: true,
       body: { fields: toFields({
         ...(lockPrice ? { lockPrice } : {}), name, ramo: ramo.id, seg: ramo.id === "otro" && segc ? { pt: segc, es: segc } : ramo.n, user, pass, created: now, plan: plan.id, due: a.firstDue, status: "ativo",
-        ...(trial ? { trial } : {}), domain, wa, city: (a.city ?? "").trim(), pays: [], cmNew: true, stSrc: "comercial", stAt: now,
+        ...(trial ? { trial } : {}), domain, wa, city: (a.city ?? "").trim(), pays, cmNew: true, stSrc: "comercial", stAt: now,
       }) },
     });
     return { externalId: id, linkRef: null, planName: plan.n ?? null, vitrix: { login: user, password: pass, catalog: `https://${id}.araujotechsistemas.com/`, panel: `https://araujotechsistemas.com/painel/?loja=${encodeURIComponent(id)}` } };
@@ -337,7 +344,7 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
   // licença com nome livre (a Central usa o campo lic, se houver)
   const licBase = slugify(name) || id;
   let lic = licBase;
-  for (let k = 2; k < 50 && (await fsRaw(sa, token, `licencias/${lic}`, { readMask: ["status"] })); k++) lic = `${licBase}-${k}`;
+  for (let k = 2; !aliado && k < 50 && (await fsRaw(sa, token, `licencias/${lic}`, { readMask: ["status"] })); k++) lic = `${licBase}-${k}`;
   let linkRef: string | null = null;
   let guiaOut: CentralCreated["guia"];
   if (a.sys === "guia") {
@@ -364,11 +371,12 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
       }
     }
   }
+  if (aliado) return { externalId: "", linkRef, planName: plan.n ?? null, ...(guiaOut ? { guia: guiaOut } : {}) };
   await fsRaw(sa, token, `billing/${id}`, {
     method: "PATCH", mustNotExist: true,
     body: { fields: toFields({
       sys: a.sys, name, city: (a.city ?? "").trim(), plan: plan.id, contact: [a.contact, a.phone].filter(Boolean).join(" · ").slice(0, 120), note: "Criado pelo Painel Araújo Tech",
-      created: now, due: a.firstDue, status: "ativo", ...(trial ? { trial } : {}), siteExtra: false, pays: [], ...(a.sys === "guia" ? { web: false } : {}),
+      created: now, due: a.firstDue, status: "ativo", ...(trial ? { trial } : {}), siteExtra: false, pays, ...(a.sys === "guia" ? { web: false } : {}),
       ...(lockPrice ? { lockPrice } : {}), ...(lic !== licKeyOf({ id, name }) ? { lic } : {}), cmNew: true, stSrc: "comercial", stAt: now,
     }) },
   });

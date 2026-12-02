@@ -76,12 +76,14 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
     else prod = (await supabase.from("sales_products").insert({ name: "TORQ AI", connector: "torq", active: false, sort: 90 }).select("id").single()).data;
   }
   const { data: plan } = await supabase.from("plans").select("name").eq("id", d.plan).maybeSingle();
-  const { error: cErr } = await supabase.from("sales_clients").insert({
+  const paidNow = closingPaid(fd);
+  const { data: newC, error: cErr } = await supabase.from("sales_clients").insert({
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null,
     product_id: prod?.id ?? null, plan: plan?.name ?? d.plan, amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)),
-    first_due: d.first_due, source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
+    first_due: d.first_due, ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
     notes: `Acesso criado no Painel por ${who}`,
-  });
+  }).select("id").single();
+  if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
   if (cErr) res.notes.push("A conta foi criada, mas não entrou na lista do Painel: clique em Buscar agora.");
   revalidatePath("/comercial/clientes");
 
@@ -136,24 +138,42 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
   const row = {
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null, product_id: productId,
     amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)), first_due: d.first_due, needs_review: false, status: "active",
+    ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}),
   };
 
+  const paidNow = closingPaid(fd);
   const { serviceAccountState } = await import("@/lib/connectors/central");
+  // Aliado Tu Delivery na Guía: grátis, sem mensalidade nem comissão; só publica a ficha (não entra na cobrança)
+  if (system === "guia" && fd.get("g_pk") === "td") {
+    if (serviceAccountState() !== "ok") return fail("Falta a chave do Firebase na Vercel para publicar na Guía. Cadastre o aliado pelo Registro rápido da Central.");
+    const { createCentralClient } = await import("@/lib/connectors/central-create");
+    try {
+      const made = await createCentralClient({
+        sys: "guia", name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: 0, firstDue: today, today, guiaCat: d.guia_cat, planId: null, guia: guiaFromForm(fd),
+      });
+      const bio = made.guia?.bio;
+      const waText = `Hola ${d.owner || d.business}, ¡${d.business} ya está publicado en la Guía de Santa Rita como Aliado Tu Delivery!\n\nLo encontrás en ${made.guia?.page ?? "https://guiadesantarita.com/"}${bio ? `\n\nTu link para poner en la bio del Instagram:\n${bio}` : ""}\n\nCualquier cambio, escribinos. Araújo Tech Sistemas`;
+      return { ok: true, message: `${d.business} publicado na Guía como Aliado Tu Delivery (grátis, sem mensalidade nem comissão). Não entra na lista de cobrança; para mudar ou tirar, use a Central.`, link: bio ?? undefined, waText, waPhone: d.phone };
+    } catch (e) {
+      return fail(`Não deu para publicar na Guía: ${e instanceof Error ? e.message : "erro desconhecido"}. Tente de novo.`);
+    }
+  }
   if (serviceAccountState() === "ok") {
     const { createCentralClient } = await import("@/lib/connectors/central-create");
     let made: Awaited<ReturnType<typeof createCentralClient>>;
     try {
       made = await createCentralClient({
-        sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, ramo: d.ramo, guiaCat: d.guia_cat,
+        sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, paidNow, ramo: d.ramo, guiaCat: d.guia_cat,
         planId: d.plan_id ?? null, guia: system === "guia" ? guiaFromForm(fd) : null, vitrixOpts: system === "vitrix" ? vitrixFromForm(fd) : null,
       });
     } catch (e) {
       return fail(`Não deu para criar na Central: ${e instanceof Error ? e.message : "erro desconhecido"}. Nada foi cobrado; tente de novo.`);
     }
-    const { error } = await supabase.from("sales_clients").insert({
+    const { data: newC, error } = await supabase.from("sales_clients").insert({
       ...row, plan: made.planName, source: system, external_id: made.externalId, link_ref: made.linkRef, registered_at: new Date().toISOString(),
       notes: `Acesso criado no Painel por ${who}`,
-    });
+    }).select("id").single();
+    if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
     revalidatePath("/comercial/clientes");
     const warn = error ? " Ele já está na Central, mas não entrou na lista do Painel: toque em Buscar agora." : "";
     if (made.vitrix) {
@@ -170,8 +190,9 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     return { ok: true, message: `${d.business} criado no ${label} e no Painel, com vencimento em ${d.first_due.split("-").reverse().join("/")}.${system === "guia" ? " A ficha já aparece na Guía." : ""}${warn}`, waText, waPhone: d.phone };
   }
 
-  const { error } = await supabase.from("sales_clients").insert({ ...row, notes: `Acesso pedido no Painel por ${who}: concluir na Central` });
+  const { data: newC, error } = await supabase.from("sales_clients").insert({ ...row, notes: `Acesso pedido no Painel por ${who}: concluir na Central` }).select("id").single();
   if (error) return fail("Não foi possível salvar o cliente no painel.");
+  if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
   revalidatePath("/comercial/clientes");
   const trial = Math.max(0, Math.round((Date.parse(`${d.first_due}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000));
   const q = new URLSearchParams({ novo: "1", sys: CENTRAL_SYS[system], name: d.business, ...(d.phone ? { wa: d.phone } : {}), ...(d.city ? { city: d.city } : {}), ...(d.owner ? { contact: d.owner } : {}), ...(d.amount ? { lp: String(d.amount) } : {}), ...(trial ? { trial: String(trial) } : {}) });
@@ -192,6 +213,8 @@ function guiaFromForm(fd: FormData) {
     dy: Array.isArray(dy) && dy.length === 7 ? dy : null, mu: str(fd, "g_mu", 600), mt: (fd.get("g_mt") === "cat" ? "cat" : "menu") as "cat" | "menu",
     lg: str(fd, "g_lg", 60000), lgh: str(fd, "g_lgh", 100), ph: str(fd, "g_ph", 120000), phh: str(fd, "g_phh", 100),
     gl: Array.isArray(gl) ? gl.map(String).slice(0, 6) : [], on: fd.get("g_on") !== "0",
+    pk: (["pres", "rec", "port"].includes(String(fd.get("g_pk"))) ? fd.get("g_pk") : undefined) as "pres" | "rec" | "port" | undefined,
+    td: fd.get("g_pk") === "td",
   };
 }
 function vitrixFromForm(fd: FormData) {
@@ -209,4 +232,29 @@ export async function uploadGuiaImage(kind: "lh" | "pc" | "gl", dataUrl: string)
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Não deu para subir a imagem." };
   }
+}
+
+/** Valor cobrado no fechamento (modo "Cobrei hoje"), ou 0. */
+function closingExtra(fd: FormData) {
+  if (fd.get("bill_mode") !== "paid") return 0;
+  const v = Number(String(fd.get("first_extra") ?? "").replace(/[^\d-]/g, ""));
+  return Number.isFinite(v) && Math.abs(v) <= 1e9 ? Math.round(v) : 0;
+}
+function closingPaid(fd: FormData) {
+  if (fd.get("bill_mode") !== "paid") return 0;
+  const v = Number(String(fd.get("paid_now") ?? "").replace(/\D/g, ""));
+  return Number.isFinite(v) && v > 0 && v <= 1e10 ? Math.round(v) : 0;
+}
+
+/**
+ * Registra o que o cliente pagou no fechamento. Fica no mês anterior ao 1º vencimento
+ * (a conta do "em aberto" começa no 1º vencimento), então conta como recebido hoje e entra na comissão.
+ */
+async function recordClosingPayment(supabase: Sb, clientId: string, firstDue: string, amount: number, who: string) {
+  const d = new Date(`${firstDue.slice(0, 7)}-01T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - 1);
+  const period = d.toISOString().slice(0, 10);
+  const fmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(`${firstDue}T12:00:00Z`));
+  await supabase.from("sales_client_payments").insert({ client_id: clientId, period, amount, note: `Mensalidade cobrada no fechamento (1º vencimento ${fmt})` });
+  await supabase.from("sales_client_log").insert({ client_id: clientId, actor_name: who, action: "paid", detail: `Fechamento · Gs. ${amount.toLocaleString("es-PY")} · 1º vencimento ${fmt}` });
 }
