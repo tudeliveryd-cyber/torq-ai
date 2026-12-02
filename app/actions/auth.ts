@@ -154,3 +154,12 @@ export async function signOut() {
   }
   redirect("/");
 }
+
+/** Sair do Painel Comercial / Minha agenda: volta para o site oficial da Araújo Tech (não para o TORQ). */
+export async function signOutAraujo() {
+  if (isSupabaseConfigured) {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  }
+  redirect("https://araujotechsistemas.com");
+}
