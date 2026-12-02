@@ -3,7 +3,7 @@ import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Badge, Stat } from "@/components/admin/ui";
 import { CustomRequestForm } from "@/components/sales/custom-request-form";
-import { CustomAddPhotos, CustomQuoteForm } from "@/components/admin/sales-custom";
+import { CustomAddPhotos, CustomQuoteForm, CustomShareLink } from "@/components/admin/sales-custom";
 import { requireSales } from "@/lib/sales-auth";
 import { CUSTOM_STATUS, customTone, fmtDateTime, fmtGs } from "@/lib/sales-labels";
 import { deleteCustomRequest, removeCustomPhoto } from "@/app/actions/sales-custom";
@@ -15,6 +15,8 @@ interface Req {
   id: string; business_name: string; contact_name: string | null; contact_phone: string | null; description: string; status: string;
   quote_amount: number | null; quote_notes: string | null; visit_id: string | null; task_id: string | null; deal_id: string | null;
   author_name: string | null; deleted_at: string | null; created_at: string;
+  quote_days?: number | null; share_hash?: string | null; share_expires_at?: string | null;
+  client_decision?: string | null; client_decided_at?: string | null; client_name?: string | null; client_comment?: string | null;
 }
 
 export default async function CustomRequests({ searchParams }: { searchParams: Promise<{ st?: string }> }) {
@@ -78,6 +80,13 @@ export default async function CustomRequests({ searchParams }: { searchParams: P
                     {r.quote_amount ? <Badge tone="ok">{fmtGs(Number(r.quote_amount))}</Badge> : null}
                   </div>
                 </div>
+                {r.client_decision && (
+                  <div className={clsx("rounded-lg border px-3 py-2.5 text-sm", r.client_decision === "approved" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-900")} data-testid="custom-decision">
+                    <p className="font-semibold">{r.client_decision === "approved" ? "Aprovado pelo cliente" : "Recusado pelo cliente"}{r.client_name ? ` · ${r.client_name}` : ""}{r.client_decided_at ? ` · ${fmtDateTime(r.client_decided_at, "pt")}` : ""}</p>
+                    {r.client_comment && <p className="mt-1 whitespace-pre-line">{r.client_comment}</p>}
+                  </div>
+                )}
+                {!r.client_decision && r.share_hash && r.share_expires_at && <p className="text-xs text-graphite-500" data-testid="custom-waiting">Link enviado ao cliente, aguardando resposta (vale até {fmtDateTime(r.share_expires_at, "pt").slice(0, 10)}).</p>}
                 <p className="whitespace-pre-line rounded-lg bg-mist/60 px-3 py-2.5 text-[15px]" data-testid="custom-description-text">{r.description}</p>
                 {ph.length > 0 && (
                   <div className="flex flex-wrap gap-2" data-testid="custom-photos">
@@ -99,8 +108,8 @@ export default async function CustomRequests({ searchParams }: { searchParams: P
                 <details className="rounded-lg border border-mist-200">
                   <summary className="flex min-h-[44px] cursor-pointer list-none items-center px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden" data-testid="custom-quote-open">Situação e orçamento</summary>
                   <div className="border-t border-mist-200 p-3">
-                    <CustomQuoteForm id={r.id} status={r.status} amount={r.quote_amount ? Number(r.quote_amount) : null} notes={r.quote_notes} />
-                    {r.quote_notes && <p className="mt-3 whitespace-pre-line text-sm text-graphite-600">{r.quote_notes}</p>}
+                    <CustomQuoteForm id={r.id} status={r.status} amount={r.quote_amount ? Number(r.quote_amount) : null} notes={r.quote_notes} days={r.quote_days ?? null} />
+                    <div className="mt-4 border-t border-mist-200 pt-3"><CustomShareLink id={r.id} hasLink={!!r.share_hash} canShare={!!r.quote_amount} /></div>
                     <form action={deleteCustomRequest} className="mt-3 border-t border-mist-200 pt-3">
                       <input type="hidden" name="id" value={r.id} />
                       <button className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-sm font-medium text-red-700" data-testid="custom-delete">
