@@ -21,9 +21,11 @@ export const dynamic = "force-dynamic";
 
 export default async function SalesLayout({ children }: { children: React.ReactNode }) {
   const { supabase, isAdmin, name } = await requireSales();
-  const [{ data: open }, { data: clients }] = await Promise.all([
+  const [{ data: open }, { data: clients }, { count: mineLate }] = await Promise.all([
     supabase.from("sales_visits").select("*").eq("status", "scheduled").limit(2000),
     supabase.from("sales_clients").select("*").eq("status", "active").limit(2000),
+    // Minha agenda (migração 34): meus compromissos atrasados. Sem a migração, só fica vazio.
+    supabase.from("sales_owner_tasks").select("id", { count: "exact", head: true }).is("deleted_at", null).is("done_at", null).lt("starts_at", `${todayAsuncion()}T00:00:00-03:00`),
   ]);
   const pending = (open ?? []).filter((r: { parent_id: string | null; kind: string; deleted_at?: string | null }) => r.parent_id && r.kind !== "install" && !r.deleted_at).length;
   // Clientes com vencimento em aberto até hoje (atrasados ou vencendo hoje)
@@ -60,7 +62,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
       <div className="mx-auto max-w-7xl space-y-5 px-4 pt-6 sm:px-8 sm:pt-8">
         <div className="space-y-2">
           <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-brand">Araújo Tech · {name}</p>
-          <SalesNav pending={pending} late={late} admin={isAdmin} />
+          <SalesNav pending={pending} late={late} mine={mineLate ?? 0} admin={isAdmin} />
         </div>
         <div className="-mx-4 sm:-mx-8">{children}</div>
       </div>
