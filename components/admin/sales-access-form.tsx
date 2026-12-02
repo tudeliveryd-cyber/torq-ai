@@ -14,7 +14,7 @@ type State = { ok?: boolean; error?: string; message?: string; link?: string; wa
 const OTHER = [["vitrix", "Vitrix (catálogo)"], ["guia", "Guía de Santa Rita"], ["agenda", "Agenda"], ["caixa", "Caixa de Entregas"], ["pulpito", "Meu Púlpito"], ["igreja", "Igrejas"]] as const;
 
 /** Painel Araújo Tech › Criar acesso: escolhe o sistema e cria o cliente lá, já com valor e vencimento. */
-export function CreateAccessForm({ plans, defaultDue }: { plans: { id: string; name: string }[]; defaultDue: string }) {
+export function CreateAccessForm({ plans, defaultDue, direct = false, ramos = [], guiaCats = [] }: { plans: { id: string; name: string }[]; defaultDue: string; direct?: boolean; ramos?: { id: string; name: string }[]; guiaCats?: { k: string; n: string }[] }) {
   const router = useRouter();
   const [system, setSystem] = useState("torq");
   const [state, action, busy] = useActionState<State, FormData>(async (p, fd) => {
@@ -39,7 +39,25 @@ export function CreateAccessForm({ plans, defaultDue }: { plans: { id: string; n
             <Field label="Cidade"><Input name="city" maxLength={80} placeholder="Santa Rita" /></Field>
             <Field label="Valor por mês (Gs.)"><Input name="amount" inputMode="numeric" pattern="[0-9]*" placeholder="150000" /></Field>
             <Field label="Primeiro vencimento" hint="Até esse dia é grátis. Depois vence todo mês nesse dia."><Input name="first_due" type="date" required defaultValue={defaultDue} /></Field>
-            <p className="text-xs text-graphite-500 sm:col-span-2" data-testid="access-central-note">O cliente entra no painel na hora, e a Central abre com o cadastro preenchido: lá você só confere e toca em Registrar.</p>
+            {system === "vitrix" && ramos.length > 0 && (
+              <Field label="Ramo do catálogo" hint="O catálogo já nasce com categorias e produtos de exemplo desse ramo.">
+                <Select name="ramo" defaultValue="restaurante" data-testid="access-ramo">
+                  {ramos.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </Select>
+              </Field>
+            )}
+            {system === "guia" && guiaCats.length > 0 && (
+              <Field label="Categoria na Guía">
+                <Select name="guia_cat" defaultValue="serv" data-testid="access-guia-cat">
+                  {guiaCats.map((g) => <option key={g.k} value={g.k}>{g.n}</option>)}
+                </Select>
+              </Field>
+            )}
+            <p className="text-xs text-graphite-500 sm:col-span-2" data-testid="access-central-note">
+              {direct
+                ? system === "vitrix" ? "O catálogo é criado na hora, com o login do dono. Você recebe o usuário e a senha provisória para mandar ao cliente." : "O cliente é criado na hora na Central e no Painel, sem precisar abrir a Central."
+                : "O cliente entra no painel na hora, e a Central abre com o cadastro preenchido: lá você só confere e toca em Registrar."}
+            </p>
             <div className="flex items-end sm:col-span-2">
               <SubmitButton disabled={busy} data-testid="access-submit">Criar acesso</SubmitButton>
             </div>
@@ -86,15 +104,15 @@ export function CreateAccessForm({ plans, defaultDue }: { plans: { id: string; n
           Abrir a Central e registrar
         </a>
       )}
-      {state.link && state.waText && (
+      {state.waText && (
         <div className="space-y-2 rounded-lg border border-mist-200 bg-mist/40 p-3" data-testid="access-link-result">
-          <p className="text-xs font-medium text-graphite-600">Mande para o cliente criar a senha:</p>
-          <p className="break-all rounded-md bg-white px-3 py-2 text-xs">{state.link}</p>
+          <p className="text-xs font-medium text-graphite-600">{state.link ? (state.login && state.link.includes("araujotechsistemas") ? "Mande o acesso para o cliente:" : "Mande para o cliente criar a senha:") : "Avise o cliente:"}</p>
+          {state.link && <p className="break-all rounded-md bg-white px-3 py-2 text-xs">{state.link}</p>}
           <div className="flex flex-wrap gap-2">
             <a href={waLink(state.waText, state.waPhone, "PY")} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1F8F4E] px-3.5 text-sm font-medium text-white" data-testid="access-wa">
               <MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Enviar por WhatsApp
             </a>
-            <CopyText text={state.link} label="Copiar link" />
+            {state.link && <CopyText text={state.link} label="Copiar link" />}
           </div>
         </div>
       )}

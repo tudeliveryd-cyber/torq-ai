@@ -3,12 +3,15 @@ import { AdminPage, Badge } from "@/components/admin/ui";
 import { AdminForm } from "@/components/admin/forms";
 import { QuickAction } from "@/components/admin/sales-forms";
 import { CreateAccessForm } from "@/components/admin/sales-access-form";
+import { PayLinkBox } from "@/components/admin/sales-paylink";
+import { pagoparKeys } from "@/lib/pagopar";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
 import { blockClient, confirmClient, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
+import { guiaCategories, VITRIX_RAMOS } from "@/lib/connectors/central-create";
 import { billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
 import { fmtDateShort, fmtDateTime, fmtGs } from "@/lib/sales-labels";
 
@@ -105,6 +108,12 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const { data: cfgRow } = await supabase.from("sales_config").select("*").eq("id", 1).maybeSingle();
   const cfg = cfgRow as { auto_block: boolean; auto_last_run: string | null; auto_last_count: number; auto_last_error: string | null; updated_by: string | null } | null;
   const { data: planRows } = isAdmin ? await supabase.from("plans").select("id, name, public_listed").neq("id", "free").eq("active", true).order("sort_order") : { data: [] };
+  // Migração 31: links de pagamento pendentes (sem a migração, vem vazio)
+  const { data: chargeRows } = isAdmin ? await supabase.from("sales_charges").select("id, client_id, period, link, status, created_at").eq("status", "pending").not("link", "is", null).order("created_at", { ascending: false }).limit(2000) : { data: [] };
+  const pendingCharge = new Map<string, { id: string; period: string; link: string; created_at: string }>();
+  for (const r of (chargeRows ?? []) as { id: string; client_id: string; period: string; link: string; created_at: string }[]) if (!pendingCharge.has(`${r.client_id}|${String(r.period).slice(0, 10)}`)) pendingCharge.set(`${r.client_id}|${String(r.period).slice(0, 10)}`, r);
+  const payOn = !!pagoparKeys();
+  const guiaCats = isAdmin && centralState() === "ok" ? await guiaCategories() : [];
   const plans = ((planRows ?? []) as { id: string; name: string; public_listed?: boolean }[]).filter((p) => p.public_listed !== false);
   const today = todayAsuncion();
   const products = (prods ?? []) as SalesProduct[];
@@ -236,7 +245,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         <details className="rounded-xl border border-brand/30 bg-white p-4" data-testid="access-box">
           <summary className="cursor-pointer text-sm font-semibold" data-testid="access-open">Criar acesso em um sistema</summary>
           <p className="mt-1 text-sm text-graphite-600">Cria o cliente no sistema e já deixa o valor e o vencimento aqui no painel.</p>
-          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} /></div>
+          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} direct={centralState() === "ok"} ramos={VITRIX_RAMOS} guiaCats={guiaCats} /></div>
         </details>
       )}
 
@@ -291,6 +300,15 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   {ch.stage === "blocked" && <QuickAction tone="ghost" label="Desbloquear" action={unblockClient.bind(null, c.id)} testId="client-unblock" />}
                   {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-lg border border-mist-200 px-3 text-sm font-medium" data-testid="client-wa">Lembrar por WhatsApp</a>}
                   {lastPaid && <QuickAction tone="ghost" label={`Desfazer pago ${monthLabel(lastPaid)}`} action={unmarkClientPaid.bind(null, c.id, lastPaid)} testId="client-unpay" />}
+                </div>
+              )}
+              {isAdmin && c.status === "active" && Number(c.amount) > 0 && !c.demo && (
+                <div className="mt-2">
+                  {(() => {
+                    const pc = pendingCharge.get(`${c.id}|${st.period}`);
+                    const cx = c as SalesClient & { billing_doc?: string | null; billing_email?: string | null };
+                    return <PayLinkBox clientId={c.id} monthLabel={monthLabel(st.period)} doc={cx.billing_doc ?? null} email={cx.billing_email ?? null} pending={pc ? { id: pc.id, link: pc.link, created: pc.created_at } : null} configured={payOn} />;
+                  })()}
                 </div>
               )}
               <details className="mt-2">

@@ -8,6 +8,7 @@ import Link from "@/components/app/app-link";
 export function SalesNav({ pending, late = 0, admin }: { pending: number; late?: number; admin?: boolean }) {
   const path = usePathname();
   const items: [string, string, number][] = [
+    ["/comercial/resumo", "Resumo", 0],
     ["/comercial/funil", "Funil", 0],
     ["/comercial", "Agenda", 0],
     ["/comercial/relatorio", "Relatório", 0],

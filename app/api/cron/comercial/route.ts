@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Rotina diária do Painel Araújo Tech (Vercel Cron, 8h em Assunção): bloqueio automático de quem passou
- * da tolerância, só se estiver ligado no painel. Protegida por CRON_SECRET.
+ * Rotina diária do Painel Araújo Tech (Vercel Cron, 8h em Assunção): confere os links do Pagopar e faz o
+ * bloqueio automático de quem passou da tolerância (só se estiver ligado no painel). Protegida por CRON_SECRET.
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -17,6 +17,9 @@ export async function GET(request: NextRequest) {
   if (!secret || !serviceKey || !supabaseUrl) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   if (request.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const admin = createAdminClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  // Antes de bloquear, confere no Pagopar os links pagos cujo aviso não chegou
+  const { checkPendingCharges } = await import("@/lib/sales-pay");
+  const charges = await checkPendingCharges(admin).catch((e) => ({ error: e instanceof Error ? e.message : "erro" }));
   const r = await runAutoBlock(admin);
-  return NextResponse.json(r);
+  return NextResponse.json({ ...r, charges });
 }
