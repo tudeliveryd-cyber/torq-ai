@@ -11,7 +11,7 @@ import { requireSales } from "@/lib/sales-auth";
 import { blockClient, confirmClient, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
-import { guiaCategories, VITRIX_RAMOS } from "@/lib/connectors/central-create";
+import { centralPlans, guiaCategoriesFull, VITRIX_RAMOS } from "@/lib/connectors/central-create";
 import { billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
 import { fmtDateShort, fmtDateTime, fmtGs } from "@/lib/sales-labels";
 
@@ -113,7 +113,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const pendingCharge = new Map<string, { id: string; period: string; link: string; created_at: string }>();
   for (const r of (chargeRows ?? []) as { id: string; client_id: string; period: string; link: string; created_at: string }[]) if (!pendingCharge.has(`${r.client_id}|${String(r.period).slice(0, 10)}`)) pendingCharge.set(`${r.client_id}|${String(r.period).slice(0, 10)}`, r);
   const payOn = !!pagoparKeys();
-  const guiaCats = isAdmin && centralState() === "ok" ? await guiaCategories() : [];
+  const [guiaCats, cPlans] = isAdmin && centralState() === "ok" ? await Promise.all([guiaCategoriesFull(), centralPlans()]) : [[], []];
   const plans = ((planRows ?? []) as { id: string; name: string; public_listed?: boolean }[]).filter((p) => p.public_listed !== false);
   const today = todayAsuncion();
   const products = (prods ?? []) as SalesProduct[];
@@ -245,7 +245,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         <details className="rounded-xl border border-brand/30 bg-white p-4" data-testid="access-box">
           <summary className="cursor-pointer text-sm font-semibold" data-testid="access-open">Criar acesso em um sistema</summary>
           <p className="mt-1 text-sm text-graphite-600">Cria o cliente no sistema e já deixa o valor e o vencimento aqui no painel.</p>
-          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} direct={centralState() === "ok"} ramos={VITRIX_RAMOS} guiaCats={guiaCats} /></div>
+          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} direct={centralState() === "ok"} ramos={VITRIX_RAMOS} guiaCats={guiaCats} centralPlans={cPlans} /></div>
         </details>
       )}
 

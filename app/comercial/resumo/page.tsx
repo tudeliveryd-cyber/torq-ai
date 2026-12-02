@@ -119,7 +119,7 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<{
                     <b className="min-w-0 truncate">{repName.get(c.rep_id) ?? "Vendedor removido"}</b>
                     <b className="shrink-0 tabular-nums" data-testid="resumo-com-amount">{fmtGs(c.amount)}</b>
                   </div>
-                  <p className="text-xs text-graphite-600">{c.payments} pagamento(s) · {c.newClients} cliente(s) novo(s) · base {fmtGs(c.base)}{cfg.mode === "fixed" ? ` · ${fmtGs(c.fixed)} por novo` : ` · ${c.pct}%`}</p>
+                  <p className="text-xs text-graphite-600">{c.payments} pagamento(s) · {c.newClients} cliente(s) novo(s) · vendeu {fmtGs(c.base)}{cfg.mode === "fixed" ? ` · ${fmtGs(c.fixed)} por novo` : ` · vendedor ${c.pct}%`} · <span data-testid="resumo-com-company">fica para a empresa {fmtGs(Math.max(0, c.base - c.amount))}</span></p>
                   <div className="flex flex-wrap items-center gap-2">
                     {po ? <Badge tone="ok">Paga em {fmtDateShort(po.paid_at, "pt")}</Badge> : <Badge tone="warn">A pagar</Badge>}
                     {isAdmin && migrated && (po
@@ -129,7 +129,10 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<{
                 </li>
               );
             })}
-            <li className="flex items-center justify-between py-2.5 font-semibold"><span>Total</span><span className="tabular-nums">{fmtGs(totalCom)}</span></li>
+            <li className="space-y-1 py-2.5" data-testid="resumo-com-total">
+              <div className="flex items-center justify-between font-semibold"><span>Total para os vendedores</span><span className="tabular-nums">{fmtGs(totalCom)}</span></div>
+              <div className="flex items-center justify-between text-sm text-graphite-600"><span>Fica para a empresa (das vendas deles)</span><span className="tabular-nums" data-testid="resumo-com-company-total">{fmtGs(Math.max(0, com.reduce((s, c) => s + c.base, 0) - totalCom))}</span></div>
+            </li>
           </ul>
         )}
         {isAdmin && (
@@ -151,7 +154,7 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<{
                   </div>
                   {repList.length > 0 && (
                     <div className="mt-3 space-y-2">
-                      <p className="text-xs text-graphite-500">Regra própria de um vendedor (vazio = usa a geral):</p>
+                      <p className="text-xs text-graphite-500">Porcentagem própria de cada vendedor (vazio = usa a geral). Ex.: 80 = o vendedor fica com 80% do que vende e 20% fica para a empresa.</p>
                       {repList.map((r) => {
                         const rr = ruleRows.find((x) => x.rep_id === r.id);
                         return (

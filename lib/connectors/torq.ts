@@ -64,6 +64,7 @@ export async function setTorqBlocked(userId: string, blocked: boolean) {
 export interface NewTorqAccount {
   business: string; owner: string; login: string; password?: string; phone?: string; city?: string;
   plan: string; until: string; locale: "es" | "pt"; specialties: string[]; segment: "light" | "heavy";
+  legalId?: string; address?: string; email?: string;
 }
 
 /**
@@ -94,7 +95,7 @@ export async function createTorqAccount(a: NewTorqAccount, grant: (userId: strin
     await db.from("subscriptions").update({ current_period_end: end }).eq("id", sub);
     await db.from("payments").update({ period_end: end }).eq("subscription_id", sub);
   }
-  const { error: wErr } = await db.from("workshops").insert({ owner_id: id, name: a.business, phone: a.phone || null, city: a.city || null, country: "PY", currency: "PYG", specialties: a.specialties });
+  const { error: wErr } = await db.from("workshops").insert({ owner_id: id, name: a.business, phone: a.phone || null, city: a.city || null, legal_id: a.legalId || null, address: a.address || null, email: a.email || null, country: "PY", currency: "PYG", specialties: a.specialties });
   if (wErr) notes.push("A oficina não foi criada: o cliente cria ao entrar.");
   return { userId: id, notes };
 }

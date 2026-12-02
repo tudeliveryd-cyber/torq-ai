@@ -33,6 +33,11 @@ export function serviceAccount(): ServiceAccount | null {
 const b64url = (v: string | Buffer) => Buffer.from(v).toString("base64url");
 const cachedBy = new Map<string, { token: string; exp: number }>();
 /** Token da conta de serviço (Firestore por padrão; "cloud-platform" para criar o login do Vitrix). */
+/** Endereço das APIs do Google; nos testes automáticos aponta para um simulador (CENTRAL_API_BASE). */
+export function gapi(url: string) {
+  const b = process.env.CENTRAL_API_BASE;
+  return b && process.env.CENTRAL_API_TEST === "1" ? url.replace(/^https:\/\/([a-z0-9]+)\.googleapis\.com/, `${b}/$1`) : url;
+}
 export async function accessToken(sa: ServiceAccount, scope = "https://www.googleapis.com/auth/datastore") {
   const cached = cachedBy.get(scope);
   if (cached && cached.exp > Date.now() + 60_000) return cached.token;
@@ -40,7 +45,7 @@ export async function accessToken(sa: ServiceAccount, scope = "https://www.googl
   const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const body = b64url(JSON.stringify({ iss: sa.client_email, scope, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }));
   const sig = createSign("RSA-SHA256").update(`${head}.${body}`).sign(sa.private_key.replace(/\\n/g, "\n"));
-  const res = await fetch("https://oauth2.googleapis.com/token", {
+  const res = await fetch(gapi("https://oauth2.googleapis.com/token"), {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${head}.${body}.${b64url(sig)}` }),
@@ -69,7 +74,7 @@ export function fromFs(v: FsValue | undefined): unknown {
 export const fromFields = (f: Record<string, FsValue>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, fromFs(v)]));
 
 async function fsGet(sa: ServiceAccount, token: string, path: string) {
-  const res = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/${path}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+  const res = await fetch(gapi(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/${path}`), { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Firebase respondeu ${res.status}`);
   return res.json() as Promise<{ name?: string; fields?: Record<string, FsValue>; documents?: { name: string; fields?: Record<string, FsValue> }[]; nextPageToken?: string }>;
@@ -121,22 +126,24 @@ export async function listCentralClients(): Promise<FoundClient[]> {
 /* ---------- Etapa 3: bloquear e liberar na Central ---------- */
 
 const FS_BASE = "https://firestore.googleapis.com/v1";
-type Raw = { fields?: Record<string, FsValue> };
+type Raw = { fields?: Record<string, FsValue>; updateTime?: string };
 const str = (v: string): FsValue => ({ stringValue: v });
 
-export async function fsRaw(sa: ServiceAccount, token: string, path: string, init?: { method?: string; body?: unknown; mask?: string[]; readMask?: string[]; mustNotExist?: boolean }) {
+export async function fsRaw(sa: ServiceAccount, token: string, path: string, init?: { method?: string; body?: unknown; mask?: string[]; readMask?: string[]; mustNotExist?: boolean; updateTime?: string }) {
   const q = new URLSearchParams();
   if (init?.mustNotExist) q.append("currentDocument.exists", "false");
+  // só grava se o documento não mudou desde a leitura (outra pessoa salvando a Guía ao mesmo tempo)
+  if (init?.updateTime) q.append("currentDocument.updateTime", init.updateTime);
   for (const f of init?.mask ?? []) q.append("updateMask.fieldPaths", f);
   for (const f of init?.readMask ?? []) q.append("mask.fieldPaths", f);
-  const res = await fetch(`${FS_BASE}/projects/${sa.project_id}/databases/(default)/documents/${path}${q.size ? `?${q}` : ""}`, {
+  const res = await fetch(gapi(`${FS_BASE}/projects/${sa.project_id}/databases/(default)/documents/${path}${q.size ? `?${q}` : ""}`), {
     method: init?.method ?? "GET",
     headers: { authorization: `Bearer ${token}`, ...(init?.body ? { "content-type": "application/json" } : {}) },
     body: init?.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   });
   if (res.status === 404 && (init?.method ?? "GET") === "GET") return null;
-  if (!res.ok) throw new Error(`Firebase respondeu ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`Firebase respondeu ${res.status}`), { status: res.status });
   return (await res.json()) as Raw;
 }
 

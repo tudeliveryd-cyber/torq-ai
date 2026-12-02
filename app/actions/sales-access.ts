@@ -37,10 +37,13 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
     amount: z.coerce.number().int().min(0).max(1e9),
     first_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     locale: z.enum(["es", "pt"]).catch("es"),
-    specialty: z.enum(["motos", "carros", "caminhoes", "maquinas"]).catch("carros"),
+    specialties: z.array(z.enum(["motos", "carros", "caminhoes", "maquinas"])).min(1).catch(["carros"]),
+    legal_id: z.string().trim().max(30).optional(),
+    address: z.string().trim().max(200).optional(),
   }).safeParse({
     business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined,
-    plan: fd.get("plan"), amount: fd.get("amount") || 0, first_due: fd.get("first_due"), locale: fd.get("locale"), specialty: fd.get("specialty"),
+    plan: fd.get("plan"), amount: fd.get("amount") || 0, first_due: fd.get("first_due"), locale: fd.get("locale"), specialties: [...new Set(fd.getAll("specialty").map(String))],
+    legal_id: fd.get("legal_id") || undefined, address: fd.get("address") || undefined,
   });
   if (!p.success) {
     const f = p.error.issues[0]?.path[0];
@@ -55,7 +58,7 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
   let res: { userId: string; notes: string[] };
   try {
     res = await createTorqAccount(
-      { business: d.business, owner: d.owner || d.business, login, password: password || undefined, phone: d.phone, city: d.city, plan: d.plan, until: d.first_due, locale: d.locale, specialties: [d.specialty], segment: segmentFor([d.specialty]) },
+      { business: d.business, owner: d.owner || d.business, login, password: password || undefined, phone: d.phone, city: d.city, plan: d.plan, until: d.first_due, locale: d.locale, specialties: d.specialties, segment: segmentFor(d.specialties), legalId: d.legal_id, address: d.address, email: isEmail ? login : undefined },
       async (uid) => {
         const { data, error } = await supabase.rpc("admin_grant_plan", { p_user: uid, p_plan: d.plan, p_interval: "month", p_periods: 1, p_note: "Criado pelo Painel Araújo Tech" });
         return error || !data ? null : String(data);
@@ -117,8 +120,9 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     amount: z.coerce.number().int().min(0).max(1e9),
     first_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     ramo: z.string().regex(/^[a-z]{2,30}$/).optional(),
+    plan_id: z.string().regex(/^[A-Za-z0-9_-]{1,60}$/).optional(),
     guia_cat: z.string().regex(/^[a-z][a-z0-9]{0,15}$/).optional(),
-  }).safeParse({ business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due"), ramo: fd.get("ramo") || undefined, guia_cat: fd.get("guia_cat") || undefined });
+  }).safeParse({ business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due"), ramo: fd.get("ramo") || undefined, guia_cat: fd.get("guia_cat") || undefined, plan_id: fd.get("plan_id") || undefined });
   if (!p.success) {
     const f = p.error.issues[0]?.path[0];
     return fail(f === "business" ? "Informe o nome do cliente." : f === "first_due" ? "Informe o primeiro vencimento." : "Dados inválidos.");
@@ -139,7 +143,10 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     const { createCentralClient } = await import("@/lib/connectors/central-create");
     let made: Awaited<ReturnType<typeof createCentralClient>>;
     try {
-      made = await createCentralClient({ sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, ramo: d.ramo, guiaCat: d.guia_cat });
+      made = await createCentralClient({
+        sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, ramo: d.ramo, guiaCat: d.guia_cat,
+        planId: d.plan_id ?? null, guia: system === "guia" ? guiaFromForm(fd) : null, vitrixOpts: system === "vitrix" ? vitrixFromForm(fd) : null,
+      });
     } catch (e) {
       return fail(`Não deu para criar na Central: ${e instanceof Error ? e.message : "erro desconhecido"}. Nada foi cobrado; tente de novo.`);
     }
@@ -154,6 +161,11 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
       const waText = `Hola ${d.owner || d.business}, tu catálogo Vitrix ya está listo.\n\nCatálogo: ${v.catalog}\nPanel para cargar productos: ${v.panel}\nUsuario: ${v.login}\nContraseña provisoria: ${v.password}\n\nAl entrar por primera vez el sistema te pide crear tu contraseña. Cualquier duda, escribinos. Araújo Tech Sistemas`;
       return { ok: true, message: `Catálogo Vitrix de ${d.business} criado, com os produtos de exemplo do ramo.${warn} Usuário: ${v.login} · Senha provisória: ${v.password} (anote: ela não fica salva no Painel).`, login: v.login, link: v.catalog, waText, waPhone: d.phone };
     }
+    if (made.guia) {
+      const bio = made.guia.bio;
+      const waText = `Hola ${d.owner || d.business}, ¡${d.business} ya está publicado en la Guía de Santa Rita! ${made.planName ? `Plan ${made.planName}. ` : ""}\n\nLo encontrás en ${made.guia.page}${bio ? `\n\nTu link para poner en la bio del Instagram:\n${bio}` : ""}\n\nCualquier cambio, escribinos. Araújo Tech Sistemas`;
+      return { ok: true, message: `${d.business} publicado na Guía (${made.planName ?? "plano pago"}) e no Painel, com vencimento em ${d.first_due.split("-").reverse().join("/")}.${warn}`, link: bio ?? undefined, waText, waPhone: d.phone };
+    }
     const waText = `Hola ${d.owner || d.business}, ya está activado tu acceso a ${label} de Araújo Tech Sistemas. Cualquier duda, escribinos. ¡Gracias!`;
     return { ok: true, message: `${d.business} criado no ${label} e no Painel, com vencimento em ${d.first_due.split("-").reverse().join("/")}.${system === "guia" ? " A ficha já aparece na Guía." : ""}${warn}`, waText, waPhone: d.phone };
   }
@@ -164,4 +176,37 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
   const trial = Math.max(0, Math.round((Date.parse(`${d.first_due}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000));
   const q = new URLSearchParams({ novo: "1", sys: CENTRAL_SYS[system], name: d.business, ...(d.phone ? { wa: d.phone } : {}), ...(d.city ? { city: d.city } : {}), ...(d.owner ? { contact: d.owner } : {}), ...(d.amount ? { lp: String(d.amount) } : {}), ...(trial ? { trial: String(trial) } : {}) });
   return { ok: true, message: `${d.business} entrou no painel. Falta só tocar em Registrar na Central, que já abre com tudo preenchido.`, centralUrl: `${CENTRAL_ADMIN}?${q.toString()}` };
+}
+
+const str = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? "").slice(0, max);
+function jsonOf<T>(v: string): T | null { try { return JSON.parse(v) as T; } catch { return null; } }
+
+/** Ficha da Guía vinda do formulário (os campos g_*). A validação final é a mesma da Central (guiaEntry). */
+function guiaFromForm(fd: FormData) {
+  const dy = jsonOf<{ on: boolean; a: [string, string]; b: [string, string] }[]>(str(fd, "g_dy", 4000));
+  const gl = jsonOf<string[]>(str(fd, "g_gl", 2000));
+  return {
+    d: str(fd, "g_d", 600), cat: str(fd, "g_cat", 20) || null, sub: str(fd, "g_sub", 20) || null, newCat: str(fd, "g_newcat", 40) || null,
+    tel: str(fd, "g_tel", 30) || str(fd, "phone", 30), wl: str(fd, "g_wl", 30), ls: str(fd, "g_ls", 60), ig: str(fd, "g_ig", 120),
+    a: str(fd, "g_a", 140), map: str(fd, "g_map", 600), mo: str(fd, "g_mo", 3), hrs: str(fd, "g_hrs", 80),
+    dy: Array.isArray(dy) && dy.length === 7 ? dy : null, mu: str(fd, "g_mu", 600), mt: (fd.get("g_mt") === "cat" ? "cat" : "menu") as "cat" | "menu",
+    lg: str(fd, "g_lg", 60000), lgh: str(fd, "g_lgh", 100), ph: str(fd, "g_ph", 120000), phh: str(fd, "g_phh", 100),
+    gl: Array.isArray(gl) ? gl.map(String).slice(0, 6) : [], on: fd.get("g_on") !== "0",
+  };
+}
+function vitrixFromForm(fd: FormData) {
+  return { sub: str(fd, "v_sub", 40), logo: str(fd, "v_logo", 700000), domain: str(fd, "v_domain", 120), segc: str(fd, "v_segc", 60), cats: str(fd, "v_cats", 600), ig: str(fd, "v_ig", 120) };
+}
+
+/** Sobe uma imagem grande da ficha da Guía (logo nítido, capa ou foto da galeria) antes de criar o acesso. */
+export async function uploadGuiaImage(kind: "lh" | "pc" | "gl", dataUrl: string): Promise<{ ref?: string; error?: string }> {
+  const { isAdmin } = await requireSales();
+  if (!isAdmin) return { error: "Só o administrador cria acessos." };
+  if (!["lh", "pc", "gl"].includes(kind)) return { error: "Imagem inválida." };
+  try {
+    const { putGuiaImage } = await import("@/lib/connectors/central-create");
+    return { ref: await putGuiaImage(kind, String(dataUrl)) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Não deu para subir a imagem." };
+  }
 }
