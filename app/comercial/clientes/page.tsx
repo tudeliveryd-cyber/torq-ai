@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { AdminPage, Badge } from "@/components/admin/ui";
 import { AdminForm } from "@/components/admin/forms";
 import { QuickAction } from "@/components/admin/sales-forms";
+import { CreateAccessForm } from "@/components/admin/sales-access-form";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
@@ -78,7 +79,7 @@ function waReminder(c: SalesClient, due: string, late: number) {
 }
 
 export default async function Clients({ searchParams }: { searchParams: Promise<{ f?: string; sys?: string }> }) {
-  const { supabase } = await requireSales();
+  const { supabase, isAdmin } = await requireSales();
   const sp = await searchParams;
   // Traz sozinho os clientes novos de todos os sistemas (no máximo a cada 10 minutos)
   let syncErr: string[] = [];
@@ -100,6 +101,8 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
     supabase.from("sales_client_log").select("*").order("created_at", { ascending: false }).limit(3000),
     supabase.from("sales_sync").select("*"),
   ]);
+  const { data: planRows } = isAdmin ? await supabase.from("plans").select("id, name, public_listed").neq("id", "free").eq("active", true).order("sort_order") : { data: [] };
+  const plans = ((planRows ?? []) as { id: string; name: string; public_listed?: boolean }[]).filter((p) => p.public_listed !== false);
   const today = todayAsuncion();
   const products = (prods ?? []) as SalesProduct[];
   const prodName = new Map(products.map((p) => [p.id, p.name]));
@@ -189,6 +192,14 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         </section>
       )}
 
+      {isAdmin && (
+        <details className="rounded-xl border border-brand/30 bg-white p-4" data-testid="access-box">
+          <summary className="cursor-pointer text-sm font-semibold" data-testid="access-open">Criar acesso em um sistema</summary>
+          <p className="mt-1 text-sm text-graphite-600">Cria o cliente no sistema e já deixa o valor e o vencimento aqui no painel.</p>
+          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} /></div>
+        </details>
+      )}
+
       <details className="rounded-xl border border-mist-200 bg-white p-4">
         <summary className="cursor-pointer text-sm font-semibold" data-testid="client-new">Cadastrar cliente (ex.: quem já anuncia na Guía)</summary>
         <div className="mt-4"><AdminForm action={saveClient} submitLabel="Cadastrar cliente"><ClientFields products={products} reps={(reps ?? []) as { id: string; name: string }[]} today={today} /></AdminForm></div>
@@ -261,4 +272,10 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       </div>
     </AdminPage>
   );
+}
+
+function addDaysIso(d: string, n: number) {
+  const t = new Date(`${d}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
 }
