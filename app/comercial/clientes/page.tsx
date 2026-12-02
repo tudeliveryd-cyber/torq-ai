@@ -8,7 +8,7 @@ import { pagoparKeys } from "@/lib/pagopar";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
-import { blockClient, confirmClient, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
+import { blockClient, confirmClient, endClientTrial, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { centralPlans, guiaCategoriesFull, VITRIX_RAMOS } from "@/lib/connectors/central-create";
@@ -64,9 +64,9 @@ function ClientFields({ c, products, reps, today }: { c?: SalesClient; products:
   );
 }
 
-const FILTERS: [string, string][] = [["todos", "Ativos"], ["bloquear", "Para bloquear"], ["tolerancia", "Em tolerância"], ["vencendo", "Vencem em 7 dias"], ["bloqueados", "Bloqueados"], ["emdia", "Em dia"], ["inativos", "Pausados/cancelados"]];
-const BY_FILTER: Record<string, ChargeStage[]> = { bloquear: ["to_block"], tolerancia: ["grace"], vencendo: ["soon"], bloqueados: ["blocked"], emdia: ["ok"], inativos: ["inactive"] };
-const ORDER: Record<ChargeStage, number> = { to_block: 0, grace: 1, soon: 2, blocked: 3, ok: 4, inactive: 5 };
+const FILTERS: [string, string][] = [["todos", "Ativos"], ["bloquear", "Para bloquear"], ["tolerancia", "Em tolerância"], ["vencendo", "Vencem em 7 dias"], ["teste", "Em teste"], ["bloqueados", "Bloqueados"], ["emdia", "Em dia"], ["inativos", "Pausados/cancelados"]];
+const BY_FILTER: Record<string, ChargeStage[]> = { bloquear: ["to_block"], tolerancia: ["grace"], vencendo: ["soon"], teste: ["trial"], bloqueados: ["blocked"], emdia: ["ok"], inativos: ["inactive"] };
+const ORDER: Record<ChargeStage, number> = { to_block: 0, grace: 1, soon: 2, blocked: 3, ok: 4, trial: 5, inactive: 6 };
 const LOG_LABEL: Record<SalesClientLog["action"], string> = { blocked: "Bloqueado", unblocked: "Desbloqueado", paid: "Pago", unpaid: "Pagamento desfeito", system_blocked: "No sistema", system_unblocked: "No sistema", system_error: "Erro no sistema" };
 
 /** Lembrete por WhatsApp (clientes no Paraguai: mensagem em espanhol). */
@@ -131,9 +131,9 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const count = (k: ChargeStage) => all.filter((x) => x.ch.stage === k).length;
   const active = all.filter((x) => x.ch.stage !== "inactive");
   const shown = (f === "todos" ? active : all.filter((x) => BY_FILTER[f].includes(x.ch.stage))).sort((a, b) => ORDER[a.ch.stage] - ORDER[b.ch.stage] || a.st.due.localeCompare(b.st.due));
-  const monthly = active.reduce((s, x) => s + Number(x.c.amount), 0);
+  const monthly = active.filter((x) => x.ch.stage !== "trial").reduce((s, x) => s + Number(x.c.amount), 0);
   const q = (k: string) => `/comercial/clientes?f=${k}${sp.sys ? `&sys=${sp.sys}` : ""}`;
-  const review = ((cs ?? []) as SalesClient[]).filter((c) => c.needs_review && c.status === "active").sort((a, b) => String(b.registered_at ?? "").localeCompare(String(a.registered_at ?? "")));
+  const review = ((cs ?? []) as SalesClient[]).filter((c) => c.needs_review && c.status === "active" && !c.trial_until).sort((a, b) => String(b.registered_at ?? "").localeCompare(String(a.registered_at ?? "")));
   const lastSync = ((syncs ?? []) as { connector: string; last_ok: string | null; last_error: string | null }[]);
   const lastOk = (lastSync.map((s) => s.last_ok).filter(Boolean).sort().pop() as string | undefined) ?? syncedNow ?? undefined;
   // Lembretes de hoje: vence em até 3 dias, em tolerância ou para bloquear, com WhatsApp
@@ -272,12 +272,18 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                     : ch.stage === "blocked" ? <Badge tone="bad">Bloqueado</Badge>
                     : ch.stage === "to_block" ? <Badge tone="bad">Para bloquear · {ch.late} dia(s) de atraso</Badge>
                     : ch.stage === "grace" ? <Badge tone="warn">Em tolerância · dia {ch.late} de {ch.grace}</Badge>
+                    : ch.stage === "trial" ? <Badge tone={String(c.trial_until) < today ? "warn" : "brand"}>{String(c.trial_until) < today ? "Teste acabou · falta cobrar" : String(c.trial_until) === today ? "Teste termina hoje" : `Em teste até ${fmtDateShort(`${String(c.trial_until).slice(0, 10)}T12:00:00-03:00`, "pt")}`}</Badge>
                     : ch.stage === "soon" ? <Badge tone="warn">{st.days === 0 ? "Vence hoje" : `Vence em ${st.days} dia(s)`}</Badge>
                     : <Badge tone="ok">Em dia</Badge>}
                   {c.needs_review && <Badge tone="brand">Falta confirmar</Badge>}
                   {c.demo && <Badge>Exemplo</Badge>}
                 </div>
               </div>
+              {ch.stage === "trial" ? (
+                <p className="mt-2 text-sm" data-testid="client-trial">
+                  Em teste até <b>{fmtDateShort(`${String(c.trial_until).slice(0, 10)}T12:00:00-03:00`, "pt")}</b>. Não entra na cobrança nem no bloqueio. Quando terminar o teste, coloque o valor: a 1ª mensalidade é cobrada no dia e a 2ª vence 30 dias depois.
+                </p>
+              ) : (
               <p className="mt-2 text-sm" data-testid="client-due">
                 Vence todo dia {c.due_day} · próximo em aberto: <b>{fmtDateShort(`${st.due}T12:00:00-03:00`, "pt")}</b> ({monthLabel(st.period)}) · tolerância de {ch.grace} dia(s)
                 {st.openMonths > 1 && <span className="text-red-700"> · {st.openMonths} meses em aberto</span>}
@@ -287,6 +293,19 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   </span>
                 )}
               </p>
+              )}
+              {isAdmin && ch.stage === "trial" && (
+                <div className="mt-3 rounded-lg border border-brand/30 p-3" data-testid="client-trial-end">
+                  <p className="mb-2 text-sm font-semibold">Terminar teste</p>
+                  <AdminForm action={endClientTrial} submitLabel="Terminar teste">
+                    <input type="hidden" name="id" value={c.id} />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field label="Valor por mês (Gs.)"><Input name="amount" inputMode="numeric" required defaultValue={Number(c.amount) > 0 ? String(c.amount) : ""} maxLength={14} data-testid="trial-amount" /></Field>
+                      <Field label="Cobrado hoje (Gs.)" hint="A 1ª mensalidade. Deixe 0 se ainda não cobrou."><Input name="paid" inputMode="numeric" defaultValue={Number(c.amount) > 0 ? String(c.amount) : ""} maxLength={14} data-testid="trial-paid" /></Field>
+                    </div>
+                  </AdminForm>
+                </div>
+              )}
               {ch.stage === "blocked" && (
                 <p className="mt-1 text-sm text-red-700" data-testid="client-blocked-info">
                   Bloqueado {c.blocked_at ? `em ${fmtDateTime(c.blocked_at, "pt")}` : ""}{c.blocked_by ? ` por ${c.blocked_by}` : ""}{c.block_reason ? ` · ${c.block_reason}` : ""}.
@@ -299,7 +318,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   <QuickAction tone="ghost" label="Tentar de novo" action={retryClientSystem.bind(null, c.id)} testId="client-sync-retry" />
                 </div>
               )}
-              {c.status === "active" && (
+              {c.status === "active" && ch.stage !== "trial" && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <QuickAction label={`Marcar pago ${monthLabel(st.period)}`} action={markClientPaid.bind(null, c.id, st.period)} testId="client-pay" />
                   {ch.stage === "to_block" && <QuickAction label="Bloquear" action={blockClient.bind(null, c.id)} testId="client-block" />}
@@ -308,7 +327,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   {lastPaid && <QuickAction tone="ghost" label={`Desfazer pago ${monthLabel(lastPaid)}`} action={unmarkClientPaid.bind(null, c.id, lastPaid)} testId="client-unpay" />}
                 </div>
               )}
-              {isAdmin && c.status === "active" && Number(c.amount) > 0 && !c.demo && (
+              {isAdmin && c.status === "active" && ch.stage !== "trial" && Number(c.amount) > 0 && !c.demo && (
                 <div className="mt-2">
                   {(() => {
                     const pc = pendingCharge.get(`${c.id}|${st.period}`);

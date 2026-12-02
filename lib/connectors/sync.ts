@@ -39,7 +39,9 @@ export function newClientRow(f: FoundClient, productId: string | null, today: st
     business_name: f.name, product_id: productId, plan: f.plan, amount: f.amount ?? 0,
     start_date: reg <= firstDue ? reg : firstDue, due_day: dueDay, first_due: firstDue, status: "active",
     contact_name: f.contactName, contact_phone: f.phone, city: f.city,
-    source: f.connector, external_id: f.externalId, registered_at: f.registeredAt, needs_review: true,
+    source: f.connector, external_id: f.externalId, registered_at: f.registeredAt, needs_review: !f.trial,
+    // em teste no sistema: entra como teste (fora da cobrança) até alguém terminar o teste
+    ...(f.trial ? { trial_until: f.nextDue ?? today } : {}),
     ...(f.suspended ? { blocked_at: new Date().toISOString(), blocked_by: CONNECTOR_LABEL[f.connector], block_reason: "Já estava suspenso no sistema" } : {}),
   };
 }

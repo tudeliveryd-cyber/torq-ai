@@ -24,7 +24,7 @@ export function monthSummary(clients: SalesClient[], pays: PayRow[], today: stri
     if (c.demo) continue;
     const r = row(sysOf(c));
     if (String(c.start_date).slice(0, 7) === month || String(c.registered_at ?? "").slice(0, 7) === month) r.newCount++;
-    if (c.status !== "active") continue;
+    if (c.status !== "active" || c.trial_until) continue;
     r.active++;
     r.mrr += Number(c.amount) || 0;
     const st = billingStatus(c, paidBy.get(c.id) ?? new Set(), today);

@@ -42,5 +42,14 @@ check("Dia que já passou vai para o mês seguinte", nextDueFromDay(1, "2026-12-
 const sus = newClientRow({ ...g!, suspended: true }, null, "2026-12-01") as Record<string, unknown>;
 check("Suspenso no sistema já chega bloqueado", typeof sus.blocked_at === "string" && sus.block_reason === "Já estava suspenso no sistema", true);
 
+// Em teste (migração 33): fora da cobrança, dos lembretes e do bloqueio
+check("Em teste: não entra na cobrança mesmo vencido", chargeStage({ status: "active", grace_days: 5, blocked_at: null, trial_until: "2026-12-09" }, -20).stage, "trial");
+check("Bloqueado continua bloqueado mesmo em teste", chargeStage({ status: "active", grace_days: 5, blocked_at: "2026-12-01T00:00:00Z", trial_until: "2026-12-09" }, -20).stage, "blocked");
+const tr = mapCentral({ id: "agenda-sala", sys: "agenda", name: "Salão Teste", plan: "basico", due: "2026-12-09", status: "ativo", trial: 7 }, plans);
+check("Central: cliente em teste vem marcado", [tr?.trial, mapCentral({ id: "x", name: "X", plan: "basico" }, plans)?.trial], [true, false]);
+const trRow = newClientRow(tr!, null, "2026-12-02") as Record<string, unknown>;
+check("Cliente em teste da Central entra como teste, sem pedir para confirmar o valor", [trRow.trial_until, trRow.needs_review], ["2026-12-09", false]);
+check("Cliente normal da Central não vem em teste", (newClientRow(g!, null, "2026-12-01") as Record<string, unknown>).trial_until, undefined);
+
 console.log(`\n${ok}/${total} verificações passaram`);
 if (ok !== total) process.exit(1);

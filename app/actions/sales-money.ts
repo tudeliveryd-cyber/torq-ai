@@ -38,6 +38,7 @@ export async function createPayLink(_: ChargeState, fd: FormData): Promise<Charg
   const { data: c } = await supabase.from("sales_clients").select("*").eq("id", p.data.id).maybeSingle();
   if (!c) return fail("Cliente não encontrado.");
   const cl = c as SalesClient & { billing_doc?: string | null; billing_email?: string | null };
+  if (cl.trial_until) return fail("Este cliente está em teste: termine o teste primeiro.");
   if (!(Number(cl.amount) > 0)) return fail("Este cliente está sem valor por mês.");
   await supabase.from("sales_clients").update({ billing_doc: p.data.doc, billing_email: p.data.email }).eq("id", cl.id);
   const { data: pays } = await supabase.from("sales_client_payments").select("period").eq("client_id", cl.id).limit(2000);

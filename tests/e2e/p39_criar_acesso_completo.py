@@ -34,7 +34,7 @@ def doc(p): return {k: un(v) for k, v in DB[p].items()} if p in DB else None
 def reset_fb():
     DB.clear(); VER.clear(); AUTH.clear()
     DB["platform/config"] = {"plans": fs([{"id": "basico", "n": "Básico", "sys": "catalogo", "price": 150000}, {"id": "gp", "n": "Presencia", "sys": "guia", "price": 200000},
-                                          {"id": "gr", "n": "Recomendado", "sys": "guia", "price": 400000}, {"id": "gpo", "n": "Portada", "sys": "guia", "price": 750000}])}
+                                          {"id": "gr", "n": "Recomendado", "sys": "guia", "price": 400000}, {"id": "gpo", "n": "Portada", "sys": "guia", "price": 750000}, {"id": "ag", "n": "Agenda", "sys": "agenda", "price": 150000}])}
     DB["platform/sitio"] = {"gdir": fs([{"id": "d1", "n": "Outro negócio", "pr": True}]), "gads": fs([]),
                             "gcat": fs({"neg": [{"k": "food", "n": {"es": "Comida y bebidas", "pt": "Comida e bebidas"}, "ic": "", "kw": "", "tabs": [{"k": "pizza", "n": {"es": "Pizzerías", "pt": "Pizzarias"}}]},
                                                 {"k": "serv", "n": {"es": "Servicios", "pt": "Serviços e outros"}, "ic": "", "kw": "", "tabs": []}]})}
@@ -68,7 +68,9 @@ class FB(BaseHTTPRequestHandler):
         mask = q.get("updateMask.fieldPaths")
         cur = dict(DB.get(rest, {}))
         if mask:
-            for k in mask: cur[k] = body["fields"].get(k)
+            for k in mask:
+                if k in body["fields"]: cur[k] = body["fields"][k]
+                else: cur.pop(k, None)
         else: cur = body["fields"] if rest not in DB or not mask else cur
         DB[rest] = cur; VER[rest] = VER.get(rest, 0) + 1
         return self.send(200, {"fields": cur})
@@ -182,6 +184,35 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-alert=error]", timeout=20000)
     al = pg.inner_text("[data-alert=error]")
     record("Guía: nome repetido avisa e não cria outro", "Já existe" in al and len([x for x in doc("platform/sitio")["gdir"] if x["n"].lower().replace(" ", "") == "hotelsol"]) == 1, [al, [x["n"] for x in doc("platform/sitio")["gdir"]]])
+
+    # ---- Em teste (Agenda): fora da cobrança; ao terminar, cobra a 1ª hoje e a 2ª em 30 dias ----
+    pg.goto(BASE + "/comercial/clientes"); pg.click("[data-testid=access-open]"); pg.select_option("[data-testid=access-system]", "agenda")
+    pg.fill("[data-testid=access-business]", "Salão Teste"); pg.fill("[data-testid=access-phone]", "0981 444 555")
+    pg.click("[data-testid=billing-mode-trial]"); pg.select_option("[data-testid=billing-trial-days]", "5")
+    tend = (TODAY + datetime.timedelta(days=5)).isoformat()
+    record("Teste: resumo mostra até quando", tend[8:10] + "/" + tend[5:7] in pg.inner_text("[data-testid=billing-trial-summary]"))
+    pg.click("[data-testid=access-submit]"); pg.wait_for_selector("[data-testid=access-ok], [data-alert=error]", timeout=30000)
+    tb = [doc(k) for k in DB if k.startswith("billing/agenda-")]
+    record("Teste: na Central em teste, sem pagamento", len(tb) == 1 and tb[0].get("trial") == 5 and tb[0]["due"] == tend and not tb[0].get("pays"), tb)
+    trow = sql("select coalesce(trial_until::text,'')||'|'||needs_review from sales_clients where business_name='Salão Teste'")
+    record("Teste: no Painel em teste até o fim", trow == f"{tend}|false", trow)
+    pg.goto(BASE + "/comercial/clientes?f=teste")
+    row = pg.locator("[data-testid=client-row]", has_text="Salão Teste")
+    record("Teste: aparece em Em teste, sem marcar pago nem link", row.get_attribute("data-stage") == "trial" and row.locator("[data-testid=client-pay]").count() == 0 and "Em teste até" in row.inner_text(), row.inner_text()[:200])
+    record("Teste: fora dos lembretes", "Salão Teste" not in (pg.inner_text("[data-testid=client-remind]") if pg.locator("[data-testid=client-remind]").count() else ""))
+    row.locator("[data-testid=trial-amount]").fill("180000"); row.locator("[data-testid=trial-paid]").fill("180000")
+    row.locator("[data-testid=client-trial-end] button[type=submit]").click()
+    pg.wait_for_function("() => !document.body.innerText.includes('Em teste até')", timeout=20000)
+    def plus_month(d):
+        y, m = (d.year + (d.month // 12), d.month % 12 + 1)
+        import calendar
+        return datetime.date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+    nd = plus_month(TODAY).isoformat()
+    t2 = sql("select coalesce(trial_until::text,'-')||'|'||amount||'|'||first_due||'|'||due_day from sales_clients where business_name='Salão Teste'")
+    tp = sql(f"select p.amount||'|'||p.period from sales_client_payments p join sales_clients c on c.id=p.client_id where c.business_name='Salão Teste'")
+    record("Fim do teste: 1ª mensalidade hoje e a 2ª em 30 dias", t2 == f"-|180000|{nd}|{int(nd[8:10])}" and tp == f"180000|{TODAY.isoformat()[:8]}01", [t2, tp])
+    tb2 = doc([k for k in DB if k.startswith("billing/agenda-")][0])
+    record("Fim do teste: na Central sem teste, com o pagamento e o vencimento", "trial" not in tb2 and "trialFrom" not in tb2 and tb2["due"] == nd and tb2["pays"][-1]["v"] == 180000 and tb2["lockPrice"] == 180000, tb2)
 
     # ---- Vitrix ----
     pg.goto(BASE + "/comercial/clientes"); pg.click("[data-testid=access-open]")
