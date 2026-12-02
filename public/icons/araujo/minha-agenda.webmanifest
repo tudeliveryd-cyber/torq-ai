@@ -1,0 +1,25 @@
+{
+  "id": "/minha-agenda",
+  "name": "Minha agenda · Araújo Tech",
+  "short_name": "Minha agenda",
+  "start_url": "/minha-agenda",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0414",
+  "theme_color": "#0B0414",
+  "icons": [
+    {
+      "src": "/icons/araujo/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/araujo/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
