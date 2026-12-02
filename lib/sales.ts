@@ -4,7 +4,7 @@ import { adminClient } from "@/lib/supabase/admin";
 
 /* Agenda comercial (Araújo Tech): tipos e ajudas do servidor. */
 
-export interface SalesRep { id: string; name: string; phone: string | null; notes: string | null; active: boolean; token_hash: string | null; token_expires_at: string | null; created_at: string }
+export interface SalesRep { id: string; name: string; phone: string | null; notes: string | null; active: boolean; token_hash: string | null; token_expires_at: string | null; created_at: string; is_owner?: boolean }
 export interface SalesProduct { id: string; name: string; description: string | null; link: string | null; active: boolean; sort: number; demo?: boolean }
 export interface SalesVisit {
   id: string; rep_id: string; parent_id: string | null; root_id: string | null; kind: "visit" | "call" | "whatsapp" | "install";

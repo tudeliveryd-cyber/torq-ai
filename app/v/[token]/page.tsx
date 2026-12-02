@@ -53,7 +53,7 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
     <div className="space-y-4">
       <div>
         <p className="text-[13px] text-graphite-500">{fmtDayLong(new Date().toISOString(), "es")}</p>
-        <h1 className="h-display mt-0.5 text-[24px]">Hola, {rep.name.split(/\s+/)[0]}</h1>
+        <h1 className="h-display mt-0.5 text-[24px]">Hola, {rep.name.split(/\s+/)[0]}{rep.is_owner && <span className="ml-2 align-middle rounded-md bg-[#0B0414] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FFC21A]" data-testid="rep-owner-badge">Dueño</span>}</h1>
         <Link href={`/v/${token}/nueva`} className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-semibold text-white" data-testid="rep-new-visit">
           <CalendarPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           Nueva visita
