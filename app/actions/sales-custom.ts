@@ -102,8 +102,10 @@ export async function updateCustomQuote(_: CustomState, fd: FormData): Promise<C
   if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
   const status = STATUSES.includes(String(fd.get("status"))) ? String(fd.get("status")) : "new";
   const raw = String(fd.get("quote_amount") ?? "").replace(/\D/g, "");
+  const days = Number(String(fd.get("quote_days") ?? "").replace(/\D/g, ""));
   const { error } = await supabase.from("sales_custom_requests").update({
-    status, quote_amount: raw ? Number(raw) : null, quote_notes: opt(fd, "quote_notes", 2000), updated_at: new Date().toISOString(),
+    status, quote_amount: raw ? Number(raw) : null, quote_notes: opt(fd, "quote_notes", 2000),
+    quote_days: days >= 1 && days <= 365 ? days : null, updated_at: new Date().toISOString(),
   }).eq("id", id);
   if (error) return { error: "Não foi possível salvar." };
   refresh();
@@ -170,5 +172,55 @@ export async function repAddCustomPhoto(fd: FormData): Promise<CustomState> {
     return { error: "No se pudo guardar la foto." };
   }
   refresh(c.token);
+  return { ok: true };
+}
+
+/* ---------- Link do orçamento para o cliente ---------- */
+
+const hashShare = async (raw: string) => (await import("node:crypto")).createHash("sha256").update(raw).digest("hex");
+
+/** Gera o link do orçamento (o anterior para de funcionar). Vale 30 dias. */
+export async function createCustomShareLink(_: CustomState & { link?: string; waText?: string }, fd: FormData): Promise<CustomState & { link?: string; waText?: string; phone?: string | null }> {
+  const { supabase } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const { data: r } = await supabase.from("sales_custom_requests").select("business_name, contact_name, contact_phone, quote_amount, status").eq("id", id).maybeSingle();
+  if (!r) return { error: "Pedido não encontrado." };
+  if (!r.quote_amount) return { error: "Coloque o valor do orçamento e salve antes de gerar o link." };
+  const { randomBytes } = await import("node:crypto");
+  const raw = randomBytes(24).toString("base64url");
+  const { error } = await supabase.from("sales_custom_requests").update({
+    share_hash: await hashShare(raw), share_expires_at: new Date(Date.now() + 30 * 864e5).toISOString(),
+    client_decision: null, client_decided_at: null, client_name: null, client_comment: null,
+    status: ["new", "analyzing"].includes(r.status) ? "quoted" : r.status, updated_at: new Date().toISOString(),
+  }).eq("id", id);
+  if (error) return { error: missing(error.code) ? "Falta rodar a migração 35 no Supabase." : "Não foi possível gerar o link." };
+  const { publicOrigin } = await import("@/lib/origin");
+  const link = `${await publicOrigin()}/propuesta/${raw}`;
+  const first = r.contact_name ? ` ${String(r.contact_name).split(/\s+/)[0]}` : "";
+  const waText = `Hola${first}, le enviamos el presupuesto del sistema para ${r.business_name}.\n\nPuede verlo y aprobarlo aquí:\n${link}\n\nCualquier duda, estamos a disposición. Araújo Tech Sistemas.`;
+  refresh();
+  return { ok: true, link, waText, phone: r.contact_phone, message: "Link gerado. Vale 30 dias." };
+}
+
+/** Página pública: o cliente aprova ou recusa o orçamento. */
+export async function clientDecideQuote(_: CustomState, fd: FormData): Promise<CustomState> {
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  const token = String(fd.get("token") ?? "");
+  if (!admin || token.length < 20 || token.length > 100) return { error: "El enlace no es válido." };
+  const decision = fd.get("decision") === "rejected" ? "rejected" : "approved";
+  const name = String(fd.get("client_name") ?? "").trim().slice(0, 120);
+  if (decision === "approved" && name.length < 2) return { error: "Escriba su nombre para aprobar." };
+  const { data: r } = await admin.from("sales_custom_requests").select("id, share_expires_at, client_decision, deleted_at").eq("share_hash", await hashShare(token)).maybeSingle();
+  if (!r || r.deleted_at || !r.share_expires_at || new Date(r.share_expires_at).getTime() < Date.now()) return { error: "El enlace no es válido o venció. Pida uno nuevo." };
+  if (r.client_decision) return { error: "Este presupuesto ya fue respondido." };
+  const { error } = await admin.from("sales_custom_requests").update({
+    client_decision: decision, client_decided_at: new Date().toISOString(), client_name: name || null,
+    client_comment: opt(fd, "client_comment", 1000), status: decision === "approved" ? "won" : "lost", updated_at: new Date().toISOString(),
+  }).eq("id", r.id).is("client_decision", null);
+  if (error) return { error: "No se pudo guardar. Intente de nuevo." };
+  revalidatePath(`/propuesta/${token}`);
+  refresh();
   return { ok: true };
 }

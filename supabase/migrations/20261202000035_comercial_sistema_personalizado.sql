@@ -2,7 +2,8 @@
 -- Depois de uma reunião/visita, o dono, o sócio ou o vendedor descreve o sistema que o cliente quer
 -- e anexa fotos (desenho, papel, print). A equipe analisa e registra o orçamento.
 -- Cria 2 tabelas novas e um local privado para as fotos. Não apaga nem altera dados existentes.
--- Pode rodar de novo sem problema.
+-- Também guarda o link do orçamento para o cliente aprovar (só o resumo do código fica no banco).
+-- Pode rodar de novo sem problema (se já rodou a versão anterior desta migração, rode de novo).
 
 begin;
 
@@ -24,6 +25,15 @@ create table if not exists public.sales_custom_requests (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Link do orçamento para o cliente (aprovar ou recusar)
+alter table public.sales_custom_requests add column if not exists share_hash text unique;
+alter table public.sales_custom_requests add column if not exists share_expires_at timestamptz;
+alter table public.sales_custom_requests add column if not exists client_decision text check (client_decision is null or client_decision in ('approved', 'rejected'));
+alter table public.sales_custom_requests add column if not exists client_decided_at timestamptz;
+alter table public.sales_custom_requests add column if not exists client_name text check (client_name is null or char_length(client_name) <= 120);
+alter table public.sales_custom_requests add column if not exists client_comment text check (client_comment is null or char_length(client_comment) <= 1000);
+alter table public.sales_custom_requests add column if not exists quote_days integer check (quote_days is null or quote_days between 1 and 365);
+
 create index if not exists sales_custom_requests_created_idx on public.sales_custom_requests (created_at desc);
 create index if not exists sales_custom_requests_visit_idx on public.sales_custom_requests (visit_id);
 create index if not exists sales_custom_requests_task_idx on public.sales_custom_requests (task_id);
