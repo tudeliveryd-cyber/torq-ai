@@ -322,6 +322,7 @@ export async function markClientPaid(clientId: string, period: string): Promise<
   if (!uuid.safeParse(clientId).success || !periodOk(period)) return fail("Dados inválidos.");
   const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
   if (!c) return fail("Cliente não encontrado.");
+  if ((c as SalesClient).trial_until) return fail("Este cliente está em teste: use Terminar teste.");
   const due = amountFor(c as SalesClient, period);
   const { error } = await supabase.from("sales_client_payments").insert({ client_id: clientId, period, amount: due });
   if (error && error.code !== "23505") return fail("Não foi possível marcar.");
@@ -566,4 +567,45 @@ export async function setAutoBlock(on: boolean): Promise<AdminState> {
   if (error || !data?.length) return fail(error?.code === "42P01" || error?.code === "PGRST205" ? "Falta rodar a migração 30 no Supabase." : "Não foi possível salvar.");
   refresh();
   return { ok: true, message: on ? "Bloqueio automático ligado: todo dia às 8h." : "Bloqueio automático desligado." };
+}
+
+/**
+ * Terminar o teste: coloca o valor, registra a 1ª mensalidade cobrada hoje e a 2ª vence em 30 dias
+ * (mesmo dia do mês que vem), como o "Pagou hoje · vence em 30 dias" da Central. Depois, todo mês nesse dia.
+ */
+export async function endClientTrial(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase, isAdmin, name: who } = await requireSales();
+  if (!isAdmin) return fail("Só o administrador termina o teste.");
+  const p = z.object({ id: uuid, amount: z.coerce.number().int().min(1).max(1e9), paid: z.coerce.number().int().min(0).max(1e9) })
+    .safeParse({ id: fd.get("id"), amount: String(fd.get("amount") ?? "").replace(/\D/g, ""), paid: String(fd.get("paid") ?? "").trim() === "" ? String(fd.get("amount") ?? "").replace(/\D/g, "") : String(fd.get("paid")).replace(/\D/g, "") || "0" });
+  if (!p.success) return fail(p.error.issues[0]?.path[0] === "amount" ? "Informe o valor por mês." : "Dados inválidos.");
+  const { id, amount, paid } = p.data;
+  const { data: c } = await supabase.from("sales_clients").select("*").eq("id", id).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
+  const cl = c as SalesClient;
+  if (!cl.trial_until) return { ok: true, message: "Este cliente já não estava em teste." };
+  const { addMonths } = await import("@/lib/closing");
+  const today = todayAsuncion();
+  // cobrou hoje: a próxima vence em 30 dias; sem cobrar hoje, a 1ª já fica em aberto hoje
+  const firstDue = paid > 0 ? addMonths(today, 1) : today;
+  const { error } = await supabase.from("sales_clients").update({
+    trial_until: null, amount, start_date: today, first_due: firstDue, due_day: Number(firstDue.slice(8, 10)), first_extra: 0, needs_review: false, updated_at: new Date().toISOString(),
+  }).eq("id", id);
+  if (error) return fail(error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 33 no Supabase." : "Não foi possível terminar o teste.");
+  const fmt = firstDue.split("-").reverse().join("/");
+  if (paid > 0) {
+    await supabase.from("sales_client_payments").insert({ client_id: id, period: `${today.slice(0, 7)}-01`, amount: paid, note: `1ª mensalidade no fim do teste (2ª vence ${fmt})` });
+  }
+  await clientLog(supabase, id, who, "paid", `Fim do teste · ${paid > 0 ? `cobrou Gs. ${paid.toLocaleString("es-PY")} hoje` : "sem cobrança hoje"} · próximo vencimento ${fmt} · Gs. ${amount.toLocaleString("es-PY")}/mês`);
+  let warn = "";
+  if (cl.source && cl.source !== "torq" && cl.source !== "outro" && cl.external_id) {
+    try {
+      const { endCentralTrial } = await import("@/lib/connectors/central-create");
+      await endCentralTrial(cl.external_id, { today, due: firstDue, amount, paid });
+    } catch (e) {
+      warn = ` Não deu para tirar o teste na Central (${e instanceof Error ? e.message : "erro"}): tire lá à mão.`;
+    }
+  }
+  refresh();
+  return { ok: true, message: `Teste terminado. ${paid > 0 ? `1ª mensalidade registrada hoje; a 2ª vence em ${fmt}` : "A 1ª mensalidade já está em aberto hoje"}.${warn}` };
 }

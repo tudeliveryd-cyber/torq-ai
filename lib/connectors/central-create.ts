@@ -437,3 +437,26 @@ export async function guiaCategoriesFull(): Promise<{ k: string; n: string; tabs
     return def;
   }
 }
+
+/**
+ * Fim do teste na Central, como o "Pagou hoje · vence em 30 dias": tira o teste (trial/trialFrom),
+ * registra o pagamento de hoje, fixa o valor e o próximo vencimento. Reativa se estava suspenso.
+ */
+export async function endCentralTrial(externalId: string, a: { today: string; due: string; amount: number; paid: number }) {
+  const sa = serviceAccount();
+  if (!sa) throw new Error("Falta a chave do Firebase na Vercel");
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(externalId)) throw new Error("Id do cliente na Central inválido");
+  const token = await accessToken(sa);
+  const doc = await fsRaw(sa, token, `billing/${externalId}`, { readMask: ["pays"] });
+  if (!doc) throw new Error("Cliente não encontrado na Central");
+  const pays = ((fromFields(doc.fields ?? {}) as { pays?: unknown[] }).pays ?? []).filter(Boolean);
+  const now = new Date().toISOString();
+  // trial e trialFrom ficam fora do corpo: com a máscara, a Central apaga os dois
+  await fsRaw(sa, token, `billing/${externalId}`, {
+    method: "PATCH", mask: ["trial", "trialFrom", "due", ...(a.amount > 0 ? ["lockPrice"] : []), "pays", "status", "stSrc", "stAt"],
+    body: { fields: toFields({
+      due: a.due, ...(a.amount > 0 ? { lockPrice: Math.round(a.amount) } : {}), pays: [...pays, ...(a.paid > 0 ? [{ date: a.today, v: Math.round(a.paid) }] : [])],
+      status: "ativo", stSrc: "comercial", stAt: now,
+    }) },
+  });
+}

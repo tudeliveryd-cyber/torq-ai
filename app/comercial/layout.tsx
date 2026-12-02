@@ -34,7 +34,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
     const paid = new Map<string, Set<string>>();
     for (const p of (pays ?? []) as { client_id: string; period: string }[]) (paid.get(p.client_id) ?? paid.set(p.client_id, new Set()).get(p.client_id)!).add(p.period);
     const today = todayAsuncion();
-    late = (clients as { id: string; start_date: string; due_day: number; first_due?: string | null }[]).filter((c) => billingStatus(c, paid.get(c.id) ?? new Set(), today).days <= 0).length;
+    late = (clients as { id: string; start_date: string; due_day: number; first_due?: string | null; trial_until?: string | null; needs_review?: boolean | null }[]).filter((c) => !c.trial_until && billingStatus(c, paid.get(c.id) ?? new Set(), today).days <= 0).length;
   }
   return (
     <div className="min-h-dvh bg-mist pb-16">

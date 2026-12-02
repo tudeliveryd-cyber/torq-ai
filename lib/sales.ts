@@ -50,6 +50,8 @@ export interface SalesClient {
   grace_days?: number | null; external_id?: string | null; blocked_at?: string | null; blocked_by?: string | null; block_reason?: string | null;
   // Migração 27 (conectores): sistema de origem, data de cadastro lá, primeiro vencimento e "falta confirmar o valor".
   source?: string | null; registered_at?: string | null; first_due?: string | null; needs_review?: boolean | null; first_extra?: number | null;
+  // Migração 33: em teste até essa data (fora da cobrança até terminar o teste).
+  trial_until?: string | null;
   // Migração 28: resultado do último bloqueio/liberação no sistema do cliente.
   link_ref?: string | null; sync_state?: "ok" | "error" | null; sync_error?: string | null; sync_at?: string | null;
 }
@@ -103,16 +105,18 @@ export function billingStatus(c0: Pick<SalesClient, "start_date" | "due_day"> & 
 export { amountFor } from "@/lib/closing";
 
 export const DEFAULT_GRACE = 5;
-export type ChargeStage = "ok" | "soon" | "grace" | "to_block" | "blocked" | "inactive";
+export type ChargeStage = "ok" | "soon" | "grace" | "to_block" | "blocked" | "inactive" | "trial";
 /**
  * Situação de cobrança: em dia (mais de 7 dias), vence em breve (até 7 dias), em tolerância
  * (venceu há no máximo `grace_days` dias), para bloquear (passou da tolerância) ou bloqueado.
  */
-export function chargeStage(c: Pick<SalesClient, "status" | "grace_days" | "blocked_at">, days: number): { stage: ChargeStage; late: number; grace: number } {
+export function chargeStage(c: Pick<SalesClient, "status" | "grace_days" | "blocked_at"> & { trial_until?: string | null }, days: number): { stage: ChargeStage; late: number; grace: number } {
   const grace = Math.max(0, Math.min(30, Number(c.grace_days ?? DEFAULT_GRACE)));
   const late = Math.max(0, -days);
   if (c.status !== "active") return { stage: "inactive", late, grace };
   if (c.blocked_at) return { stage: "blocked", late, grace };
+  // em teste: não entra na cobrança, nos lembretes nem no bloqueio automático
+  if (c.trial_until) return { stage: "trial", late: 0, grace };
   if (days > 7) return { stage: "ok", late, grace };
   if (days >= 0) return { stage: "soon", late, grace };
   if (late <= grace) return { stage: "grace", late, grace };
