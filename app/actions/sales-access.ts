@@ -143,6 +143,21 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
 
   const paidNow = closingPaid(fd);
   const { serviceAccountState } = await import("@/lib/connectors/central");
+  // Aliado Tu Delivery na Guía: grátis, sem mensalidade nem comissão; só publica a ficha (não entra na cobrança)
+  if (system === "guia" && fd.get("g_pk") === "td") {
+    if (serviceAccountState() !== "ok") return fail("Falta a chave do Firebase na Vercel para publicar na Guía. Cadastre o aliado pelo Registro rápido da Central.");
+    const { createCentralClient } = await import("@/lib/connectors/central-create");
+    try {
+      const made = await createCentralClient({
+        sys: "guia", name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: 0, firstDue: today, today, guiaCat: d.guia_cat, planId: null, guia: guiaFromForm(fd),
+      });
+      const bio = made.guia?.bio;
+      const waText = `Hola ${d.owner || d.business}, ¡${d.business} ya está publicado en la Guía de Santa Rita como Aliado Tu Delivery!\n\nLo encontrás en ${made.guia?.page ?? "https://guiadesantarita.com/"}${bio ? `\n\nTu link para poner en la bio del Instagram:\n${bio}` : ""}\n\nCualquier cambio, escribinos. Araújo Tech Sistemas`;
+      return { ok: true, message: `${d.business} publicado na Guía como Aliado Tu Delivery (grátis, sem mensalidade nem comissão). Não entra na lista de cobrança; para mudar ou tirar, use a Central.`, link: bio ?? undefined, waText, waPhone: d.phone };
+    } catch (e) {
+      return fail(`Não deu para publicar na Guía: ${e instanceof Error ? e.message : "erro desconhecido"}. Tente de novo.`);
+    }
+  }
   if (serviceAccountState() === "ok") {
     const { createCentralClient } = await import("@/lib/connectors/central-create");
     let made: Awaited<ReturnType<typeof createCentralClient>>;
@@ -198,6 +213,8 @@ function guiaFromForm(fd: FormData) {
     dy: Array.isArray(dy) && dy.length === 7 ? dy : null, mu: str(fd, "g_mu", 600), mt: (fd.get("g_mt") === "cat" ? "cat" : "menu") as "cat" | "menu",
     lg: str(fd, "g_lg", 60000), lgh: str(fd, "g_lgh", 100), ph: str(fd, "g_ph", 120000), phh: str(fd, "g_phh", 100),
     gl: Array.isArray(gl) ? gl.map(String).slice(0, 6) : [], on: fd.get("g_on") !== "0",
+    pk: (["pres", "rec", "port"].includes(String(fd.get("g_pk"))) ? fd.get("g_pk") : undefined) as "pres" | "rec" | "port" | undefined,
+    td: fd.get("g_pk") === "td",
   };
 }
 function vitrixFromForm(fd: FormData) {
