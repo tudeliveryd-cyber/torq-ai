@@ -5,7 +5,7 @@
 #
 # - Guarda o que já foi aplicado na tabela torq_migracoes.aplicadas (esquema
 #   próprio, fora do "public", então o app e a API não enxergam).
-# - As migrações até a 34 foram rodadas à mão pelo SQL Editor: elas são só
+# - As migrações até a 35 foram rodadas à mão pelo SQL Editor: elas são só
 #   marcadas como aplicadas (nunca rodam de novo).
 # - Se DB_URL_HOMOLOGACAO vier junto (caso da produção), a migração só roda
 #   se já tiver sido aplicada na homologação antes. Senão, para com erro.
@@ -14,8 +14,8 @@ set -euo pipefail
 
 : "${DB_URL:?Falta a conexão do banco (DB_URL)}"
 PASTA="${PASTA_MIGRACOES:-supabase/migrations}"
-# Última migração rodada à mão antes desta automação (migração 34).
-BASE="${BASE_MIGRACOES:-20261202000034}"
+# Última migração rodada à mão antes desta automação (migração 35).
+BASE="${BASE_MIGRACOES:-20261202000035}"
 
 export PGCONNECT_TIMEOUT=20
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 --no-psqlrc)

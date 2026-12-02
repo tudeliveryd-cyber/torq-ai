@@ -2,8 +2,7 @@
 #  - Push na branch "homologacao" -> banco torq-ai-homologacao
 #  - Push na branch "main"        -> banco torq-ai (produção), e só se a
 #    migração já tiver rodado na homologação antes.
-# Migrações rodadas à mão (só anotadas, NÃO rodam de novo):
-#  homologação até a 35, produção até a 34 (a 35 roda sozinha na produção).
+# As migrações até a 35 foram rodadas à mão e NÃO rodam de novo.
 # Segredos (Settings > Secrets and variables > Actions):
 #  SUPABASE_DB_URL_HOMOLOGACAO e SUPABASE_DB_URL_PRODUCAO
 #  (string de conexão "Session pooler" de cada projeto, com a senha do banco).
@@ -41,11 +40,11 @@ jobs:
               echo "::warning::Faltam os segredos SUPABASE_DB_URL_PRODUCAO e/ou SUPABASE_DB_URL_HOMOLOGACAO. Nada foi aplicado."
               exit 0
             fi
-            BASE_MIGRACOES=20261202000034 DB_URL="$URL_PRODUCAO" DB_URL_HOMOLOGACAO="$URL_HOMOLOGACAO" bash scripts/aplicar-migracoes.sh
+            DB_URL="$URL_PRODUCAO" DB_URL_HOMOLOGACAO="$URL_HOMOLOGACAO" bash scripts/aplicar-migracoes.sh
           else
             if [ -z "$URL_HOMOLOGACAO" ]; then
               echo "::warning::Falta o segredo SUPABASE_DB_URL_HOMOLOGACAO. Nada foi aplicado."
               exit 0
             fi
-            BASE_MIGRACOES=20261202000035 DB_URL="$URL_HOMOLOGACAO" bash scripts/aplicar-migracoes.sh
+            DB_URL="$URL_HOMOLOGACAO" bash scripts/aplicar-migracoes.sh
           fi

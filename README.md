@@ -32,7 +32,7 @@ cp .env.example .env.local     # Windows: copy .env.example .env.local
 npm run dev                    # http://localhost:3000
 ```
 
-Banco de dados: a partir da migração 35, as migrações novas rodam sozinhas pelo GitHub Actions (workflow "Migrações do Supabase": branch `homologacao` → homologação, `main` → produção; veja `docs/migracoes-automaticas.md`). Para montar um banco do zero, no Supabase, **SQL Editor**, rode na ordem os arquivos de `supabase/migrations/`:
+Banco de dados: a partir da migração 36, as migrações novas rodam sozinhas pelo GitHub Actions (workflow "Migrações do Supabase": branch `homologacao` → homologação, `main` → produção; veja `docs/migracoes-automaticas.md`). Para montar um banco do zero, no Supabase, **SQL Editor**, rode na ordem os arquivos de `supabase/migrations/`:
 
 1. `20261127000001_init.sql` (tabelas, planos e segurança)
 2. `20261127000002_diagnosis.sql` (ficha de diagnóstico)

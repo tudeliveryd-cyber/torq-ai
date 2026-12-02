@@ -1,10 +1,10 @@
 # Migrações automáticas do Supabase
 
-A partir da migração 35, ninguém precisa mais abrir o SQL Editor.
+A partir da migração 36, ninguém precisa mais abrir o SQL Editor.
 
 - Quando um PR com migração nova entra na branch `homologacao`, o GitHub roda a migração sozinho no banco **torq-ai-homologacao**.
 - Quando entra na `main`, roda no banco **torq-ai** (produção). Antes, ele confere se a mesma migração já rodou na homologação. Se não rodou, ele para e não mexe na produção.
-- As migrações rodadas à mão são só anotadas como "já feitas" e **nunca rodam de novo**: na homologação, da 1 à 35; na produção, da 1 à 34. A 35 vai rodar sozinha na produção quando chegar na `main`.
+- As migrações 1 a 35 foram rodadas à mão. Elas são só anotadas como "já feitas" e **nunca rodam de novo**.
 - O controle fica numa tabela à parte, `torq_migracoes.aplicadas`, fora do esquema `public` (o app não enxerga).
 - Se uma migração der erro, ele para ali e as próximas não rodam. Dá para ver o erro em **Actions > Migrações do Supabase**.
 
@@ -48,4 +48,4 @@ Abra https://github.com/tudeliveryd-cyber/torq-ai/actions/workflows/migracoes-su
 
 O workflow não falha: ele só avisa "Falta o segredo ..." e não aplica nada.
 
-Se alguma migração nova (35 em diante) for rodada à mão no SQL Editor, avise antes de ligar a automação, para ela ser anotada como "já feita" e não rodar de novo.
+Se alguma migração nova (36 em diante) for rodada à mão no SQL Editor, avise antes de ligar a automação, para ela ser anotada como "já feita" e não rodar de novo.
