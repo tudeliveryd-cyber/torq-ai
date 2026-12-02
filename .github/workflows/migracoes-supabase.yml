@@ -1,0 +1,50 @@
+# Aplica sozinho as migrações novas de supabase/migrations/ no Supabase.
+#  - Push na branch "homologacao" -> banco torq-ai-homologacao
+#  - Push na branch "main"        -> banco torq-ai (produção), e só se a
+#    migração já tiver rodado na homologação antes.
+# As migrações até a 34 foram rodadas à mão e NÃO rodam de novo.
+# Segredos (Settings > Secrets and variables > Actions):
+#  SUPABASE_DB_URL_HOMOLOGACAO e SUPABASE_DB_URL_PRODUCAO
+#  (string de conexão "Session pooler" de cada projeto, com a senha do banco).
+# Também dá para rodar à mão: Actions > "Migrações do Supabase" > Run workflow.
+name: Migrações do Supabase
+on:
+  push:
+    branches: [homologacao, main]
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/aplicar-migracoes.sh"
+      - ".github/workflows/migracoes-supabase.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: migracoes-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  aplicar:
+    if: github.ref_name == 'homologacao' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar psql
+        run: command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+      - name: Aplicar migrações (${{ github.ref_name == 'main' && 'produção' || 'homologação' }})
+        env:
+          URL_HOMOLOGACAO: ${{ secrets.SUPABASE_DB_URL_HOMOLOGACAO }}
+          URL_PRODUCAO: ${{ secrets.SUPABASE_DB_URL_PRODUCAO }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            if [ -z "$URL_PRODUCAO" ] || [ -z "$URL_HOMOLOGACAO" ]; then
+              echo "::warning::Faltam os segredos SUPABASE_DB_URL_PRODUCAO e/ou SUPABASE_DB_URL_HOMOLOGACAO. Nada foi aplicado."
+              exit 0
+            fi
+            DB_URL="$URL_PRODUCAO" DB_URL_HOMOLOGACAO="$URL_HOMOLOGACAO" bash scripts/aplicar-migracoes.sh
+          else
+            if [ -z "$URL_HOMOLOGACAO" ]; then
+              echo "::warning::Falta o segredo SUPABASE_DB_URL_HOMOLOGACAO. Nada foi aplicado."
+              exit 0
+            fi
+            DB_URL="$URL_HOMOLOGACAO" bash scripts/aplicar-migracoes.sh
+          fi
