@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, ImagePlus, Link2, Loader2, MessageCircle, Plus, Sparkles, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -15,9 +15,21 @@ import { CUSTOM_STATUS, fmtGs } from "@/lib/sales-labels";
 
 
 /** Situação e valor do orçamento de um pedido. */
-export function CustomQuoteForm({ id, status, amount, notes, days, items: initial, suggested }: { id: string; status: string; amount: number | null; notes: string | null; days?: number | null; items?: QuoteItem[] | null; suggested?: { title: string; description: string }[] | null }) {
+export function CustomQuoteForm({ id, status, amount, notes, days, items: initial, suggested }: { id: string; status: string; amount: number | null; notes: string | null; days?: number | null; items?: QuoteItem[] | null; suggested?: { title: string; description: string; hours?: number }[] | null }) {
   const router = useRouter();
-  const [items, setItems] = useState<{ title: string; description: string; amount: string }[]>((initial ?? []).map((i) => ({ ...i, amount: i.amount ? String(i.amount) : "" })));
+  const [items, setItems] = useState<{ title: string; description: string; amount: string; hours?: number }[]>((initial ?? []).map((i) => ({ ...i, amount: i.amount ? String(i.amount) : "" })));
+  // Valor da hora (fica lembrado neste aparelho): a IA estima as horas e o valor sugerido = horas × valor da hora
+  const [rate, setRate] = useState("");
+  useEffect(() => {
+    try { setRate(window.localStorage.getItem("araujo_hour_rate") ?? ""); } catch {}
+  }, []);
+  const rateN = Number(rate) || 0;
+  const priced = (h?: number) => (h && rateN ? String(Math.round((h * rateN) / 10000) * 10000) : "");
+  const saveRate = (v: string) => {
+    setRate(v);
+    try { window.localStorage.setItem("araujo_hour_rate", v); } catch {}
+  };
+  const hasHours = (suggested ?? []).some((x) => x.hours);
   const total = items.reduce((t, i) => t + (Number(i.amount.replace(/\D/g, "")) || 0), 0);
   const set = (k: number, f: Partial<{ title: string; description: string; amount: string }>) => setItems((l) => l.map((x, j) => (j === k ? { ...x, ...f } : x)));
   const [state, action] = useActionState<CustomState, FormData>(async (p, fd) => {
@@ -38,7 +50,7 @@ export function CustomQuoteForm({ id, status, amount, notes, days, items: initia
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">Itens do orçamento <span className="font-normal text-graphite-500">(o cliente vê cada um com o valor)</span></p>
           {suggested && suggested.length > 0 && (
-            <button type="button" onClick={() => setItems((l) => [...l, ...suggested.map((x) => ({ title: x.title, description: x.description, amount: "" }))])} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-2.5 text-xs font-semibold text-brand" data-testid="custom-use-suggested">
+            <button type="button" onClick={() => setItems((l) => [...l, ...suggested.map((x) => ({ title: x.title, description: x.description, hours: x.hours, amount: priced(x.hours) }))])} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-2.5 text-xs font-semibold text-brand" data-testid="custom-use-suggested">
               <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> Usar itens sugeridos pela IA
             </button>
           )}
@@ -49,12 +61,26 @@ export function CustomQuoteForm({ id, status, amount, notes, days, items: initia
               <Input value={it.title} onChange={(e) => set(k, { title: e.target.value })} placeholder="Item (ex.: Cadastro de clientes)" maxLength={160} aria-label="Item" data-testid="custom-item-title" />
               <textarea value={it.description} onChange={(e) => set(k, { description: e.target.value })} rows={2} maxLength={1000} placeholder="Descrição para o cliente" aria-label="Descrição" className="block w-full rounded-lg border border-mist-200 bg-white px-3 py-2 text-[14px]" data-testid="custom-item-desc" />
             </div>
-            <Input value={it.amount} onChange={(e) => set(k, { amount: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Valor (Gs.)" aria-label="Valor" data-testid="custom-item-amount" />
+            <div>
+              <Input value={it.amount} onChange={(e) => set(k, { amount: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Valor (Gs.)" aria-label="Valor" data-testid="custom-item-amount" />
+              {it.hours ? <p className="mt-1 text-xs text-graphite-500" data-testid="custom-item-hours">IA: cerca de {it.hours} h</p> : null}
+            </div>
             <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== k))} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-mist-200 bg-white text-graphite-500" aria-label="Remover item">
               <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         ))}
+        {hasHours && (
+          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-brand/20 bg-brand/[0.03] p-2.5" data-testid="custom-rate">
+            <Field label="Valor da sua hora (Gs.)" className="min-w-[170px] flex-1">
+              <Input value={rate} onChange={(e) => saveRate(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Ex.: 100000" data-testid="custom-rate-input" />
+            </Field>
+            <button type="button" disabled={!rateN || !items.some((i) => i.hours)} onClick={() => setItems((l) => l.map((i) => (i.hours ? { ...i, amount: priced(i.hours) } : i)))} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-semibold text-white disabled:opacity-40" data-testid="custom-rate-apply">
+              <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Sugerir valores
+            </button>
+            <p className="w-full text-xs text-graphite-500">A IA estima as horas de cada item; o valor sugerido é horas × valor da hora. Você pode mudar qualquer valor.</p>
+          </div>
+        )}
         <button type="button" onClick={() => setItems((l) => [...l, { title: "", description: "", amount: "" }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-mist-200 bg-white px-3 text-sm font-medium" data-testid="custom-item-add">
           <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Adicionar item
         </button>
