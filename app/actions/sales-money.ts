@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { AdminState } from "@/app/actions/admin";
 import { requireSales } from "@/lib/sales-auth";
-import { billingStatus, todayAsuncion, type SalesClient } from "@/lib/sales";
+import { amountFor, billingStatus, todayAsuncion, type SalesClient } from "@/lib/sales";
 
 /* Painel Araújo Tech: link de pagamento (Pagopar), regra de comissão e comissão paga. Só o administrador. */
 
@@ -38,11 +38,11 @@ export async function createPayLink(_: ChargeState, fd: FormData): Promise<Charg
   const { data: c } = await supabase.from("sales_clients").select("*").eq("id", p.data.id).maybeSingle();
   if (!c) return fail("Cliente não encontrado.");
   const cl = c as SalesClient & { billing_doc?: string | null; billing_email?: string | null };
-  const amount = Math.round(Number(cl.amount));
-  if (!(amount > 0)) return fail("Este cliente está sem valor por mês.");
+  if (!(Number(cl.amount) > 0)) return fail("Este cliente está sem valor por mês.");
   await supabase.from("sales_clients").update({ billing_doc: p.data.doc, billing_email: p.data.email }).eq("id", cl.id);
   const { data: pays } = await supabase.from("sales_client_payments").select("period").eq("client_id", cl.id).limit(2000);
   const st = billingStatus(cl, new Set((pays ?? []).map((x: { period: string }) => x.period)), todayAsuncion());
+  const amount = Math.round(amountFor(cl, st.period));
 
   // Já existe um link pendente deste mês, do mesmo valor e com menos de 10 dias: reaproveita
   const { data: open } = await supabase.from("sales_charges").select("*").eq("client_id", cl.id).eq("period", st.period).eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();

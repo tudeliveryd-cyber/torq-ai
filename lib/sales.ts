@@ -49,7 +49,7 @@ export interface SalesClient {
   // Migração 26 (cobrança): podem faltar se a migração ainda não foi rodada.
   grace_days?: number | null; external_id?: string | null; blocked_at?: string | null; blocked_by?: string | null; block_reason?: string | null;
   // Migração 27 (conectores): sistema de origem, data de cadastro lá, primeiro vencimento e "falta confirmar o valor".
-  source?: string | null; registered_at?: string | null; first_due?: string | null; needs_review?: boolean | null;
+  source?: string | null; registered_at?: string | null; first_due?: string | null; needs_review?: boolean | null; first_extra?: number | null;
   // Migração 28: resultado do último bloqueio/liberação no sistema do cliente.
   link_ref?: string | null; sync_state?: "ok" | "error" | null; sync_error?: string | null; sync_at?: string | null;
 }
@@ -99,6 +99,8 @@ export function billingStatus(c0: Pick<SalesClient, "start_date" | "due_day"> & 
   const days = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
   return { period: p, due, days, openMonths: open };
 }
+
+export { amountFor } from "@/lib/closing";
 
 export const DEFAULT_GRACE = 5;
 export type ChargeStage = "ok" | "soon" | "grace" | "to_block" | "blocked" | "inactive";

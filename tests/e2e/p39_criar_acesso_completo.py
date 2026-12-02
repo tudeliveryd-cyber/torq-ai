@@ -85,10 +85,10 @@ png(IM["logo"], 900, 900, (200, 30, 30)); png(IM["foto"], 2400, 1600, (30, 120, 
 # ---------- cobrança no fechamento (valor de 400.000, dia 10), calculada pela data de hoje em Assunção ----------
 import datetime
 TODAY = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).date()
-CALC = json.loads(subprocess.run(["npx", "tsx", "-e", f"import('./lib/closing.ts').then(m=>console.log(JSON.stringify(m.closingCharge('{TODAY.isoformat()}',10,400000))))"], capture_output=True, text=True).stdout.strip().splitlines()[-1])
+CALC = json.loads(subprocess.run(["npx", "tsx", "-e", f"import('./lib/closing.ts').then(m=>console.log(JSON.stringify(m.closingPlan('{TODAY.isoformat()}',10,400000))))"], capture_output=True, text=True).stdout.strip().splitlines()[-1])
 fd = CALC["firstDue"]; prevm = (datetime.date.fromisoformat(fd[:8] + "01") - datetime.timedelta(days=1)).replace(day=1)
-EXPECT_PAY = f"{CALC['charge']}|{prevm.isoformat()}|{fd}|10"; EXPECT_V = CALC["charge"]; EXPECT_DUE = fd
-EXPECT_TXT = "Gs. " + f"{CALC['charge']:,}".replace(",", ".")
+EXPECT_PAY = f"400000|{prevm.isoformat()}|{fd}|10|{CALC['extra']}"; EXPECT_V = 400000; EXPECT_DUE = fd
+EXPECT_TXT = "Gs. " + f"{CALC['firstCharge']:,}".replace(",", ".")
 
 # ---------- dados ----------
 sql("truncate auth.users cascade"); sql("truncate sales_clients cascade"); sql("truncate sales_reps cascade"); sql("delete from sales_products")
@@ -124,7 +124,7 @@ with sync_playwright() as p:
     record("Guía: copiar o horário da segunda para os dias abertos", pg.input_value("[data-testid=guia-day-3-a0]") == "08:00" and pg.input_value("[data-testid=guia-day-0-a0]") == "")
     pg.select_option("[data-testid=billing-day]", "10")
     summ = pg.inner_text("[data-testid=billing-summary]")
-    record("Fechamento: mostra quanto cobrar hoje e até quando fica pago", EXPECT_TXT in summ, [summ, EXPECT_TXT])
+    record("Fechamento: mostra a mensalidade de hoje e o valor do 1º vencimento", EXPECT_TXT in summ, [summ, EXPECT_TXT])
     pg.set_input_files("[data-testid=guia-logo-file]", IM["logo"]); pg.wait_for_selector("img[alt=logo]")
     pg.set_input_files("[data-testid=guia-photo-file]", IM["foto"]); pg.wait_for_selector("img[alt='foto do local']")
     pg.set_input_files("[data-testid=guia-gallery-file]", [IM["g1"], IM["g2"]]); pg.wait_for_selector("img[alt='foto 2']")
@@ -146,9 +146,12 @@ with sync_playwright() as p:
     bill = [doc(k) for k in DB if k.startswith("billing/guia-")]
     record("Guía: cobrança na Central com o plano Recomendado e o valor", len(bill) == 1 and bill[0]["plan"] == "gr" and bill[0]["lockPrice"] == 400000, bill)
     row = sql("select plan||'|'||amount||'|'||coalesce(link_ref,'') from sales_clients where business_name='Pizzaria Bella Centro'")
-    pay = sql("select p.amount||'|'||p.period||'|'||c.first_due||'|'||c.due_day from sales_client_payments p join sales_clients c on c.id=p.client_id where c.business_name='Pizzaria Bella Centro'")
-    record("Fechamento: pagamento de hoje registrado e vencimento no dia escolhido", pay == EXPECT_PAY, [pay, EXPECT_PAY])
+    pay = sql("select p.amount||'|'||p.period||'|'||c.first_due||'|'||c.due_day||'|'||c.first_extra from sales_client_payments p join sales_clients c on c.id=p.client_id where c.business_name='Pizzaria Bella Centro'")
+    record("Fechamento: mensalidade de hoje paga, 1º vencimento no dia escolhido com os dias a mais", pay == EXPECT_PAY, [pay, EXPECT_PAY])
     record("Fechamento: na Central sem dias grátis e com o pagamento", "trial" not in bill[0] and bill[0]["pays"][0]["v"] == EXPECT_V and bill[0]["due"] == EXPECT_DUE, bill[0])
+    pg.goto(BASE + "/comercial/clientes")
+    record("Fechamento: na lista aparece o valor do 1º vencimento", EXPECT_TXT in pg.inner_text("body"), EXPECT_TXT)
+    pg.goto(BASE + "/comercial/clientes")
     record("Guía: cliente no painel, ligado à ficha", row == f"Recomendado|400000|{e['id']}", row)
 
     # Nova categoria

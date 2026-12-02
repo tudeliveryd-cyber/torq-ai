@@ -12,7 +12,7 @@ import { blockClient, confirmClient, retryClientSystem, markClientPaid, saveClie
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { centralPlans, guiaCategoriesFull, VITRIX_RAMOS } from "@/lib/connectors/central-create";
-import { billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
+import { amountFor, billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
 import { fmtDateShort, fmtDateTime, fmtGs } from "@/lib/sales-labels";
 
 export const metadata = { title: "Clientes e vencimentos" };
@@ -39,7 +39,8 @@ function ClientFields({ c, products, reps, today }: { c?: SalesClient; products:
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Tolerância (dias)" hint="Dias depois do vencimento antes de bloquear"><Input type="number" name="grace_days" min={0} max={30} defaultValue={c?.grace_days ?? DEFAULT_GRACE} required /></Field>
-        <Field label="Primeiro vencimento" hint="Opcional. Para dar dias grátis até esse dia"><Input type="date" name="first_due" defaultValue={c?.first_due ?? ""} /></Field>
+        <Field label="Primeiro vencimento" hint="Opcional. Para dar dias grátis ou acertar o dia que o cliente quer"><Input type="date" name="first_due" defaultValue={c?.first_due ?? ""} /></Field>
+        <Field label="A mais no 1º vencimento (Gs.)" hint="Dias usados antes do 1º vencimento, cobrados junto. Negativo para descontar."><Input name="first_extra" inputMode="numeric" defaultValue={c?.first_extra ? String(c.first_extra) : ""} maxLength={14} placeholder="0" /></Field>
       </div>
       <Field label="ID no sistema" hint="Preenchido sozinho quando o cliente vem de um sistema"><Input name="external_id" defaultValue={c?.external_id ?? ""} maxLength={160} /></Field>
       <Field label="Situação">
@@ -206,7 +207,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               <li key={c.id} className="flex flex-wrap items-center gap-2 py-2" data-testid="client-remind-row">
                 <span className="min-w-0 flex-1">
                   <b>{c.business_name}</b>
-                  <span className="block text-xs text-graphite-600">{ch.late > 0 ? `${ch.late} dia(s) de atraso` : st.days === 0 ? "Vence hoje" : `Vence em ${st.days} dia(s)`} · {fmtGs(Number(c.amount))}</span>
+                  <span className="block text-xs text-graphite-600">{ch.late > 0 ? `${ch.late} dia(s) de atraso` : st.days === 0 ? "Vence hoje" : `Vence em ${st.days} dia(s)`} · {fmtGs(amountFor(c, st.period))}</span>
                 </span>
                 {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-lg bg-[#1F8F4E] px-3 text-sm font-medium text-white" data-testid="client-remind-wa">WhatsApp</a>
                   : <span className="text-xs text-graphite-500">Sem WhatsApp cadastrado</span>}
@@ -280,6 +281,11 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               <p className="mt-2 text-sm" data-testid="client-due">
                 Vence todo dia {c.due_day} · próximo em aberto: <b>{fmtDateShort(`${st.due}T12:00:00-03:00`, "pt")}</b> ({monthLabel(st.period)}) · tolerância de {ch.grace} dia(s)
                 {st.openMonths > 1 && <span className="text-red-700"> · {st.openMonths} meses em aberto</span>}
+                {amountFor(c, st.period) !== Number(c.amount) && (
+                  <span className="block text-graphite-600" data-testid="client-first-extra">
+                    1º vencimento: <b>{fmtGs(amountFor(c, st.period))}</b> (mensalidade {Number(c.first_extra) > 0 ? "+" : "−"} {fmtGs(Math.abs(Number(c.first_extra)))} dos dias até o dia {c.due_day})
+                  </span>
+                )}
               </p>
               {ch.stage === "blocked" && (
                 <p className="mt-1 text-sm text-red-700" data-testid="client-blocked-info">
