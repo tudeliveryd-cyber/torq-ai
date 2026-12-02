@@ -133,6 +133,27 @@ async function storage(req, res, url) {
     });
     return send(res, 200, out);
   }
+  // Envio por URL assinada (createSignedUploadUrl / uploadToSignedUrl)
+  if (req.method === "POST" && rest.startsWith("object/upload/sign/")) {
+    const target = rest.replace("object/upload/sign/", "");
+    return send(res, 200, { url: `/object/upload/sign/${target}?token=${sign({ upload: target, exp: Math.floor(Date.now() / 1000) + 7200 })}` });
+  }
+  if (req.method === "PUT" && rest.startsWith("object/upload/sign/")) {
+    const target = rest.replace("object/upload/sign/", "");
+    const claims = verify(url.searchParams.get("token"));
+    if (!claims || claims.upload !== target) return storageErr(res, 400, "InvalidSignature");
+    const [bucket, ...name] = target.split("/");
+    const key = name.join("/");
+    const bytes = await readRaw(req);
+    try {
+      const row = (await pool.query("insert into storage.objects (bucket_id, name) values ($1, $2) returning id", [bucket, key])).rows[0];
+      fs.mkdirSync(path.dirname(filePath(bucket, key)), { recursive: true });
+      fs.writeFileSync(filePath(bucket, key), bytes);
+      return send(res, 200, { Id: row.id, Key: target });
+    } catch (e) {
+      return storageErr(res, e.code === "23505" ? 409 : 403, e.message);
+    }
+  }
   // Assinatura individual
   if (req.method === "POST" && rest.startsWith("object/sign/")) {
     const [bucket, ...name] = rest.replace("object/sign/", "").split("/");
