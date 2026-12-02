@@ -5,6 +5,7 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import araujoLogo from "@/public/brand/araujo-tech-logo-branco.png";
 import { fmtGs } from "@/lib/sales-labels";
 import { ClientDecisionForm } from "@/components/sales/client-decision-form";
+import { BackToAraujo } from "@/components/sales/back-to-araujo";
 
 /* Página pública do orçamento de sistema personalizado: o cliente vê e aprova (ou recusa). Em espanhol. */
 
@@ -17,8 +18,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-mist">
       <header className="bg-[#0B0414]">
-        <div className="mx-auto flex h-16 max-w-2xl items-center px-4">
+        <div className="mx-auto flex h-16 max-w-2xl items-center justify-between px-4">
           <a href="https://araujotechsistemas.com" aria-label="Araújo Tech Sistemas" data-testid="proposal-logo"><Image src={araujoLogo} alt="Araújo Tech Sistemas" priority sizes="160px" className="h-9 w-auto" /></a>
+          <BackToAraujo />
         </div>
       </header>
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-6">{children}</main>
