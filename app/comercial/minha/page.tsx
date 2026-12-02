@@ -149,7 +149,7 @@ export default async function OwnerAgenda({ searchParams }: { searchParams: Prom
 
   return (
     <AdminPage title="Minha agenda" subtitle="Seus compromissos e tudo que está marcado no Comercial, num lugar só.">
-      {needsMigration && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="owner-migration">Para anotar seus compromissos, falta rodar a migração 34 no Supabase. O resto da agenda já funciona.</p>}
+      {needsMigration && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="owner-migration">Para anotar seus compromissos, falta rodar a migração 34 no Supabase. O resto da agenda já funciona.{tasksQ.error?.code ? <span className="mt-1 block text-xs opacity-70">Código: {tasksQ.error.code}</span> : null}</p>}
 
       {!needsMigration && (
         <details className="group rounded-xl border border-mist-200 bg-white" data-testid="owner-new">
