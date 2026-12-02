@@ -104,8 +104,9 @@ async function productFor(supabase: Sb, connector: string, label: string) {
 }
 
 /**
- * Vitrix, Guía, Agenda, Caixa, Púlpito e Igrejas: o cliente entra já no painel (valor e vencimento) e a Central
- * abre com o cadastro preenchido. Quando ele é registrado lá, o painel liga os dois sozinho (mesmo nome e sistema).
+ * Vitrix, Guía, Agenda, Caixa, Púlpito e Igrejas: com a chave do Firebase na Vercel, o cliente é criado direto
+ * na Central (cadastro, licença, ficha da Guía, catálogo e login do Vitrix) e entra no painel já ligado.
+ * Sem a chave, o cliente entra no painel e a Central abre com o cadastro preenchido (só falta tocar em Registrar).
  */
 async function centralAccess(supabase: Sb, who: string, system: keyof typeof CENTRAL_SYS, fd: FormData): Promise<AccessState> {
   const p = z.object({
@@ -115,7 +116,9 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     city: z.string().trim().max(80).optional(),
     amount: z.coerce.number().int().min(0).max(1e9),
     first_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  }).safeParse({ business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due") });
+    ramo: z.string().regex(/^[a-z]{2,30}$/).optional(),
+    guia_cat: z.string().regex(/^[a-z][a-z0-9]{0,15}$/).optional(),
+  }).safeParse({ business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due"), ramo: fd.get("ramo") || undefined, guia_cat: fd.get("guia_cat") || undefined });
   if (!p.success) {
     const f = p.error.issues[0]?.path[0];
     return fail(f === "business" ? "Informe o nome do cliente." : f === "first_due" ? "Informe o primeiro vencimento." : "Dados inválidos.");
@@ -124,12 +127,38 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
   const today = todayAsuncion();
   if (d.first_due < today) return fail("O primeiro vencimento não pode ser antes de hoje.");
   const { CONNECTOR_LABEL } = await import("@/lib/connectors/types");
-  const productId = await productFor(supabase, system, CONNECTOR_LABEL[system]);
-  const { error } = await supabase.from("sales_clients").insert({
+  const label = CONNECTOR_LABEL[system];
+  const productId = await productFor(supabase, system, label);
+  const row = {
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null, product_id: productId,
     amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)), first_due: d.first_due, needs_review: false, status: "active",
-    notes: `Acesso pedido no Painel por ${who}: concluir na Central`,
-  });
+  };
+
+  const { serviceAccountState } = await import("@/lib/connectors/central");
+  if (serviceAccountState() === "ok") {
+    const { createCentralClient } = await import("@/lib/connectors/central-create");
+    let made: Awaited<ReturnType<typeof createCentralClient>>;
+    try {
+      made = await createCentralClient({ sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, ramo: d.ramo, guiaCat: d.guia_cat });
+    } catch (e) {
+      return fail(`Não deu para criar na Central: ${e instanceof Error ? e.message : "erro desconhecido"}. Nada foi cobrado; tente de novo.`);
+    }
+    const { error } = await supabase.from("sales_clients").insert({
+      ...row, plan: made.planName, source: system, external_id: made.externalId, link_ref: made.linkRef, registered_at: new Date().toISOString(),
+      notes: `Acesso criado no Painel por ${who}`,
+    });
+    revalidatePath("/comercial/clientes");
+    const warn = error ? " Ele já está na Central, mas não entrou na lista do Painel: toque em Buscar agora." : "";
+    if (made.vitrix) {
+      const v = made.vitrix;
+      const waText = `Hola ${d.owner || d.business}, tu catálogo Vitrix ya está listo.\n\nCatálogo: ${v.catalog}\nPanel para cargar productos: ${v.panel}\nUsuario: ${v.login}\nContraseña provisoria: ${v.password}\n\nAl entrar por primera vez el sistema te pide crear tu contraseña. Cualquier duda, escribinos. Araújo Tech Sistemas`;
+      return { ok: true, message: `Catálogo Vitrix de ${d.business} criado, com os produtos de exemplo do ramo.${warn} Usuário: ${v.login} · Senha provisória: ${v.password} (anote: ela não fica salva no Painel).`, login: v.login, link: v.catalog, waText, waPhone: d.phone };
+    }
+    const waText = `Hola ${d.owner || d.business}, ya está activado tu acceso a ${label} de Araújo Tech Sistemas. Cualquier duda, escribinos. ¡Gracias!`;
+    return { ok: true, message: `${d.business} criado no ${label} e no Painel, com vencimento em ${d.first_due.split("-").reverse().join("/")}.${system === "guia" ? " A ficha já aparece na Guía." : ""}${warn}`, waText, waPhone: d.phone };
+  }
+
+  const { error } = await supabase.from("sales_clients").insert({ ...row, notes: `Acesso pedido no Painel por ${who}: concluir na Central` });
   if (error) return fail("Não foi possível salvar o cliente no painel.");
   revalidatePath("/comercial/clientes");
   const trial = Math.max(0, Math.round((Date.parse(`${d.first_due}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000));
