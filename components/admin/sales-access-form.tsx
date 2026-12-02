@@ -10,7 +10,7 @@ import { CopyText } from "@/components/admin/copy-text";
 import { createAccess } from "@/app/actions/sales-access";
 import { waLink } from "@/lib/whatsapp";
 
-type State = { ok?: boolean; error?: string; message?: string; link?: string; waText?: string; waPhone?: string; login?: string };
+type State = { ok?: boolean; error?: string; message?: string; link?: string; waText?: string; waPhone?: string; login?: string; centralUrl?: string };
 const OTHER = [["vitrix", "Vitrix (catálogo)"], ["guia", "Guía de Santa Rita"], ["agenda", "Agenda"], ["caixa", "Caixa de Entregas"], ["pulpito", "Meu Púlpito"], ["igreja", "Igrejas"]] as const;
 
 /** Painel Araújo Tech › Criar acesso: escolhe o sistema e cria o cliente lá, já com valor e vencimento. */
@@ -28,13 +28,22 @@ export function CreateAccessForm({ plans, defaultDue }: { plans: { id: string; n
         <Field label="Sistema" className="sm:col-span-2">
           <Select name="system" value={system} onChange={(e) => setSystem(e.target.value)} data-testid="access-system">
             <option value="torq">TORQ AI</option>
-            {OTHER.map(([v, l]) => <option key={v} value={v}>{l} (em breve)</option>)}
+            {OTHER.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </Select>
         </Field>
         {system !== "torq" ? (
-          <p className="rounded-lg bg-mist p-3 text-sm text-graphite-600 sm:col-span-2" data-testid="access-soon">
-            Por enquanto, crie este cliente na Central Araújo Tech. Ele aparece aqui sozinho em seguida, e você só confirma o valor.
-          </p>
+          <>
+            <Field label="Nome do cliente"><Input name="business" required maxLength={120} placeholder="Pizzaria Bella" /></Field>
+            <Field label="Contato"><Input name="owner" maxLength={120} placeholder="Ana" /></Field>
+            <Field label="WhatsApp"><Input name="phone" inputMode="tel" maxLength={30} placeholder="0982 000 000" /></Field>
+            <Field label="Cidade"><Input name="city" maxLength={80} placeholder="Santa Rita" /></Field>
+            <Field label="Valor por mês (Gs.)"><Input name="amount" inputMode="numeric" pattern="[0-9]*" placeholder="150000" /></Field>
+            <Field label="Primeiro vencimento" hint="Até esse dia é grátis. Depois vence todo mês nesse dia."><Input name="first_due" type="date" required defaultValue={defaultDue} /></Field>
+            <p className="text-xs text-graphite-500 sm:col-span-2" data-testid="access-central-note">O cliente entra no painel na hora, e a Central abre com o cadastro preenchido: lá você só confere e toca em Registrar.</p>
+            <div className="flex items-end sm:col-span-2">
+              <SubmitButton disabled={busy} data-testid="access-submit">Criar acesso</SubmitButton>
+            </div>
+          </>
         ) : (
           <>
             <Field label="Nome da oficina"><Input name="business" required maxLength={120} placeholder="Taller Carlos" /></Field>
@@ -72,6 +81,11 @@ export function CreateAccessForm({ plans, defaultDue }: { plans: { id: string; n
       </form>
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && state.message && <Alert tone="success"><span data-testid="access-ok">{state.message}</span></Alert>}
+      {state.centralUrl && (
+        <a href={state.centralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white" data-testid="access-central">
+          Abrir a Central e registrar
+        </a>
+      )}
       {state.link && state.waText && (
         <div className="space-y-2 rounded-lg border border-mist-200 bg-mist/40 p-3" data-testid="access-link-result">
           <p className="text-xs font-medium text-graphite-600">Mande para o cliente criar a senha:</p>
