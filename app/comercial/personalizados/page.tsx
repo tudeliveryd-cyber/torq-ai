@@ -1,15 +1,20 @@
 import clsx from "clsx";
-import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import { FileText, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Badge, Stat } from "@/components/admin/ui";
 import { CustomRequestForm } from "@/components/sales/custom-request-form";
-import { CustomAddPhotos, CustomQuoteForm, CustomShareLink } from "@/components/admin/sales-custom";
+import { CustomAddPhotos, CustomQuoteForm, CustomReportButton, CustomShareLink, CustomSpecUpload } from "@/components/admin/sales-custom";
 import { requireSales } from "@/lib/sales-auth";
 import { CUSTOM_STATUS, customTone, fmtDateTime, fmtGs } from "@/lib/sales-labels";
-import { deleteCustomRequest, removeCustomPhoto } from "@/app/actions/sales-custom";
+import { deleteCustomRequest, removeCustomPhoto, removeCustomSpec, type QuoteItem } from "@/app/actions/sales-custom";
+import type { CustomReport } from "@/lib/ai/custom-report";
 
 export const metadata = { title: "Sistemas personalizados" };
 export const dynamic = "force-dynamic";
+// A IA lê o PDF e monta o relatório: pode levar mais de 10 segundos
+export const maxDuration = 120;
+
+const COMPLEXITY: Record<string, string> = { low: "Baixa", medium: "Média", high: "Alta" };
 
 interface Req {
   id: string; business_name: string; contact_name: string | null; contact_phone: string | null; description: string; status: string;
@@ -17,6 +22,7 @@ interface Req {
   author_name: string | null; deleted_at: string | null; created_at: string;
   quote_days?: number | null; share_hash?: string | null; share_expires_at?: string | null;
   client_decision?: string | null; client_decided_at?: string | null; client_name?: string | null; client_comment?: string | null;
+  spec_path?: string | null; spec_name?: string | null; spec_size?: number | null; ai_report?: CustomReport | null; ai_report_at?: string | null; quote_items?: QuoteItem[] | null;
 }
 
 export default async function CustomRequests({ searchParams }: { searchParams: Promise<{ st?: string }> }) {
@@ -31,7 +37,8 @@ export default async function CustomRequests({ searchParams }: { searchParams: P
   const ids = list.map((r) => r.id);
   const { data: photoRows } = ids.length ? await supabase.from("sales_custom_request_photos").select("id, request_id, storage_path").in("request_id", ids).order("created_at") : { data: [] };
   const photos = (photoRows ?? []) as { id: number; request_id: string; storage_path: string }[];
-  const { data: signed } = photos.length ? await supabase.storage.from("sales-custom").createSignedUrls(photos.map((p) => p.storage_path), 3600) : { data: [] };
+  const specs = list.map((r) => r.spec_path).filter(Boolean) as string[];
+  const { data: signed } = photos.length || specs.length ? await supabase.storage.from("sales-custom").createSignedUrls([...photos.map((p) => p.storage_path), ...specs], 3600) : { data: [] };
   const url = new Map((signed ?? []).filter((s) => s.signedUrl && s.path).map((s) => [s.path!, s.signedUrl]));
   const open = alive.filter((r) => r.status === "new" || r.status === "analyzing").length;
   const quoted = alive.filter((r) => r.status === "quoted");
@@ -104,11 +111,52 @@ export default async function CustomRequests({ searchParams }: { searchParams: P
                     ))}
                   </div>
                 )}
-                <CustomAddPhotos id={r.id} />
+                {r.spec_path && (
+                  <div className="flex items-center gap-2 rounded-lg border border-mist-200 px-3 py-2" data-testid="custom-spec">
+                    <FileText className="h-5 w-5 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
+                    <a href={url.get(r.spec_path) ?? "#"} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-sm font-medium underline">{r.spec_name ?? "Especificações.pdf"}</a>
+                    {r.spec_size ? <span className="shrink-0 text-xs text-graphite-500">{(r.spec_size / 1048576).toFixed(1)} MB</span> : null}
+                    <form action={removeCustomSpec}>
+                      <input type="hidden" name="request_id" value={r.id} />
+                      <button className="flex h-7 w-7 items-center justify-center rounded-full text-graphite-500" aria-label="Remover PDF">×</button>
+                    </form>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-start gap-2">
+                  <CustomAddPhotos id={r.id} />
+                  {"spec_path" in r && <CustomSpecUpload id={r.id} has={!!r.spec_path} />}
+                </div>
+                {r.ai_report ? (
+                  <details className="rounded-lg border border-brand/20 bg-brand/[0.03]" data-testid="custom-report" open={!r.quote_items?.length}>
+                    <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-brand [&::-webkit-details-marker]:hidden">
+                      <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Relatório do sistema
+                      <span className="ml-auto text-xs font-normal text-graphite-500">Complexidade {COMPLEXITY[r.ai_report.complexity] ?? "—"}</span>
+                    </summary>
+                    <div className="space-y-3 border-t border-brand/10 p-3 text-[14px]">
+                      <p>{r.ai_report.summary}</p>
+                      {r.ai_report.goal && <Section title="Para que serve"><p>{r.ai_report.goal}</p></Section>}
+                      {r.ai_report.users?.length > 0 && <Section title="Quem usa"><Bullets items={r.ai_report.users} /></Section>}
+                      {r.ai_report.modules?.length > 0 && (
+                        <Section title="Módulos">
+                          <ul className="space-y-1.5">{r.ai_report.modules.map((m, k) => <li key={k}><b>{m.name}:</b> {m.description}</li>)}</ul>
+                        </Section>
+                      )}
+                      {r.ai_report.screens?.length > 0 && <Section title="Telas"><Bullets items={r.ai_report.screens} /></Section>}
+                      {r.ai_report.integrations?.length > 0 && <Section title="Integrações"><Bullets items={r.ai_report.integrations} /></Section>}
+                      {r.ai_report.open_questions?.length > 0 && <Section title="Perguntar ao cliente"><Bullets items={r.ai_report.open_questions} /></Section>}
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand/10 pt-2">
+                        <span className="text-xs text-graphite-500">Gerado por IA{r.ai_report_at ? ` em ${fmtDateTime(r.ai_report_at, "pt")}` : ""}. Confira antes de orçar.</span>
+                        <CustomReportButton id={r.id} has />
+                      </div>
+                    </div>
+                  </details>
+                ) : "ai_report" in r ? (
+                  <CustomReportButton id={r.id} has={false} />
+                ) : null}
                 <details className="rounded-lg border border-mist-200">
                   <summary className="flex min-h-[44px] cursor-pointer list-none items-center px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden" data-testid="custom-quote-open">Situação e orçamento</summary>
                   <div className="border-t border-mist-200 p-3">
-                    <CustomQuoteForm id={r.id} status={r.status} amount={r.quote_amount ? Number(r.quote_amount) : null} notes={r.quote_notes} days={r.quote_days ?? null} />
+                    <CustomQuoteForm id={r.id} status={r.status} amount={r.quote_amount ? Number(r.quote_amount) : null} notes={r.quote_notes} days={r.quote_days ?? null} items={r.quote_items ?? null} suggested={r.ai_report?.quote_items ?? null} />
                     <div className="mt-4 border-t border-mist-200 pt-3"><CustomShareLink id={r.id} hasLink={!!r.share_hash} canShare={!!r.quote_amount} /></div>
                     <form action={deleteCustomRequest} className="mt-3 border-t border-mist-200 pt-3">
                       <input type="hidden" name="id" value={r.id} />
@@ -144,4 +192,16 @@ export default async function CustomRequests({ searchParams }: { searchParams: P
       )}
     </AdminPage>
   );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-graphite-500">{title}</p>
+      <div className="mt-1">{children}</div>
+    </div>
+  );
+}
+function Bullets({ items }: { items: string[] }) {
+  return <ul className="list-disc space-y-0.5 pl-5">{items.map((x, k) => <li key={k}>{x}</li>)}</ul>;
 }

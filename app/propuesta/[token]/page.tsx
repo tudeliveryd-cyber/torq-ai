@@ -71,9 +71,29 @@ export default async function Proposal({ params }: { params: Promise<{ token: st
             ))}
           </div>
         )}
-        <dl className="mt-5 grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-mist-200 p-4">
-            <dt className="text-[12px] font-semibold uppercase tracking-[0.06em] text-graphite-500">Valor</dt>
+        {Array.isArray(r.quote_items) && r.quote_items.length > 0 && (
+          <div className="mt-5 overflow-hidden rounded-xl border border-mist-200" data-testid="proposal-items">
+            <p className="bg-mist/70 px-4 py-2.5 text-[13px] font-semibold text-graphite-600">Detalle del presupuesto</p>
+            <ul className="divide-y divide-mist-200">
+              {(r.quote_items as { title: string; description: string; amount: number }[]).map((i, k) => (
+                <li key={k} className="flex items-start justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-semibold">{i.title}</p>
+                    {i.description && <p className="mt-0.5 whitespace-pre-line text-[14px] text-graphite-600">{i.description}</p>}
+                  </div>
+                  <p className="shrink-0 text-[15px] font-semibold tabular-nums">{i.amount ? fmtGs(Number(i.amount)) : "Incluido"}</p>
+                </li>
+              ))}
+              <li className="flex items-center justify-between bg-[#0B0414] px-4 py-3 text-white">
+                <span className="text-[14px] font-semibold uppercase tracking-[0.06em]">Total</span>
+                <span className="text-[17px] font-semibold tabular-nums">{fmtGs(Number(r.quote_amount ?? 0))}</span>
+              </li>
+            </ul>
+          </div>
+        )}
+        <dl className={Array.isArray(r.quote_items) && r.quote_items.length ? "mt-4 grid gap-3" : "mt-5 grid grid-cols-2 gap-3"}>
+          <div className={Array.isArray(r.quote_items) && r.quote_items.length ? "hidden" : "rounded-xl border border-mist-200 p-4"}>
+            <dt className="text-[12px] font-semibold uppercase tracking-[0.06em] text-graphite-500">{Array.isArray(r.quote_items) && r.quote_items.length ? "Total" : "Valor"}</dt>
             <dd className="h-display mt-1 text-[22px] text-brand" data-testid="proposal-amount">{fmtGs(Number(r.quote_amount ?? 0))}</dd>
           </div>
           <div className="rounded-xl border border-mist-200 p-4">
