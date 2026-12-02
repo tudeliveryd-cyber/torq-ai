@@ -2,7 +2,7 @@ import clsx from "clsx";
 import Link from "@/components/app/app-link";
 import { Badge } from "@/components/admin/ui";
 import type { SalesVisit } from "@/lib/sales";
-import { INTEREST, KIND, STATUS, fmtTime, interestTone, statusTone } from "@/lib/sales-labels";
+import { INTEREST, KIND, STATUS, fmtGs, fmtTime, interestTone, statusTone } from "@/lib/sales-labels";
 
 /** Linha de uma atividade na agenda do admin. */
 export function AdminVisitRow({ v, rep, overdue, date }: { v: SalesVisit; rep?: string; overdue?: boolean; date?: string }) {
@@ -20,6 +20,9 @@ export function AdminVisitRow({ v, rep, overdue, date }: { v: SalesVisit; rep?: 
       <div className="flex shrink-0 flex-col items-end gap-1">
         <Badge tone={overdue ? "warn" : statusTone(v.status)}>{overdue ? "Atrasada" : STATUS.pt[v.status]}</Badge>
         {v.kind === "install" ? <Badge tone="ok">Instalação</Badge> : v.parent_id && <Badge tone="brand">Retorno</Badge>}
+        {v.unscheduled && <Badge tone="brand">Extra</Badge>}
+        {v.amount ? <Badge tone="ok">{fmtGs(Number(v.amount))}</Badge> : null}
+        {v.deleted_at && <Badge tone="bad">Excluída</Badge>}
         {v.interest && <Badge tone={interestTone(v.interest)}>{INTEREST.pt[v.interest]}</Badge>}
       </div>
     </Link>

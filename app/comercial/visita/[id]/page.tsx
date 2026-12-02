@@ -5,10 +5,11 @@ import { AdminPage, Badge } from "@/components/admin/ui";
 import { ConfirmAction } from "@/components/admin/forms";
 import { VisitForm } from "@/components/admin/sales-forms";
 import { requireSales } from "@/lib/sales-auth";
-import { asuncionParts, mapsLink, todayAsuncion, type SalesProduct, type SalesVisit, type Stage } from "@/lib/sales";
+import { asuncionParts, isAlive, isAttended, mapsLink, todayAsuncion, type SalesProduct, type SalesVisit, type SalesVisitVersion, type Stage } from "@/lib/sales";
 import { chainDates, logsOf } from "@/lib/sales-data";
-import { ACTION, INTEREST, KIND, STAGE, STATUS, stageTone, fmtDateShort, fmtDateTime, interestTone, statusTone } from "@/lib/sales-labels";
+import { ACTION, INTEREST, KIND, STAGE, STATUS, changedText, stageTone, fmtDateShort, fmtDateTime, fmtGs, interestTone, statusTone } from "@/lib/sales-labels";
 import { cancelVisitById } from "@/app/actions/sales";
+import { DeleteVisitButton, RestoreVisitButton, UndoVisitButton } from "@/components/admin/sales-visit-actions";
 
 export const metadata = { title: "Visita" };
 export const dynamic = "force-dynamic";
@@ -22,14 +23,19 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
   const v = row as SalesVisit;
   const root = v.root_id ?? v.id;
   const { data: deal } = v.deal_id ? await supabase.from("sales_deals").select("id, stage").eq("id", v.deal_id).maybeSingle() : { data: null };
-  const [{ data: chainRows }, { data: reps }, { data: products }] = await Promise.all([
+  const [{ data: chainRows }, { data: reps }, { data: products }, { data: verRows }] = await Promise.all([
     v.deal_id ? supabase.from("sales_visits").select("*").eq("deal_id", v.deal_id).order("scheduled_at") : supabase.from("sales_visits").select("*").or(`id.eq.${root},root_id.eq.${root}`).order("scheduled_at"),
     supabase.from("sales_reps").select("id, name").order("name"),
     supabase.from("sales_products").select("*").order("sort").order("name"),
+    // Migração 29: alterações guardadas (sem a migração, a lista fica vazia)
+    supabase.from("sales_visit_versions").select("*").eq("visit_id", id).order("id", { ascending: false }).limit(50),
   ]);
-  const chain = ((chainRows ?? []) as SalesVisit[]).sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+  // Excluídas saem do histórico, menos as já realizadas (e a própria visita aberta)
+  const chain = ((chainRows ?? []) as SalesVisit[]).filter((c) => c.id === v.id || isAlive(c) || isAttended(c)).sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+  const versions = (verRows ?? []) as SalesVisitVersion[];
+  const undoable = versions.find((x) => !x.undone_at && !x.by_undo);
   const logs = await logsOf(chain.map((c) => c.id));
-  const dates = chainDates(chain);
+  const dates = chainDates(chain.filter(isAlive));
   const repName = new Map(((reps ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
   const prods = (products ?? []) as SalesProduct[];
   const parts = asuncionParts(v.scheduled_at);
@@ -40,8 +46,20 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
       subtitle={`${KIND.pt[v.kind]} · ${fmtDateTime(v.scheduled_at, "pt")} · ${repName.get(v.rep_id) ?? "Vendedor removido"}`}
       actions={<Link href="/comercial" className="text-sm font-medium text-brand underline">Voltar para a agenda</Link>}
     >
+      {v.deleted_at && (
+        <section className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="visit-deleted">
+          <div className="text-sm text-red-900">
+            <p className="font-semibold">Excluída da agenda em {fmtDateTime(v.deleted_at, "pt")}{v.deleted_by ? ` por ${v.deleted_by}` : ""}</p>
+            {v.delete_reason && <p className="mt-0.5">Motivo: {v.delete_reason}</p>}
+            {v.status === "done" && <p className="mt-0.5">Como já foi realizada, continua no histórico e no relatório.</p>}
+          </div>
+          <RestoreVisitButton id={v.id} />
+        </section>
+      )}
       <div className="flex flex-wrap gap-1.5">
         <Badge tone={statusTone(v.status)}>{STATUS.pt[v.status]}</Badge>
+        {v.unscheduled && <Badge tone="brand">Visita extra (sem agendamento)</Badge>}
+        {v.amount ? <Badge tone="ok">Valor: {fmtGs(Number(v.amount))}</Badge> : null}
         {v.parent_id && <Badge tone="brand">Retorno</Badge>}
         {v.interest && <Badge tone={interestTone(v.interest)}>Interesse: {INTEREST.pt[v.interest]}</Badge>}
         {v.did_demo && <Badge>Demonstração</Badge>}
@@ -95,12 +113,14 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
                 <Link href={`/comercial/visita/${c.id}`} className="font-medium underline-offset-2 hover:underline">
                   {KIND.pt[c.kind]} · {fmtDateTime(c.scheduled_at, "pt")}
                 </Link>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   <Badge tone={statusTone(c.status)}>{STATUS.pt[c.status]}</Badge>
+                  {c.unscheduled && <Badge tone="brand">Extra</Badge>}
+                  {c.deleted_at && <Badge tone="bad">Excluída da agenda</Badge>}
                   {c.interest && <Badge tone={interestTone(c.interest)}>{INTEREST.pt[c.interest]}</Badge>}
                 </div>
               </div>
-              {c.instructions && <p className="mt-1 text-sm text-graphite-600">Motivo/orientação: {c.instructions}</p>}
+              {c.instructions && <p className="mt-1 text-sm text-graphite-600">{c.unscheduled ? "Observações" : "Motivo/orientação"}: {c.instructions}</p>}
               {c.result_notes && <p className="mt-1 whitespace-pre-wrap text-sm">{c.result_notes}</p>}
               <ul className="mt-2 space-y-0.5 text-xs text-graphite-500">
                 {logs.filter((l) => l.visit_id === c.id).map((l) => (
@@ -115,7 +135,27 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
         </ol>
       </section>
 
-      {v.status === "scheduled" ? (
+      <section className="space-y-3 rounded-xl border border-mist-200 bg-white p-4" data-testid="visit-changes">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Alterações desta visita</h2>
+          {!v.deleted_at && <DeleteVisitButton id={v.id} done={v.status === "done"} />}
+        </div>
+        {versions.length ? (
+          <ul className="space-y-1 text-xs text-graphite-600">
+            {versions.slice(0, 10).map((x) => (
+              <li key={x.id} className={x.undone_at ? "line-through decoration-graphite-500/50" : undefined}>
+                {fmtDateTime(x.created_at, "pt")} · {x.by_undo ? "Desfazer" : "Mudou"}: {changedText(x.changed, x.snapshot)}
+                {x.undone_at ? " (desfeita)" : ""}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-graphite-500">Nenhuma alteração ainda. Cada mudança fica guardada aqui e pode ser desfeita.</p>
+        )}
+        {undoable && <UndoVisitButton id={v.id} what={`${changedText(undoable.changed, undoable.snapshot)} (${fmtDateTime(undoable.created_at, "pt")})`} />}
+      </section>
+
+      {v.status === "scheduled" && !v.deleted_at ? (
         <section className="space-y-3 rounded-xl border border-mist-200 bg-white p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Editar ou reagendar</h2>

@@ -112,7 +112,8 @@ export async function saveVisit(_: AdminState, fd: FormData): Promise<AdminState
     instructions: opt(fd, "instructions", 1000), updated_at: new Date().toISOString(),
   };
   if (uuid.safeParse(id).success) {
-    const { data: before } = await supabase.from("sales_visits").select("scheduled_at, rep_id").eq("id", id).single();
+    const { data: before } = await supabase.from("sales_visits").select("*").eq("id", id).single();
+    if (before?.deleted_at) return fail("Esta visita está excluída. Restaure antes de editar.");
     const { error } = await supabase.from("sales_visits").update(row).eq("id", id);
     if (error) return fail("Não foi possível salvar a visita.");
     const { fmtDateTime } = await import("@/lib/sales-labels");
@@ -166,6 +167,70 @@ export async function cancelVisitById(id: string): Promise<AdminState> {
   const fd = new FormData();
   fd.set("id", id);
   return cancelVisit({}, fd);
+}
+
+/* ---------- Excluir, restaurar, desfazer e visita extra (migração 29) ---------- */
+const MIG29 = "Falta rodar a migração 29 no Supabase.";
+const noMig = (e: { code?: string; message?: string } | null) => !!e && (e.code === "42703" || e.code === "PGRST204" || e.code === "42883" || e.code === "PGRST202" || e.code === "42P01");
+
+/**
+ * Exclui a visita da agenda sem apagar: vai para "Excluídas" e pode ser restaurada ou desfeita.
+ * Se já foi realizada, continua no histórico do cliente e no relatório.
+ */
+export async function deleteVisit(id: string, reason?: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(id).success) return fail("Visita inválida.");
+  const { data: v } = await supabase.from("sales_visits").select("*").eq("id", id).maybeSingle();
+  if (!v) return fail("Visita não encontrada.");
+  if (v.deleted_at) return { ok: true, message: "Já estava excluída." };
+  const why = String(reason ?? "").trim().slice(0, 300) || null;
+  const { error } = await supabase.from("sales_visits").update({ deleted_at: new Date().toISOString(), deleted_by: who.slice(0, 120), delete_reason: why }).eq("id", id);
+  if (error) return fail(noMig(error) ? MIG29 : "Não foi possível excluir.");
+  await supabase.from("sales_visit_log").insert({ visit_id: id, actor: "admin", actor_name: who, action: "deleted", detail: why });
+  if (v.deal_id) await supabase.from("sales_deal_log").insert({ deal_id: v.deal_id, visit_id: id, actor: "admin", actor_name: who, detail: ["Visita excluída da agenda", why].filter(Boolean).join(" · ") });
+  refresh();
+  return { ok: true, message: v.status === "done" ? "Excluída da agenda. Como já foi realizada, continua no histórico e no relatório." : "Visita excluída. Você pode restaurar em Excluídas." };
+}
+
+export async function restoreVisit(id: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(id).success) return fail("Visita inválida.");
+  const { data, error } = await supabase.from("sales_visits").update({ deleted_at: null, deleted_by: null, delete_reason: null }).eq("id", id).not("deleted_at", "is", null).select("deal_id");
+  if (error) return fail(noMig(error) ? MIG29 : "Não foi possível restaurar.");
+  if (!data?.length) return { ok: true, message: "Esta visita já estava na agenda." };
+  await supabase.from("sales_visit_log").insert({ visit_id: id, actor: "admin", actor_name: who, action: "restored", detail: null });
+  if (data[0].deal_id) await supabase.from("sales_deal_log").insert({ deal_id: data[0].deal_id, visit_id: id, actor: "admin", actor_name: who, detail: "Visita restaurada na agenda" });
+  refresh();
+  return { ok: true, message: "Visita restaurada na agenda." };
+}
+
+/** Desfaz a última alteração da visita (volta os campos que mudaram). Cada desfazer também fica no histórico. */
+export async function undoVisitChange(id: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(id).success) return fail("Visita inválida.");
+  const { data, error } = await supabase.rpc("sales_visit_undo", { p_visit: id });
+  if (error) return fail(noMig(error) ? MIG29 : "Não foi possível desfazer.");
+  if (!data) return fail("Não há alteração para desfazer.");
+  const r = data as { changed?: string[]; at?: string };
+  const { changedText, fmtDateTime } = await import("@/lib/sales-labels");
+  const changed = Array.isArray(r.changed) ? r.changed : [];
+  const { data: now } = await supabase.from("sales_visits").select("*").eq("id", id).maybeSingle();
+  const where = changed.includes("deleted_at") ? (now?.deleted_at ? " · voltou para Excluídas" : " · voltou para a agenda") : "";
+  const detail = `Desfeita a alteração de ${r.at ? fmtDateTime(r.at, "pt") : "—"}: ${changedText(changed)}${where}`;
+  await supabase.from("sales_visit_log").insert({ visit_id: id, actor: "admin", actor_name: who, action: "undone", detail: detail.slice(0, 2000) });
+  if (now?.deal_id) await supabase.from("sales_deal_log").insert({ deal_id: now.deal_id, visit_id: id, actor: "admin", actor_name: who, detail: detail.slice(0, 2000) });
+  refresh();
+  return { ok: true, message: "Alteração desfeita." };
+}
+
+/** Escritório registra uma visita extra (atendimento feito sem agendamento). */
+export async function saveExtraVisit(_: AdminState, fd: FormData): Promise<AdminState & { visitId?: string }> {
+  const { supabase, name: who } = await requireSales();
+  const { insertExtraVisit } = await import("@/lib/sales-extra");
+  const r = await insertExtraVisit(supabase, fd, String(fd.get("rep_id") ?? ""), { kind: "admin", name: who, lang: "pt" });
+  if ("error" in r) return fail(r.error);
+  refresh();
+  return { ok: true, message: "Visita extra registrada.", visitId: r.id };
 }
 
 /* ---------- Clientes fechados e vencimentos ---------- */
@@ -383,8 +448,8 @@ export async function changeDealStage(_: AdminState, fd: FormData): Promise<Admi
   const followAt = fd.get("follow") === "on" ? asuncionInstant(String(fd.get("follow_date") ?? ""), String(fd.get("follow_time") ?? "")) : null;
   if (fd.get("follow") === "on" && !followAt) return fail("Escolha a data e a hora do retorno.");
   if (followAt && new Date(followAt).getTime() < Date.now() - 60e3) return fail("O retorno precisa ser numa data futura.");
-  const { data: openFollow } = await supabase.from("sales_visits").select("id").eq("deal_id", id).eq("status", "scheduled").limit(1);
-  input.hasFollowUp = !!followAt || (openFollow ?? []).length > 0;
+  const { data: openFollow } = await supabase.from("sales_visits").select("*").eq("deal_id", id).eq("status", "scheduled").limit(50);
+  input.hasFollowUp = !!followAt || (openFollow ?? []).some((v: { deleted_at?: string | null }) => !v.deleted_at);
   const install = input.stage === "won" ? parseInstall(fd, "pt") : null;
   if (install && "error" in install) return fail(install.error);
   const actor = { kind: "admin" as const, name, lang: "pt" as const };

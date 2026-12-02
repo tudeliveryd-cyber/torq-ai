@@ -25,6 +25,8 @@ async function context(fd: FormData) {
   const { data: visit } = await admin.from("sales_visits").select("*").eq("id", id).eq("rep_id", rep.id).maybeSingle();
   if (!visit) return null;
   const v = visit as import("@/lib/sales").SalesVisit;
+  // Excluída pelo escritório: sai da agenda do vendedor
+  if (v.deleted_at) return null;
   const { data: deal } = v.deal_id ? await admin.from("sales_deals").select("*").eq("id", v.deal_id).maybeSingle() : { data: null };
   return { token, rep, admin, visit: v, deal: deal as import("@/lib/sales").SalesDeal | null };
 }
@@ -185,4 +187,19 @@ export async function createRepVisit(_: RepState, fd: FormData): Promise<RepStat
   await admin.from("sales_visit_log").insert({ visit_id: visit.id, actor: "rep", actor_name: rep.name, action: "created", detail: "Agendada por el vendedor" });
   refresh(token);
   return { ok: true, message: "Visita agendada.", newVisitId: visit.id as string };
+}
+
+/** O vendedor registra uma visita extra: atendimento que fez sem estar agendado. */
+export async function createRepExtra(_: RepState, fd: FormData): Promise<RepState> {
+  const { repFromToken } = await import("@/lib/sales");
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const token = String(fd.get("t") ?? "");
+  const rep = await repFromToken(token);
+  const admin = adminClient();
+  if (!rep || !admin) return { error: BAD_LINK };
+  const { insertExtraVisit } = await import("@/lib/sales-extra");
+  const r = await insertExtraVisit(admin, fd, rep.id, { kind: "rep", name: rep.name, lang: "es" });
+  if ("error" in r) return { error: r.error };
+  refresh(token);
+  return { ok: true, message: "Visita extra registrada.", newVisitId: r.id };
 }

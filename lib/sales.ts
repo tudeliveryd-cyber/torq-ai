@@ -13,7 +13,19 @@ export interface SalesVisit {
   status: "scheduled" | "done" | "not_done" | "canceled"; interest: "high" | "medium" | "low" | "none" | null; result_notes: string | null;
   reported_at: string | null; created_at: string; updated_at: string;
   deal_id: string | null; did_demo: boolean; sent_proposal: boolean;
+  // Migração 29: excluída (vai para "Excluídas", pode voltar), visita extra (sem agendamento) e valor.
+  // Podem faltar se a migração ainda não foi rodada.
+  deleted_at?: string | null; deleted_by?: string | null; delete_reason?: string | null; unscheduled?: boolean | null; amount?: number | null;
 }
+export interface SalesVisitVersion { id: number; visit_id: string; snapshot: Partial<SalesVisit>; changed: string[]; by_undo: boolean; undone_at: string | null; created_at: string }
+
+/** Visita que aparece na agenda (não foi excluída). */
+export const isAlive = (v: Pick<SalesVisit, "deleted_at">) => !v.deleted_at;
+/**
+ * Conta como atendimento feito: realizada (agendada ou extra). Uma visita realizada continua contando
+ * no relatório e no histórico mesmo que tenha sido excluída da agenda.
+ */
+export const isAttended = (v: Pick<SalesVisit, "status">) => v.status === "done";
 export interface SalesLog { id: number; visit_id: string; actor: "admin" | "rep"; actor_name: string | null; action: string; detail: string | null; created_at: string }
 
 /** Tipos de atividade aceitos nos formulários. */
