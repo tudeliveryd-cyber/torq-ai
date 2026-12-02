@@ -116,7 +116,7 @@ export async function updateCustomQuote(_: CustomState, fd: FormData): Promise<C
   return { ok: true, message: "Salvo." };
 }
 
-export interface QuoteItem { title: string; description: string; amount: number }
+export interface QuoteItem { title: string; description: string; amount: number; hours?: number; manual?: boolean }
 function quoteItems(v: FormDataEntryValue | null): QuoteItem[] | null {
   if (typeof v !== "string" || !v.trim()) return null;
   try {
@@ -126,6 +126,8 @@ function quoteItems(v: FormDataEntryValue | null): QuoteItem[] | null {
       title: String(i?.title ?? "").trim().slice(0, 160),
       description: String(i?.description ?? "").trim().slice(0, 1000),
       amount: Math.max(0, Math.min(1e12, Math.round(Number(String(i?.amount ?? "").replace(/\D/g, "")) || 0))),
+      // horas estimadas pela IA (o valor acompanha o valor da hora) e se o valor foi mudado à mão
+      ...(Number(i?.hours) > 0 && Number(i?.hours) <= 10000 ? { hours: Math.round(Number(i.hours) * 10) / 10, ...(i?.manual ? { manual: true } : {}) } : {}),
     })).filter((i) => i.title.length > 0);
   } catch {
     return null;
