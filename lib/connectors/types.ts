@@ -22,4 +22,5 @@ export interface FoundClient {
   phone: string | null;
   city: string | null;
   suspended: boolean;
+  trial?: boolean; // em teste no sistema (Central: campo trial)
 }

@@ -81,7 +81,7 @@ async function fsGet(sa: ServiceAccount, token: string, path: string) {
 }
 
 interface Plan { id?: string; n?: string; price?: number; per?: string }
-interface BillingDoc { id: string; sys?: string; name?: string; plan?: string; contact?: string; wa?: string; city?: string; created?: string; due?: string; status?: string; lockPrice?: number; ex?: boolean }
+interface BillingDoc { id: string; sys?: string; name?: string; plan?: string; contact?: string; wa?: string; city?: string; created?: string; due?: string; status?: string; lockPrice?: number; ex?: boolean; trial?: number }
 
 /** Converte um cliente da Central (sem nunca levar usuário ou senha). Exportado para teste. */
 export function mapCentral(d: BillingDoc, plans: Plan[]): FoundClient | null {
@@ -99,6 +99,7 @@ export function mapCentral(d: BillingDoc, plans: Plan[]): FoundClient | null {
     phone: d.wa ? String(d.wa).replace(/[^\d+ ]/g, "").slice(0, 30) || null : null,
     city: d.city ? String(d.city).slice(0, 80) : null,
     suspended: d.status === "suspenso",
+    trial: Number(d.trial) > 0,
   };
 }
 

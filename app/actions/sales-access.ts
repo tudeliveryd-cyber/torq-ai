@@ -80,7 +80,7 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
   const { data: newC, error: cErr } = await supabase.from("sales_clients").insert({
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null,
     product_id: prod?.id ?? null, plan: plan?.name ?? d.plan, amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)),
-    first_due: d.first_due, ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
+    first_due: d.first_due, ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due), source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
     notes: `Acesso criado no Painel por ${who}`,
   }).select("id").single();
   if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
@@ -138,7 +138,7 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
   const row = {
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null, product_id: productId,
     amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)), first_due: d.first_due, needs_review: false, status: "active",
-    ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}),
+    ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due),
   };
 
   const paidNow = closingPaid(fd);
@@ -184,10 +184,10 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     if (made.guia) {
       const bio = made.guia.bio;
       const waText = `Hola ${d.owner || d.business}, ¡${d.business} ya está publicado en la Guía de Santa Rita! ${made.planName ? `Plan ${made.planName}. ` : ""}\n\nLo encontrás en ${made.guia.page}${bio ? `\n\nTu link para poner en la bio del Instagram:\n${bio}` : ""}\n\nCualquier cambio, escribinos. Araújo Tech Sistemas`;
-      return { ok: true, message: `${d.business} publicado na Guía (${made.planName ?? "plano pago"}) e no Painel, com vencimento em ${d.first_due.split("-").reverse().join("/")}.${warn}`, link: bio ?? undefined, waText, waPhone: d.phone };
+      return { ok: true, message: `${d.business} publicado na Guía (${made.planName ?? "plano pago"}) e no Painel, ${vencTxt(fd, d.first_due)}.${warn}`, link: bio ?? undefined, waText, waPhone: d.phone };
     }
     const waText = `Hola ${d.owner || d.business}, ya está activado tu acceso a ${label} de Araújo Tech Sistemas. Cualquier duda, escribinos. ¡Gracias!`;
-    return { ok: true, message: `${d.business} criado no ${label} e no Painel, com vencimento em ${d.first_due.split("-").reverse().join("/")}.${system === "guia" ? " A ficha já aparece na Guía." : ""}${warn}`, waText, waPhone: d.phone };
+    return { ok: true, message: `${d.business} criado no ${label} e no Painel, ${vencTxt(fd, d.first_due)}.${system === "guia" ? " A ficha já aparece na Guía." : ""}${warn}`, waText, waPhone: d.phone };
   }
 
   const { data: newC, error } = await supabase.from("sales_clients").insert({ ...row, notes: `Acesso pedido no Painel por ${who}: concluir na Central` }).select("id").single();
@@ -235,6 +235,14 @@ export async function uploadGuiaImage(kind: "lh" | "pc" | "gl", dataUrl: string)
 }
 
 /** Valor cobrado no fechamento (modo "Cobrei hoje"), ou 0. */
+/** Em teste (sem cobrança) até o fim do teste: fica fora da cobrança até terminar o teste em Clientes (migração 33). */
+function trialOf(fd: FormData, until: string) {
+  return fd.get("bill_mode") === "trial" ? { trial_until: until, needs_review: false } : {};
+}
+function vencTxt(fd: FormData, due: string) {
+  const br = due.split("-").reverse().join("/");
+  return fd.get("bill_mode") === "trial" ? `em teste até ${br} (fora da cobrança)` : `com vencimento em ${br}`;
+}
 function closingExtra(fd: FormData) {
   if (fd.get("bill_mode") !== "paid") return 0;
   const v = Number(String(fd.get("first_extra") ?? "").replace(/[^\d-]/g, ""));
