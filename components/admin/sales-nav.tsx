@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import Link from "@/components/app/app-link";
 
 /** Abas do módulo comercial. "Equipe" só aparece para o administrador. */
-export function SalesNav({ pending, late = 0, admin }: { pending: number; late?: number; admin?: boolean }) {
+export function SalesNav({ pending, late = 0, mine = 0, admin }: { pending: number; late?: number; mine?: number; admin?: boolean }) {
   const path = usePathname();
   const items: [string, string, number][] = [
     ["/comercial/resumo", "Resumo", 0],
+    ["/comercial/minha", "Minha agenda", mine],
     ["/comercial/funil", "Funil", 0],
     ["/comercial", "Agenda", 0],
     ["/comercial/relatorio", "Relatório", 0],
@@ -24,7 +25,7 @@ export function SalesNav({ pending, late = 0, admin }: { pending: number; late?:
       {items.map(([h, l, n]) => (
         <Link key={h} href={h} className={clsx("flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 text-[14px] font-semibold", active(h) ? "bg-graphite text-white sm:bg-white sm:text-graphite sm:shadow-[0_1px_2px_rgba(16,24,40,.08)]" : "bg-white text-graphite-600 sm:bg-transparent")}>
           {l}
-          {n > 0 && <span className={clsx("rounded-full px-1.5 text-xs font-semibold", h.endsWith("clientes") ? "bg-red-600 text-white" : "bg-accent text-graphite")}>{n}</span>}
+          {n > 0 && <span className={clsx("rounded-full px-1.5 text-xs font-semibold", h.endsWith("clientes") || h.endsWith("minha") ? "bg-red-600 text-white" : "bg-accent text-graphite")}>{n}</span>}
         </Link>
       ))}
     </nav>
