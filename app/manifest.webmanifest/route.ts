@@ -1,7 +1,16 @@
 import type { MetadataRoute } from "next";
+import { NextResponse } from "next/server";
 import { getDictionary } from "@/lib/i18n/server";
 
-export default async function manifest(): Promise<MetadataRoute.Manifest> {
+// Manifest do TORQ AI como rota comum (e não app/manifest.ts): assim cada área pode ter o seu
+// (o Painel Araújo Tech usa /icons/araujo/manifest.webmanifest) e o link sai certo já no HTML.
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  return NextResponse.json(await manifest(), { headers: { "content-type": "application/manifest+json; charset=utf-8" } });
+}
+
+async function manifest(): Promise<MetadataRoute.Manifest> {
   const { t, locale } = await getDictionary();
   return {
     id: "/painel",

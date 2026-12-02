@@ -8,7 +8,15 @@ import { requireSales } from "@/lib/sales-auth";
 import { signOut } from "@/app/actions/auth";
 import { todayAsuncion } from "@/lib/sales";
 
-export const metadata: Metadata = { title: { default: "Painel Araújo Tech", template: "%s · Painel Araújo Tech" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: { default: "Painel Araújo Tech", template: "%s · Painel Araújo Tech" },
+  robots: { index: false, follow: false },
+  // Ícone e nome próprios ao adicionar o painel à tela inicial (sem mexer no ícone do TORQ AI)
+  applicationName: "Painel Araújo Tech",
+  appleWebApp: { capable: true, title: "Painel Araújo", statusBarStyle: "black-translucent" },
+  manifest: "/icons/araujo/manifest.webmanifest",
+  icons: { icon: "/icons/araujo/icon-192.png", apple: "/icons/araujo/apple-touch-icon.png" },
+};
 export const dynamic = "force-dynamic";
 
 export default async function SalesLayout({ children }: { children: React.ReactNode }) {

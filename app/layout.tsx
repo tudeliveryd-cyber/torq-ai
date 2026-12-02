@@ -17,6 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t.meta.title, template: "%s · TORQ AI" },
     description: t.meta.description,
     applicationName: "TORQ AI",
+    manifest: "/manifest.webmanifest",
     appleWebApp: { capable: true, title: "TORQ AI", statusBarStyle: "black-translucent" },
     formatDetection: { telephone: false },
     twitter: { card: "summary_large_image", title: t.meta.title, description: t.meta.description },
