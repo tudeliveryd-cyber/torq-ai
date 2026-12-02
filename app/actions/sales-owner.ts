@@ -15,7 +15,10 @@ const opt = (fd: FormData, k: string, max: number) => {
   return v || null;
 };
 const missing = (code?: string) => code === "42P01" || code === "PGRST205";
-const refresh = () => revalidatePath("/comercial", "layout");
+const refresh = () => {
+  revalidatePath("/comercial", "layout");
+  revalidatePath("/minha-agenda");
+};
 
 export async function saveOwnerTask(_: AdminState, fd: FormData): Promise<AdminState> {
   const { supabase, user } = await requireSales("/comercial/minha");
