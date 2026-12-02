@@ -16,6 +16,7 @@ psql -d torq_test -f tests/db/rls-tests.sql      # dados (12 verificações)
 psql -d torq_test -f tests/db/media-tests.sql    # fotos, gravações e Storage (10 verificações)
 psql -d torq_test -f tests/db/commerce-tests.sql # assinaturas, admin, oficina, suporte, exclusão de conta (39 verificações)
 psql -d torq_test -f tests/db/comercial-agenda-tests.sql # Comercial, migração 29: excluir sem perder, desfazer, visita extra (14 verificações)
+psql -d torq_test -f tests/db/comercial-minha-agenda-tests.sql # Comercial, migração 34: Minha agenda, cada um vê só os seus (4 verificações)
 ```
 
 ## 2. Ponta a ponta (`tests/e2e`)
