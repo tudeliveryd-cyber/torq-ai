@@ -4,7 +4,7 @@ A partir da migração 35, ninguém precisa mais abrir o SQL Editor.
 
 - Quando um PR com migração nova entra na branch `homologacao`, o GitHub roda a migração sozinho no banco **torq-ai-homologacao**.
 - Quando entra na `main`, roda no banco **torq-ai** (produção). Antes, ele confere se a mesma migração já rodou na homologação. Se não rodou, ele para e não mexe na produção.
-- As migrações 1 a 34 foram rodadas à mão. Elas são só anotadas como "já feitas" e **nunca rodam de novo**.
+- As migrações rodadas à mão são só anotadas como "já feitas" e **nunca rodam de novo**: na homologação, da 1 à 35; na produção, da 1 à 34. A 35 vai rodar sozinha na produção quando chegar na `main`.
 - O controle fica numa tabela à parte, `torq_migracoes.aplicadas`, fora do esquema `public` (o app não enxerga).
 - Se uma migração der erro, ele para ali e as próximas não rodam. Dá para ver o erro em **Actions > Migrações do Supabase**.
 
@@ -40,7 +40,7 @@ Faça os passos 1 e 2 de novo com o projeto **torq-ai**, salvando com o nome `SU
 
 ### 4. Testar
 
-Abra https://github.com/tudeliveryd-cyber/torq-ai/actions/workflows/migracoes-supabase.yml, toque em **Run workflow**, escolha a branch `homologacao` e confirme. Em cerca de 1 minuto deve aparecer um check verde com "Nenhuma migração nova. Banco já está em dia." Isso só cria a tabelinha de controle e anota as migrações 1 a 34.
+Abra https://github.com/tudeliveryd-cyber/torq-ai/actions/workflows/migracoes-supabase.yml, toque em **Run workflow**, escolha a branch `homologacao` e confirme. Em cerca de 1 minuto deve aparecer um check verde com "Nenhuma migração nova. Banco já está em dia." Isso só cria a tabelinha de controle e anota as migrações já rodadas à mão.
 
 **Nunca cole a senha nem a string de conexão no chat.** Ela fica só no GitHub, guardada de forma secreta.
 
