@@ -30,7 +30,7 @@ sql(f"insert into sales_clients(business_name,amount,start_date,due_day,first_du
 sql(f"insert into sales_owner_tasks(user_id,title,starts_at) values ('{adm}','Pendente de ontem','{Y} 10:00-03')")
 sql(f"insert into sales_owner_tasks(user_id,title,starts_at) values ('{socio}','Coisa do socio','{T} 10:00-03')")
 def login(pg,e):
-    pg.goto(BASE+"/entrar",wait_until="networkidle"); pg.fill("input[name=email]",e); pg.fill("input[name=password]","senhaforte123"); pg.click("button[type=submit]:not([aria-label])"); pg.wait_for_timeout(3000)
+    pg.goto(BASE+"/entrar",wait_until="networkidle"); pg.wait_for_timeout(2500); pg.fill("input[name=email]",e); pg.fill("input[name=password]","senhaforte123"); pg.click("button[type=submit]:not([aria-label])"); pg.wait_for_timeout(3000)
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome",args=["--no-sandbox"])
     pg=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True).new_page()
