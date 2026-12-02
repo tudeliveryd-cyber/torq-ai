@@ -7,7 +7,8 @@ import { KIND, STATUS, fmtTime } from "@/lib/sales-labels";
 const ICON = { visit: Users, call: Phone, whatsapp: MessageCircle, install: Wrench };
 
 /** Cartão de uma atividade na agenda do vendedor. */
-export function RepVisitCard({ v, token, overdue, last, showDate }: { v: SalesVisit; token: string; overdue?: boolean; last?: string | null; showDate?: string }) {
+export function RepVisitCard({ v, token, overdue, last, showDate, lang = "es" }: { v: SalesVisit; token: string; overdue?: boolean; last?: string | null; showDate?: string; lang?: "es" | "pt" }) {
+  const t = (es: string, pt: string) => (lang === "pt" ? pt : es);
   const Icon = ICON[v.kind] ?? Users;
   return (
     <Link
@@ -23,7 +24,7 @@ export function RepVisitCard({ v, token, overdue, last, showDate }: { v: SalesVi
         <p className="truncate text-[15px] font-semibold">{v.business_name}</p>
         <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] text-graphite-600">
           <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          {KIND.es[v.kind]}
+          {KIND[lang][v.kind]}
           {v.city && (
             <>
               <MapPin className="ml-1 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -31,10 +32,10 @@ export function RepVisitCard({ v, token, overdue, last, showDate }: { v: SalesVi
             </>
           )}
         </p>
-        {v.kind === "install" && <p className="mt-1 text-[12px] font-semibold text-emerald-800">Instalación de cliente que ya contrató</p>}
-        {v.parent_id && v.kind !== "install" && <p className="mt-1 text-[12px] font-medium text-brand">Retorno{last ? ` · último contacto ${last}` : ""}</p>}
-        {overdue && <p className="mt-1 text-[12px] font-medium text-red-700">Atrasada: registre cómo fue o reprograme</p>}
-        {v.status !== "scheduled" && <p className="mt-1 text-[12px] text-graphite-500">{STATUS.es[v.status]}{v.unscheduled ? " · Visita extra" : ""}</p>}
+        {v.kind === "install" && <p className="mt-1 text-[12px] font-semibold text-emerald-800">{t("Instalación de cliente que ya contrató", "Instalação de cliente que já contratou")}</p>}
+        {v.parent_id && v.kind !== "install" && <p className="mt-1 text-[12px] font-medium text-brand">{t("Retorno", "Retorno")}{last ? t(` · último contacto ${last}`, ` · último contato ${last}`) : ""}</p>}
+        {overdue && <p className="mt-1 text-[12px] font-medium text-red-700">{t("Atrasada: registre cómo fue o reprograme", "Atrasada: registre como foi ou reagende")}</p>}
+        {v.status !== "scheduled" && <p className="mt-1 text-[12px] text-graphite-500">{STATUS[lang][v.status]}{v.unscheduled ? " · Visita extra" : ""}</p>}
       </div>
       <ChevronRight className="h-5 w-5 shrink-0 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
     </Link>

@@ -7,6 +7,7 @@ import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { saveExtraVisit } from "@/app/actions/sales";
 import { createRepExtra } from "@/app/actions/sales-rep";
+import { repMsg } from "@/lib/rep-messages";
 
 type Opt = { id: string; name: string };
 const area = "block w-full rounded-lg border border-mist-200 bg-white px-3.5 py-3 text-[16px] focus:border-brand focus:outline-none";
@@ -35,9 +36,10 @@ const TXT = {
  * `token` presente = vendedor pelo link (espanhol); senão, escritório (português).
  */
 export function ExtraVisitForm({
-  token, reps = [], deals, products, today, now, defaults,
-}: { token?: string; reps?: Opt[]; deals: Opt[]; products: Opt[]; today: string; now: string; defaults?: { rep_id?: string; deal_id?: string } }) {
-  const lang = token ? "es" : "pt";
+  token, reps = [], deals, products, today, now, defaults, repLang,
+}: { token?: string; reps?: Opt[]; deals: Opt[]; products: Opt[]; today: string; now: string; defaults?: { rep_id?: string; deal_id?: string }; repLang?: "es" | "pt" }) {
+  // Vendedor pelo link: espanhol ou português (o que ele escolheu); escritório: português
+  const lang = token ? (repLang ?? "es") : "pt";
   const t = TXT[lang];
   const router = useRouter();
   const [deal, setDeal] = useState(defaults?.deal_id ?? "");
@@ -54,6 +56,7 @@ export function ExtraVisitForm({
   return (
     <form onSubmit={keepForm(action)} className="grid gap-4 sm:grid-cols-2" data-testid="extra-form">
       {token && <input type="hidden" name="t" value={token} />}
+      {token && <input type="hidden" name="lg" value={lang} />}
       {!token && (
         <Field label={t.rep}>
           <Select name="rep_id" defaultValue={defaults?.rep_id ?? ""} required data-testid="extra-rep">
@@ -78,7 +81,7 @@ export function ExtraVisitForm({
       )}
       <Field label={t.kind}>
         <Select name="kind" defaultValue="visit">
-          {t.kinds.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          {t.kinds.filter(([k]) => !token || k !== "install").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </Select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
@@ -108,7 +111,7 @@ export function ExtraVisitForm({
       <Field label={t.obs}>
         <Input name="observations" maxLength={1000} data-testid="extra-obs" />
       </Field>
-      {state.error && <div className="sm:col-span-2"><Alert>{state.error}</Alert></div>}
+      {state.error && <div className="sm:col-span-2"><Alert>{token ? repMsg(lang, state.error) : state.error}</Alert></div>}
       <div className="sm:col-span-2"><SubmitButton disabled={busy} data-testid="extra-save">{t.save}</SubmitButton></div>
     </form>
   );
