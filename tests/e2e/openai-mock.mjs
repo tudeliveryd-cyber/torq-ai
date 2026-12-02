@@ -88,6 +88,25 @@ http
         }));
       }
 
+      // Relatório de sistema personalizado (Painel Araújo Tech)
+      if (json.text?.format?.name === "custom_system_report") {
+        const parts = (json.input?.[0]?.content ?? []);
+        const pdf = parts.some((c) => c.type === "input_file" && String(c.file_data).startsWith("data:application/pdf;base64,"));
+        const text = JSON.stringify({
+          summary: `[TESTE] Sistema de turnos para taller${pdf ? " (leu o PDF)" : ""}.`,
+          goal: "[TESTE] Organizar turnos e estoque.",
+          users: ["[TESTE] Dono", "[TESTE] Recepção"],
+          modules: [{ name: "[TESTE] Turnos", description: "agenda com lembrete por WhatsApp" }, { name: "[TESTE] Estoque", description: "controle de peças" }],
+          screens: ["[TESTE] Agenda do dia"],
+          integrations: ["[TESTE] WhatsApp"],
+          open_questions: ["[TESTE] Quantos usuários?"],
+          complexity: "medium",
+          quote_items: [{ title: "Módulo de turnos", description: "Agenda con recordatorio por WhatsApp" }, { title: "Control de stock", description: "Repuestos y alertas de mínimo" }],
+        });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ id: "resp_test", object: "response", status: "completed", model: json.model, output: [{ type: "message", id: "msg_test", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] }] }));
+      }
+
       // Saída estruturada (diagnóstico)
       if (json.text?.format?.type === "json_schema") {
         const text = JSON.stringify(testDiagnosis(String(json.input)));

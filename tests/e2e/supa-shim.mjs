@@ -101,6 +101,8 @@ async function asRole(req, fn) {
 
 // ---------- Storage (subconjunto da API do Supabase Storage) ----------
 const filePath = (bucket, name) => path.join(STORAGE_DIR, bucket, name);
+// Lista de objetos vai para coluna jsonb (como o PostgREST); lista simples continua como array do Postgres
+const jsonArr = (v) => (Array.isArray(v) && v.some((x) => x !== null && typeof x === "object") ? JSON.stringify(v) : v);
 const storageErr = (res, status, message) => send(res, status, { statusCode: String(status), error: message, message });
 
 async function storage(req, res, url) {
@@ -459,7 +461,7 @@ async function rest(req, res, url) {
       rows = [];
       for (const item of items) {
         const keys = Object.keys(item);
-        const vals = keys.map((k) => item[k]);
+        const vals = keys.map((k) => jsonArr(item[k]));
         const insert = `insert into public.${ident(table)} (${keys.map(ident).join(",")}) values (${keys.map((_, i) => `$${i + 1}`).join(",")})`;
         if (wantsRows) rows.push(...(await client.query(`with t as (${insert} returning *) select ${projection} from t`, vals)).rows);
         else rows.push(...(await client.query(`${insert} returning 1 as ok`, vals)).rows);
@@ -469,7 +471,7 @@ async function rest(req, res, url) {
       const keys = Object.keys(body);
       const sets = keys.map((k, i) => `${ident(k)} = $${params.length + i + 1}`).join(", ");
       const update = `update public.${ident(table)} t set ${sets}${whereSql}`;
-      const values = [...params, ...keys.map((k) => body[k])];
+      const values = [...params, ...keys.map((k) => jsonArr(body[k]))];
       rows = wantsRows
         ? (await client.query(`with t as (${update} returning *) select ${projection} from t`, values)).rows
         : (await client.query(`${update} returning 1 as ok`, values)).rows;

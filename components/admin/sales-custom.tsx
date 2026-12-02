@@ -2,20 +2,24 @@
 
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, Link2, Loader2, MessageCircle } from "lucide-react";
+import { FileText, ImagePlus, Link2, Loader2, MessageCircle, Plus, Sparkles, Trash2 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { CopyText } from "@/components/admin/copy-text";
 import { waLink } from "@/lib/whatsapp";
 import { keepForm } from "@/lib/use-keep-form";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { addCustomPhoto, createCustomShareLink, updateCustomQuote, type CustomState } from "@/app/actions/sales-custom";
+import { addCustomPhoto, attachCustomSpec, createCustomShareLink, generateCustomReport, updateCustomQuote, type CustomState, type QuoteItem } from "@/app/actions/sales-custom";
 import { shrinkPhoto } from "@/components/sales/custom-request-form";
-import { CUSTOM_STATUS } from "@/lib/sales-labels";
+import { CUSTOM_STATUS, fmtGs } from "@/lib/sales-labels";
 
 
 /** Situação e valor do orçamento de um pedido. */
-export function CustomQuoteForm({ id, status, amount, notes, days }: { id: string; status: string; amount: number | null; notes: string | null; days?: number | null }) {
+export function CustomQuoteForm({ id, status, amount, notes, days, items: initial, suggested }: { id: string; status: string; amount: number | null; notes: string | null; days?: number | null; items?: QuoteItem[] | null; suggested?: { title: string; description: string }[] | null }) {
   const router = useRouter();
+  const [items, setItems] = useState<{ title: string; description: string; amount: string }[]>((initial ?? []).map((i) => ({ ...i, amount: i.amount ? String(i.amount) : "" })));
+  const total = items.reduce((t, i) => t + (Number(i.amount.replace(/\D/g, "")) || 0), 0);
+  const set = (k: number, f: Partial<{ title: string; description: string; amount: string }>) => setItems((l) => l.map((x, j) => (j === k ? { ...x, ...f } : x)));
   const [state, action] = useActionState<CustomState, FormData>(async (p, fd) => {
     const r = await updateCustomQuote(p, fd);
     if (r.ok) router.refresh();
@@ -29,9 +33,41 @@ export function CustomQuoteForm({ id, status, amount, notes, days }: { id: strin
           {Object.entries(CUSTOM_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </Select>
       </Field>
-      <Field label="Valor do orçamento (Gs.)" optional="opcional">
-        <Input name="quote_amount" inputMode="numeric" defaultValue={amount ? String(amount) : ""} placeholder="Ex.: 3500000" data-testid="custom-amount" />
-      </Field>
+      <div className="space-y-2 sm:col-span-2" data-testid="custom-items">
+        <input type="hidden" name="quote_items" value={JSON.stringify(items.filter((i) => i.title.trim()))} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium">Itens do orçamento <span className="font-normal text-graphite-500">(o cliente vê cada um com o valor)</span></p>
+          {suggested && suggested.length > 0 && (
+            <button type="button" onClick={() => setItems((l) => [...l, ...suggested.map((x) => ({ title: x.title, description: x.description, amount: "" }))])} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-2.5 text-xs font-semibold text-brand" data-testid="custom-use-suggested">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> Usar itens sugeridos pela IA
+            </button>
+          )}
+        </div>
+        {items.map((it, k) => (
+          <div key={k} className="grid gap-2 rounded-lg border border-mist-200 bg-mist/30 p-2.5 sm:grid-cols-[1fr_160px_auto]" data-testid="custom-item">
+            <div className="space-y-2">
+              <Input value={it.title} onChange={(e) => set(k, { title: e.target.value })} placeholder="Item (ex.: Cadastro de clientes)" maxLength={160} aria-label="Item" data-testid="custom-item-title" />
+              <textarea value={it.description} onChange={(e) => set(k, { description: e.target.value })} rows={2} maxLength={1000} placeholder="Descrição para o cliente" aria-label="Descrição" className="block w-full rounded-lg border border-mist-200 bg-white px-3 py-2 text-[14px]" data-testid="custom-item-desc" />
+            </div>
+            <Input value={it.amount} onChange={(e) => set(k, { amount: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Valor (Gs.)" aria-label="Valor" data-testid="custom-item-amount" />
+            <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== k))} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-mist-200 bg-white text-graphite-500" aria-label="Remover item">
+              <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+        <button type="button" onClick={() => setItems((l) => [...l, { title: "", description: "", amount: "" }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-mist-200 bg-white px-3 text-sm font-medium" data-testid="custom-item-add">
+          <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Adicionar item
+        </button>
+      </div>
+      {items.some((i) => i.title.trim()) ? (
+        <div className="flex min-h-[44px] items-center justify-between rounded-lg bg-graphite px-3 text-white sm:col-span-2" data-testid="custom-items-total">
+          <span className="text-sm">Total</span><span className="font-semibold tabular-nums">{fmtGs(total)}</span>
+        </div>
+      ) : (
+        <Field label="Valor total do orçamento (Gs.)" optional="opcional">
+          <Input name="quote_amount" inputMode="numeric" defaultValue={amount ? String(amount) : ""} placeholder="Ex.: 3500000" data-testid="custom-amount" />
+        </Field>
+      )}
       <Field label="Prazo de entrega (dias)" optional="opcional">
         <Input name="quote_days" inputMode="numeric" defaultValue={days ? String(days) : ""} placeholder="Ex.: 30" data-testid="custom-days" />
       </Field>
@@ -118,5 +154,68 @@ export function CustomShareLink({ id, hasLink, canShare }: { id: string; hasLink
         </div>
       )}
     </div>
+  );
+}
+
+/** PDF de especificações: vai direto do navegador para o armazenamento e o servidor confere e gera o relatório. */
+export function CustomSpecUpload({ id, has }: { id: string; has: boolean }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<"" | "up" | "ai">("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <div>
+      <button type="button" disabled={!!busy} onClick={() => input.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 text-sm font-medium" data-testid="custom-spec-btn">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+        {busy === "up" ? "Enviando PDF…" : busy === "ai" ? "Lendo o PDF e montando o relatório…" : has ? "Trocar PDF" : "Anexar PDF de especificações"}
+      </button>
+      <input ref={input} type="file" accept="application/pdf,.pdf" className="hidden" data-testid="custom-spec-input"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setMsg(null);
+          if (file.size > 10 * 1024 * 1024) return setMsg({ ok: false, text: "O PDF passa de 10 MB." });
+          setBusy("up");
+          try {
+            const path = `${id}/spec-${crypto.randomUUID()}.pdf`;
+            const { error } = await createClient().storage.from("sales-custom").upload(path, await file.arrayBuffer(), { contentType: "application/pdf", upsert: false });
+            if (error) throw error;
+            setBusy("ai");
+            const fd = new FormData();
+            fd.append("request_id", id);
+            fd.append("path", path);
+            fd.append("name", file.name);
+            const r = await attachCustomSpec(fd);
+            setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: r.message ?? "PDF guardado." });
+          } catch {
+            setMsg({ ok: false, text: "Não foi possível enviar o PDF. Se for a primeira vez, confira se a migração 37 já foi rodada." });
+          } finally {
+            setBusy("");
+            router.refresh();
+          }
+        }} />
+      {msg && <p className={msg.ok ? "mt-2 text-sm text-emerald-700" : "mt-2 text-sm text-red-700"} data-testid="custom-spec-msg">{msg.text}</p>}
+    </div>
+  );
+}
+
+/** Gerar ou refazer o relatório com IA. */
+export function CustomReportButton({ id, has }: { id: string; has: boolean }) {
+  const router = useRouter();
+  const [state, action, busy] = useActionState<CustomState, FormData>(async (p, fd) => {
+    const r = await generateCustomReport(p, fd);
+    if (r.ok) router.refresh();
+    return r;
+  }, {});
+  return (
+    <form onSubmit={keepForm(action)} className="space-y-2">
+      <input type="hidden" name="request_id" value={id} />
+      <button disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-3 text-sm font-semibold text-brand disabled:opacity-60" data-testid="custom-report-btn">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+        {busy ? "Montando o relatório…" : has ? "Refazer relatório com IA" : "Gerar relatório com IA"}
+      </button>
+      {state.error && <Alert>{state.error}</Alert>}
+    </form>
   );
 }

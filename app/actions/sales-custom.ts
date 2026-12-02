@@ -103,13 +103,105 @@ export async function updateCustomQuote(_: CustomState, fd: FormData): Promise<C
   const status = STATUSES.includes(String(fd.get("status"))) ? String(fd.get("status")) : "new";
   const raw = String(fd.get("quote_amount") ?? "").replace(/\D/g, "");
   const days = Number(String(fd.get("quote_days") ?? "").replace(/\D/g, ""));
-  const { error } = await supabase.from("sales_custom_requests").update({
-    status, quote_amount: raw ? Number(raw) : null, quote_notes: opt(fd, "quote_notes", 2000),
+  // Orçamento em itens (migração 37): o total é a soma dos itens
+  const items = quoteItems(fd.get("quote_items"));
+  const row: Record<string, unknown> = {
+    status, quote_amount: items?.length ? items.reduce((t, i) => t + i.amount, 0) : raw ? Number(raw) : null, quote_notes: opt(fd, "quote_notes", 2000),
     quote_days: days >= 1 && days <= 365 ? days : null, updated_at: new Date().toISOString(),
-  }).eq("id", id);
-  if (error) return { error: "Não foi possível salvar." };
+  };
+  if (fd.has("quote_items")) row.quote_items = items?.length ? items : null;
+  const { error } = await supabase.from("sales_custom_requests").update(row).eq("id", id);
+  if (error) return { error: error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 37 no Supabase para o orçamento com itens." : "Não foi possível salvar." };
   refresh();
   return { ok: true, message: "Salvo." };
+}
+
+export interface QuoteItem { title: string; description: string; amount: number }
+function quoteItems(v: FormDataEntryValue | null): QuoteItem[] | null {
+  if (typeof v !== "string" || !v.trim()) return null;
+  try {
+    const arr = JSON.parse(v);
+    if (!Array.isArray(arr)) return null;
+    return arr.slice(0, 40).map((i) => ({
+      title: String(i?.title ?? "").trim().slice(0, 160),
+      description: String(i?.description ?? "").trim().slice(0, 1000),
+      amount: Math.max(0, Math.min(1e12, Math.round(Number(String(i?.amount ?? "").replace(/\D/g, "")) || 0))),
+    })).filter((i) => i.title.length > 0);
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- PDF de especificações e relatório com IA (migração 37) ---------- */
+
+const MAX_PDF = 10 * 1024 * 1024;
+
+/** O PDF já foi enviado pelo navegador para o armazenamento; aqui confere, guarda no pedido e gera o relatório. */
+export async function attachCustomSpec(fd: FormData): Promise<CustomState> {
+  const { supabase } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("request_id") ?? "");
+  const path = String(fd.get("path") ?? "");
+  if (!uuid.safeParse(id).success || !new RegExp(`^${id}/spec-[0-9a-f-]{36}\\.pdf$`).test(path)) return { error: "Arquivo inválido." };
+  const { data: file } = await supabase.storage.from(CUSTOM_BUCKET).download(path);
+  const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
+  if (!bytes || bytes.length > MAX_PDF || String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") {
+    await supabase.storage.from(CUSTOM_BUCKET).remove([path]);
+    return { error: "O arquivo não é um PDF válido (até 10 MB)." };
+  }
+  const { data: cur } = await supabase.from("sales_custom_requests").select("spec_path").eq("id", id).maybeSingle();
+  const name = String(fd.get("name") ?? "especificacoes.pdf").replace(/[\r\n]/g, " ").slice(0, 200);
+  const { error } = await supabase.from("sales_custom_requests").update({ spec_path: path, spec_name: name, spec_size: bytes.length, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) {
+    await supabase.storage.from(CUSTOM_BUCKET).remove([path]);
+    return { error: error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 37 no Supabase." : "Não foi possível guardar o PDF." };
+  }
+  if (cur?.spec_path && cur.spec_path !== path) await supabase.storage.from(CUSTOM_BUCKET).remove([cur.spec_path]);
+  refresh();
+  const r = await makeReport(id);
+  return r.error ? { ok: true, message: `PDF guardado. ${r.error}` } : { ok: true, message: "PDF guardado e relatório pronto." };
+}
+
+export async function removeCustomSpec(fd: FormData) {
+  const { supabase } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("request_id") ?? "");
+  if (!uuid.safeParse(id).success) return;
+  const { data } = await supabase.from("sales_custom_requests").select("spec_path").eq("id", id).maybeSingle();
+  if (!data?.spec_path) return;
+  const { error } = await supabase.from("sales_custom_requests").update({ spec_path: null, spec_name: null, spec_size: null }).eq("id", id);
+  if (!error) await supabase.storage.from(CUSTOM_BUCKET).remove([data.spec_path]);
+  refresh();
+}
+
+/** Gera (ou refaz) o relatório com IA a partir da descrição e do PDF. */
+export async function generateCustomReport(_: CustomState, fd: FormData): Promise<CustomState> {
+  const id = String(fd.get("request_id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const r = await makeReport(id);
+  return r.error ? { error: r.error } : { ok: true, message: "Relatório pronto." };
+}
+
+async function makeReport(id: string): Promise<{ error?: string }> {
+  const { supabase, user } = await requireSales("/comercial/personalizados");
+  const { isOpenAIConfigured } = await import("@/lib/ai/openai");
+  if (!isOpenAIConfigured()) return { error: "A IA não está configurada (falta a chave da OpenAI)." };
+  const { data: r } = await supabase.from("sales_custom_requests").select("business_name, description, spec_path, spec_name").eq("id", id).maybeSingle();
+  if (!r) return { error: "Pedido não encontrado." };
+  let pdf: { name: string; base64: string } | null = null;
+  if (r.spec_path) {
+    const { data: file } = await supabase.storage.from(CUSTOM_BUCKET).download(r.spec_path);
+    if (file) pdf = { name: r.spec_name ?? "especificacoes.pdf", base64: Buffer.from(await file.arrayBuffer()).toString("base64") };
+  }
+  try {
+    const { customReport } = await import("@/lib/ai/custom-report");
+    const report = await customReport({ business: r.business_name, description: r.description, pdf, userId: user.id });
+    const { error } = await supabase.from("sales_custom_requests").update({ ai_report: report, ai_report_at: new Date().toISOString() }).eq("id", id);
+    if (error) return { error: "Não foi possível guardar o relatório." };
+    refresh();
+    return {};
+  } catch (e) {
+    console.error("[personalizado] relatório", e);
+    return { error: "A IA não conseguiu gerar o relatório agora. Tente de novo em alguns minutos." };
+  }
 }
 
 /** Excluir sem perder (dá para desfazer). */
