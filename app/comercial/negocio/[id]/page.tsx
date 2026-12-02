@@ -7,7 +7,7 @@ import { DealStageForm } from "@/components/admin/sales-forms";
 import { Field, Input, Select } from "@/components/ui/field";
 import { requireSales } from "@/lib/sales-auth";
 import { saveDeal } from "@/app/actions/sales";
-import { todayAsuncion, type SalesDeal, type SalesDealLog, type SalesProduct, type SalesVisit } from "@/lib/sales";
+import { isAlive, isAttended, todayAsuncion, type SalesDeal, type SalesDealLog, type SalesProduct, type SalesVisit } from "@/lib/sales";
 import { INTEREST, KIND, STAGE, STATUS, fmtDateShort, fmtDateTime, fmtGs, interestTone, stageTone, statusTone } from "@/lib/sales-labels";
 
 export const metadata = { title: "Negócio" };
@@ -27,7 +27,10 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
     supabase.from("sales_products").select("*").order("sort").order("name"),
     supabase.from("sales_clients").select("id, due_day, amount, status").eq("deal_id", id).maybeSingle(),
   ]);
-  const visits = (vs ?? []) as SalesVisit[];
+  // Excluídas saem da agenda; as já realizadas continuam no histórico (migração 29)
+  const all = (vs ?? []) as SalesVisit[];
+  const visits = all.filter(isAlive);
+  const shown = all.filter((v) => isAlive(v) || isAttended(v));
   const history = (logs ?? []) as SalesDealLog[];
   const repList = (reps ?? []) as { id: string; name: string }[];
   const products = (prods ?? []) as SalesProduct[];
@@ -93,7 +96,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
           </Link>
         </div>
         <ol className="space-y-2">
-          {visits.map((v) => (
+          {shown.map((v) => (
             <li key={v.id}>
               <Link href={`/comercial/visita/${v.id}`} className="block rounded-lg border border-mist-200 p-3 hover:border-graphite-500">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -103,6 +106,9 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
                     {v.interest && <Badge tone={interestTone(v.interest)}>{INTEREST.pt[v.interest]}</Badge>}
                     {v.did_demo && <Badge>Demonstração</Badge>}
                     {v.sent_proposal && <Badge>Proposta</Badge>}
+                    {v.unscheduled && <Badge tone="brand">Extra</Badge>}
+                    {v.amount ? <Badge tone="ok">{fmtGs(Number(v.amount))}</Badge> : null}
+                    {v.deleted_at && <Badge tone="bad">Excluída da agenda</Badge>}
                   </span>
                 </div>
                 {v.instructions && <p className="mt-1 text-sm text-graphite-600">{v.instructions}</p>}
@@ -110,7 +116,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
               </Link>
             </li>
           ))}
-          {!visits.length && <li className="text-sm text-graphite-500">Nenhuma atividade.</li>}
+          {!shown.length && <li className="text-sm text-graphite-500">Nenhuma atividade.</li>}
         </ol>
       </section>
 

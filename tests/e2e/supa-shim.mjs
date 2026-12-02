@@ -416,6 +416,10 @@ async function rest(req, res, url) {
         return cond(col, op, r.join("."), params);
       });
       where.push(`(${conds.join(" or ")})`);
+    } else if (v.startsWith("not.")) {
+      // Negação do PostgREST (ex.: deleted_at=not.is.null)
+      const [op, ...rest] = v.slice(4).split(".");
+      where.push(`not (${cond(k, op, rest.join("."), params)})`);
     } else {
       const [op, ...rest] = v.split(".");
       where.push(cond(k, op, rest.join("."), params));

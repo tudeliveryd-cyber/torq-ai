@@ -1,10 +1,10 @@
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardPlus, Plus, Trash2 } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Stat } from "@/components/admin/ui";
 import { AdminVisitRow } from "@/components/admin/sales-visit-row";
 import { requireSales } from "@/lib/sales-auth";
-import { asuncionParts, todayAsuncion, type SalesRep, type SalesVisit } from "@/lib/sales";
+import { asuncionParts, isAlive, todayAsuncion, type SalesRep, type SalesVisit } from "@/lib/sales";
 import { fmtDayLong } from "@/lib/sales-labels";
 
 export const metadata = { title: "Agenda comercial" };
@@ -37,8 +37,13 @@ export default async function SalesAgenda({ searchParams }: { searchParams: Prom
   let q = supabase.from("sales_visits").select("*").gte("scheduled_at", `${from}T00:00:00-03:00`).lte("scheduled_at", `${to}T23:59:59-03:00`).order("scheduled_at").limit(1000);
   if (rep) q = q.eq("rep_id", rep);
   if (st) q = q.eq("status", st);
-  const [{ data, error }, { data: repRows }] = await Promise.all([q, supabase.from("sales_reps").select("id, name, active").order("name")]);
-  const visits = (data ?? []) as SalesVisit[];
+  const [{ data, error }, { data: repRows }, { count: deletedCount }] = await Promise.all([
+    q,
+    supabase.from("sales_reps").select("id, name, active").order("name"),
+    // Migração 29: visitas excluídas (sem a migração, a contagem só fica vazia)
+    supabase.from("sales_visits").select("id", { count: "exact", head: true }).not("deleted_at", "is", null),
+  ]);
+  const visits = ((data ?? []) as SalesVisit[]).filter(isAlive);
   const reps = (repRows ?? []) as Pick<SalesRep, "id" | "name" | "active">[];
   const repName = new Map(reps.map((r) => [r.id, r.name]));
   const now = Date.now();
@@ -63,10 +68,16 @@ export default async function SalesAgenda({ searchParams }: { searchParams: Prom
       title="Agenda comercial"
       subtitle="Visitas dos vendedores da Araújo Tech."
       actions={
-        <Link href="/comercial/visita/nova" className="inline-flex h-11 items-center gap-2 self-start rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark" data-testid="new-visit">
-          <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          Nova visita
-        </Link>
+        <div className="flex flex-wrap gap-2 self-start">
+          <Link href="/comercial/visita/nova" className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark" data-testid="new-visit">
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Nova visita
+          </Link>
+          <Link href={`/comercial/visita/extra${rep ? `?rep=${rep}` : ""}`} className="inline-flex h-11 items-center gap-2 rounded-lg border border-mist-200 bg-white px-4 text-sm font-semibold text-graphite hover:border-graphite-500" data-testid="new-extra">
+            <ClipboardPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Visita extra
+          </Link>
+        </div>
       }
     >
       {error && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Este módulo precisa da migração 24 no Supabase.</p>}
@@ -117,6 +128,11 @@ export default async function SalesAgenda({ searchParams }: { searchParams: Prom
             </section>
           ))}
         </div>
+      )}
+      {(deletedCount ?? 0) > 0 && (
+        <Link href="/comercial/excluidas" className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-graphite-600 underline" data-testid="deleted-link">
+          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Visitas excluídas ({deletedCount})
+        </Link>
       )}
     </AdminPage>
   );

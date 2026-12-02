@@ -10,13 +10,14 @@ export function SalesNav({ pending, late = 0, admin }: { pending: number; late?:
   const items: [string, string, number][] = [
     ["/comercial/funil", "Funil", 0],
     ["/comercial", "Agenda", 0],
+    ["/comercial/relatorio", "Relatório", 0],
     ["/comercial/retornos", "Retornos", pending],
     ["/comercial/clientes", "Clientes", late],
     ["/comercial/vendedores", "Vendedores", 0],
     ["/comercial/sistemas", "Sistemas", 0],
     ...(admin ? ([["/comercial/equipe", "Equipe", 0]] as [string, string, number][]) : []),
   ];
-  const active = (h: string) => (h === "/comercial" ? path === h || path.startsWith("/comercial/visita") : h === "/comercial/funil" ? path.startsWith(h) || path.startsWith("/comercial/negocio") : path.startsWith(h));
+  const active = (h: string) => (h === "/comercial" ? path === h || path.startsWith("/comercial/visita") || path.startsWith("/comercial/excluidas") : h === "/comercial/funil" ? path.startsWith(h) || path.startsWith("/comercial/negocio") : path.startsWith(h));
   return (
     <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:inline-flex sm:rounded-xl sm:bg-mist-200/70 sm:p-1 sm:px-1" aria-label="Comercial">
       {items.map(([h, l, n]) => (

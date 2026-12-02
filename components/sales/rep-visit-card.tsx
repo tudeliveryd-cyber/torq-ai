@@ -34,7 +34,7 @@ export function RepVisitCard({ v, token, overdue, last, showDate }: { v: SalesVi
         {v.kind === "install" && <p className="mt-1 text-[12px] font-semibold text-emerald-800">Instalación de cliente que ya contrató</p>}
         {v.parent_id && v.kind !== "install" && <p className="mt-1 text-[12px] font-medium text-brand">Retorno{last ? ` · último contacto ${last}` : ""}</p>}
         {overdue && <p className="mt-1 text-[12px] font-medium text-red-700">Atrasada: registre cómo fue o reprograme</p>}
-        {v.status !== "scheduled" && <p className="mt-1 text-[12px] text-graphite-500">{STATUS.es[v.status]}</p>}
+        {v.status !== "scheduled" && <p className="mt-1 text-[12px] text-graphite-500">{STATUS.es[v.status]}{v.unscheduled ? " · Visita extra" : ""}</p>}
       </div>
       <ChevronRight className="h-5 w-5 shrink-0 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />
     </Link>
