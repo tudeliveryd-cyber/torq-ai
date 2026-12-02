@@ -27,11 +27,12 @@ export default async function Funnel({ searchParams }: { searchParams: Promise<{
   const from = since(period);
   let dq = supabase.from("sales_deals").select("*").order("updated_at", { ascending: false }).limit(3000);
   if (rep) dq = dq.eq("rep_id", rep);
-  let vq = supabase.from("sales_visits").select("id, deal_id, rep_id, status, scheduled_at, reported_at, parent_id, kind").limit(10000);
+  let vq = supabase.from("sales_visits").select("*").limit(10000);
   if (rep) vq = vq.eq("rep_id", rep);
   const [{ data: dd }, { data: vv }, { data: reps }] = await Promise.all([dq, vq, supabase.from("sales_reps").select("id, name, active").order("name")]);
   const deals = (dd ?? []) as SalesDeal[];
-  const visits = (vv ?? []) as Pick<SalesVisit, "id" | "deal_id" | "rep_id" | "status" | "scheduled_at" | "reported_at" | "parent_id" | "kind">[];
+  // Excluídas não contam como próximas; realizadas contam mesmo se excluídas da agenda (migração 29)
+  const visits = ((vv ?? []) as SalesVisit[]).filter((v) => !v.deleted_at || v.status === "done");
   const repList = (reps ?? []) as { id: string; name: string; active: boolean }[];
   const repName = new Map(repList.map((r) => [r.id, r.name]));
   const inP = (iso: string | null) => !!iso && (!from || iso >= from);

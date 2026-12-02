@@ -12,9 +12,26 @@ export const INTEREST = {
   es: { high: "Mucho interés", medium: "Algo de interés", low: "Poco interés", none: "Sin interés" },
 } as const;
 export const ACTION = {
-  pt: { created: "Criada", rescheduled: "Reprogramada", reported: "Resultado registrado", edited: "Editada", canceled: "Cancelada", follow_up: "Novo contato agendado", closed: "Venda concretada" },
-  es: { created: "Creada", rescheduled: "Reprogramada", reported: "Resultado registrado", edited: "Editada", canceled: "Cancelada", follow_up: "Nuevo contacto agendado", closed: "Venta concretada" },
+  pt: { created: "Criada", rescheduled: "Reprogramada", reported: "Resultado registrado", edited: "Editada", canceled: "Cancelada", follow_up: "Novo contato agendado", closed: "Venda concretada", deleted: "Excluída da agenda", restored: "Restaurada", undone: "Alteração desfeita", extra: "Visita extra registrada" },
+  es: { created: "Creada", rescheduled: "Reprogramada", reported: "Resultado registrado", edited: "Editada", canceled: "Cancelada", follow_up: "Nuevo contacto agendado", closed: "Venta concretada", deleted: "Eliminada de la agenda", restored: "Restaurada", undone: "Cambio deshecho", extra: "Visita extra registrada" },
 } as const;
+/** Nomes dos campos da visita, para mostrar o que mudou em cada alteração. */
+export const VISIT_FIELD: Record<string, string> = {
+  rep_id: "vendedor", kind: "tipo", business_name: "estabelecimento", contact_name: "contato", contact_phone: "telefone", address: "endereço",
+  city: "cidade", maps_url: "link do mapa", scheduled_at: "data e hora", product_ids: "sistemas", instructions: "orientações", status: "situação",
+  interest: "interesse", result_notes: "resultado", reported_at: "data do registro", did_demo: "demonstração", sent_proposal: "proposta",
+  amount: "valor", deleted_at: "exclusão", deleted_by: "exclusão", delete_reason: "motivo da exclusão",
+};
+/** "data e hora, orientações" (sem repetir). Exclusão aparece como "excluída/restaurada". */
+export function changedText(changed: string[], snapshot?: { deleted_at?: string | null }) {
+  const names = new Set<string>();
+  for (const k of changed) {
+    if (k === "deleted_at") names.add(!snapshot ? "exclusão" : snapshot.deleted_at ? "restaurada" : "excluída");
+    else if (k !== "deleted_by" && k !== "delete_reason" && k !== "reported_at") names.add(VISIT_FIELD[k] ?? k);
+  }
+  return [...names].join(", ") || "dados da visita";
+}
+
 export const STAGE = {
   pt: { new: "Novo contato", visited: "Visita realizada", negotiating: "Em negociação", analysis: "Em análise", follow_up: "Retorno programado", won: "Venda concretada", lost: "Perdido" },
   es: { new: "Nuevo contacto", visited: "Visita realizada", negotiating: "En negociación", analysis: "En análisis", follow_up: "Retorno programado", won: "Venta concretada", lost: "Perdido" },

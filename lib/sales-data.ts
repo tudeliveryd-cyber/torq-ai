@@ -11,7 +11,8 @@ export async function repData(repId: string) {
     admin.from("sales_products").select("*").order("sort").order("name"),
     admin.from("sales_deals").select("*").eq("rep_id", repId).order("updated_at", { ascending: false }).limit(500),
   ]);
-  return { visits: (visits ?? []) as SalesVisit[], products: (products ?? []) as SalesProduct[], deals: (deals ?? []) as SalesDeal[] };
+  // Visitas excluídas pelo escritório não aparecem para o vendedor (migração 29)
+  return { visits: ((visits ?? []) as SalesVisit[]).filter((v) => !v.deleted_at), products: (products ?? []) as SalesProduct[], deals: (deals ?? []) as SalesDeal[] };
 }
 
 /** Linha do tempo de um cliente: todas as atividades da mesma cadeia (primeira visita e retornos). */

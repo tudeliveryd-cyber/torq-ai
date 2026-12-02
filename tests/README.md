@@ -15,6 +15,7 @@ for f in supabase/migrations/*.sql; do psql -d torq_test -f $f; done
 psql -d torq_test -f tests/db/rls-tests.sql      # dados (12 verificações)
 psql -d torq_test -f tests/db/media-tests.sql    # fotos, gravações e Storage (10 verificações)
 psql -d torq_test -f tests/db/commerce-tests.sql # assinaturas, admin, oficina, suporte, exclusão de conta (39 verificações)
+psql -d torq_test -f tests/db/comercial-agenda-tests.sql # Comercial, migração 29: excluir sem perder, desfazer, visita extra (14 verificações)
 ```
 
 ## 2. Ponta a ponta (`tests/e2e`)
@@ -56,3 +57,7 @@ pelo catálogo de chaves estrangeiras, como o PostgREST. Para a Etapa 5, rode o 
 `NEXT_PUBLIC_SITE_URL=http://localhost:3100 NEXT_PUBLIC_SUPPORT_EMAIL=suporte@exemplo-teste.com`.
 
 Para a Etapa 4, rode o Next.js também com `CRON_SECRET=test-cron-secret SUPABASE_SECRET_KEY=test-service-key`.
+
+
+Comercial, migração 29 (`p35_agenda_segura.py`): excluir com confirmação, restaurar, desfazer, visita extra (escritório e vendedor) e relatório.
+Rode com o Next.js usando `SUPABASE_SECRET_KEY=test-service-key`: `python3 tests/e2e/p35_agenda_segura.py /tmp/fotos` (31 verificações).

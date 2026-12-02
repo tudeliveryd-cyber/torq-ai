@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlarmClock, Briefcase, CalendarCheck, CalendarClock, CalendarPlus, History, Presentation } from "lucide-react";
+import { AlarmClock, Briefcase, CalendarCheck, CalendarClock, CalendarPlus, ClipboardPlus, History, Presentation } from "lucide-react";
 import { isOwnPresentation, presentationHref } from "@/lib/presentations";
 import { Badge } from "@/components/admin/ui";
 import Link from "next/link";
@@ -57,6 +57,10 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
         <Link href={`/v/${token}/nueva`} className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-semibold text-white" data-testid="rep-new-visit">
           <CalendarPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           Nueva visita
+        </Link>
+        <Link href={`/v/${token}/extra`} className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-mist-200 bg-white text-[15px] font-semibold text-graphite" data-testid="rep-new-extra">
+          <ClipboardPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          Registrar visita extra
         </Link>
       </div>
 

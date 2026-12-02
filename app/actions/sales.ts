@@ -112,7 +112,8 @@ export async function saveVisit(_: AdminState, fd: FormData): Promise<AdminState
     instructions: opt(fd, "instructions", 1000), updated_at: new Date().toISOString(),
   };
   if (uuid.safeParse(id).success) {
-    const { data: before } = await supabase.from("sales_visits").select("scheduled_at, rep_id").eq("id", id).single();
+    const { data: before } = await supabase.from("sales_visits").select("*").eq("id", id).single();
+    if (before?.deleted_at) return fail("Esta visita está excluída. Restaure antes de editar.");
     const { error } = await supabase.from("sales_visits").update(row).eq("id", id);
     if (error) return fail("Não foi possível salvar a visita.");
     const { fmtDateTime } = await import("@/lib/sales-labels");
@@ -166,6 +167,70 @@ export async function cancelVisitById(id: string): Promise<AdminState> {
   const fd = new FormData();
   fd.set("id", id);
   return cancelVisit({}, fd);
+}
+
+/* ---------- Excluir, restaurar, desfazer e visita extra (migração 29) ---------- */
+const MIG29 = "Falta rodar a migração 29 no Supabase.";
+const noMig = (e: { code?: string; message?: string } | null) => !!e && (e.code === "42703" || e.code === "PGRST204" || e.code === "42883" || e.code === "PGRST202" || e.code === "42P01");
+
+/**
+ * Exclui a visita da agenda sem apagar: vai para "Excluídas" e pode ser restaurada ou desfeita.
+ * Se já foi realizada, continua no histórico do cliente e no relatório.
+ */
+export async function deleteVisit(id: string, reason?: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(id).success) return fail("Visita inválida.");
+  const { data: v } = await supabase.from("sales_visits").select("*").eq("id", id).maybeSingle();
+  if (!v) return fail("Visita não encontrada.");
+  if (v.deleted_at) return { ok: true, message: "Já estava excluída." };
+  const why = String(reason ?? "").trim().slice(0, 300) || null;
+  const { error } = await supabase.from("sales_visits").update({ deleted_at: new Date().toISOString(), deleted_by: who.slice(0, 120), delete_reason: why }).eq("id", id);
+  if (error) return fail(noMig(error) ? MIG29 : "Não foi possível excluir.");
+  await supabase.from("sales_visit_log").insert({ visit_id: id, actor: "admin", actor_name: who, action: "deleted", detail: why });
+  if (v.deal_id) await supabase.from("sales_deal_log").insert({ deal_id: v.deal_id, visit_id: id, actor: "admin", actor_name: who, detail: ["Visita excluída da agenda", why].filter(Boolean).join(" · ") });
+  refresh();
+  return { ok: true, message: v.status === "done" ? "Excluída da agenda. Como já foi realizada, continua no histórico e no relatório." : "Visita excluída. Você pode restaurar em Excluídas." };
+}
+
+export async function restoreVisit(id: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(id).success) return fail("Visita inválida.");
+  const { data, error } = await supabase.from("sales_visits").update({ deleted_at: null, deleted_by: null, delete_reason: null }).eq("id", id).not("deleted_at", "is", null).select("deal_id");
+  if (error) return fail(noMig(error) ? MIG29 : "Não foi possível restaurar.");
+  if (!data?.length) return { ok: true, message: "Esta visita já estava na agenda." };
+  await supabase.from("sales_visit_log").insert({ visit_id: id, actor: "admin", actor_name: who, action: "restored", detail: null });
+  if (data[0].deal_id) await supabase.from("sales_deal_log").insert({ deal_id: data[0].deal_id, visit_id: id, actor: "admin", actor_name: who, detail: "Visita restaurada na agenda" });
+  refresh();
+  return { ok: true, message: "Visita restaurada na agenda." };
+}
+
+/** Desfaz a última alteração da visita (volta os campos que mudaram). Cada desfazer também fica no histórico. */
+export async function undoVisitChange(id: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(id).success) return fail("Visita inválida.");
+  const { data, error } = await supabase.rpc("sales_visit_undo", { p_visit: id });
+  if (error) return fail(noMig(error) ? MIG29 : "Não foi possível desfazer.");
+  if (!data) return fail("Não há alteração para desfazer.");
+  const r = data as { changed?: string[]; at?: string };
+  const { changedText, fmtDateTime } = await import("@/lib/sales-labels");
+  const changed = Array.isArray(r.changed) ? r.changed : [];
+  const { data: now } = await supabase.from("sales_visits").select("*").eq("id", id).maybeSingle();
+  const where = changed.includes("deleted_at") ? (now?.deleted_at ? " · voltou para Excluídas" : " · voltou para a agenda") : "";
+  const detail = `Desfeita a alteração de ${r.at ? fmtDateTime(r.at, "pt") : "—"}: ${changedText(changed)}${where}`;
+  await supabase.from("sales_visit_log").insert({ visit_id: id, actor: "admin", actor_name: who, action: "undone", detail: detail.slice(0, 2000) });
+  if (now?.deal_id) await supabase.from("sales_deal_log").insert({ deal_id: now.deal_id, visit_id: id, actor: "admin", actor_name: who, detail: detail.slice(0, 2000) });
+  refresh();
+  return { ok: true, message: "Alteração desfeita." };
+}
+
+/** Escritório registra uma visita extra (atendimento feito sem agendamento). */
+export async function saveExtraVisit(_: AdminState, fd: FormData): Promise<AdminState & { visitId?: string }> {
+  const { supabase, name: who } = await requireSales();
+  const { insertExtraVisit } = await import("@/lib/sales-extra");
+  const r = await insertExtraVisit(supabase, fd, String(fd.get("rep_id") ?? ""), { kind: "admin", name: who, lang: "pt" });
+  if ("error" in r) return fail(r.error);
+  refresh();
+  return { ok: true, message: "Visita extra registrada.", visitId: r.id };
 }
 
 /* ---------- Clientes fechados e vencimentos ---------- */
@@ -225,8 +290,25 @@ const periodOk = (p: string) => /^\d{4}-\d{2}-01$/.test(p);
 const monthPt = (period: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${period}T12:00:00Z`)).replace(".", "");
 type Db = Awaited<ReturnType<typeof requireSales>>["supabase"];
 /** Histórico de cobrança (migração 26). Se a tabela ainda não existe, segue sem registrar. */
-async function clientLog(db: Db, clientId: string, who: string | null, action: "blocked" | "unblocked" | "paid" | "unpaid", detail: string | null) {
+async function clientLog(db: Db, clientId: string, who: string | null, action: "blocked" | "unblocked" | "paid" | "unpaid" | "system_blocked" | "system_unblocked" | "system_error", detail: string | null) {
   await db.from("sales_client_log").insert({ client_id: clientId, actor_name: who ? who.slice(0, 120) : null, action, detail: detail ? detail.slice(0, 500) : null });
+}
+
+
+/** Etapa 3: leva o bloqueio/liberação para o sistema do cliente e guarda o resultado (migração 28). */
+async function applyInSystem(db: Db, c: SalesClient, blocked: boolean, who: string | null): Promise<string | null> {
+  const { setBlockedInSystem } = await import("@/lib/connectors/block");
+  const r = await setBlockedInSystem(c, blocked);
+  if (!r) return null;
+  const at = new Date().toISOString();
+  if (r.ok) {
+    await db.from("sales_clients").update({ sync_state: "ok", sync_error: null, sync_at: at, ...(r.linkRef ? { link_ref: r.linkRef } : {}) }).eq("id", c.id);
+    await clientLog(db, c.id, who, blocked ? "system_blocked" : "system_unblocked", blocked ? `Bloqueado no ${r.label}` : `Liberado no ${r.label}`);
+    return null;
+  }
+  await db.from("sales_clients").update({ sync_state: "error", sync_error: r.error.slice(0, 300), sync_at: at }).eq("id", c.id);
+  await clientLog(db, c.id, who, "system_error", r.error);
+  return r.error;
 }
 
 export async function markClientPaid(clientId: string, period: string): Promise<AdminState> {
@@ -246,7 +328,8 @@ export async function markClientPaid(clientId: string, period: string): Promise<
       const { error: e2 } = await supabase.from("sales_clients").update({ blocked_at: null, blocked_by: null, block_reason: null, updated_at: new Date().toISOString() }).eq("id", clientId);
       if (!e2) {
         await clientLog(supabase, clientId, who, "unblocked", "Desbloqueado pelo pagamento");
-        message = "Pago e desbloqueado.";
+        const err = await applyInSystem(supabase, c as SalesClient, false, who);
+        message = err ? `Pago e desbloqueado aqui, mas não no sistema (${err}).` : "Pago e desbloqueado.";
       }
     }
   }
@@ -276,17 +359,34 @@ export async function blockClient(clientId: string): Promise<AdminState> {
   const { error } = await supabase.from("sales_clients").update({ blocked_at: new Date().toISOString(), blocked_by: who ? who.slice(0, 120) : null, block_reason: reason.slice(0, 300), updated_at: new Date().toISOString() }).eq("id", clientId);
   if (error) return fail(error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 26 no Supabase." : "Não foi possível bloquear.");
   await clientLog(supabase, clientId, who, "blocked", reason);
+  const err = await applyInSystem(supabase, c as SalesClient, true, who);
   refresh();
-  return { ok: true, message: "Cliente marcado como bloqueado." };
+  if (err) return fail(`Bloqueado aqui, mas não no sistema: ${err}`);
+  return { ok: true, message: (c as SalesClient).source ? "Cliente bloqueado no sistema." : "Cliente marcado como bloqueado." };
 }
 export async function unblockClient(clientId: string): Promise<AdminState> {
   const { supabase, name: who } = await requireSales();
   if (!uuid.safeParse(clientId).success) return fail("Dados inválidos.");
+  const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
   const { error } = await supabase.from("sales_clients").update({ blocked_at: null, blocked_by: null, block_reason: null, updated_at: new Date().toISOString() }).eq("id", clientId);
   if (error) return fail(error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 26 no Supabase." : "Não foi possível desbloquear.");
   await clientLog(supabase, clientId, who, "unblocked", "Desbloqueado manualmente");
+  const err = await applyInSystem(supabase, c as SalesClient, false, who);
   refresh();
+  if (err) return fail(`Desbloqueado aqui, mas não no sistema: ${err}`);
   return { ok: true, message: "Cliente desbloqueado." };
+}
+
+/** Tenta de novo levar o bloqueio/liberação atual para o sistema do cliente. */
+export async function retryClientSystem(clientId: string): Promise<AdminState> {
+  const { supabase, name: who } = await requireSales();
+  if (!uuid.safeParse(clientId).success) return fail("Dados inválidos.");
+  const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
+  const err = await applyInSystem(supabase, c as SalesClient, !!(c as SalesClient).blocked_at, who);
+  refresh();
+  return err ? fail(err) : { ok: true, message: "Pronto: o sistema do cliente foi atualizado." };
 }
 
 /* ---------- Clientes de todos os sistemas (conectores) ---------- */
@@ -383,8 +483,8 @@ export async function changeDealStage(_: AdminState, fd: FormData): Promise<Admi
   const followAt = fd.get("follow") === "on" ? asuncionInstant(String(fd.get("follow_date") ?? ""), String(fd.get("follow_time") ?? "")) : null;
   if (fd.get("follow") === "on" && !followAt) return fail("Escolha a data e a hora do retorno.");
   if (followAt && new Date(followAt).getTime() < Date.now() - 60e3) return fail("O retorno precisa ser numa data futura.");
-  const { data: openFollow } = await supabase.from("sales_visits").select("id").eq("deal_id", id).eq("status", "scheduled").limit(1);
-  input.hasFollowUp = !!followAt || (openFollow ?? []).length > 0;
+  const { data: openFollow } = await supabase.from("sales_visits").select("*").eq("deal_id", id).eq("status", "scheduled").limit(50);
+  input.hasFollowUp = !!followAt || (openFollow ?? []).some((v: { deleted_at?: string | null }) => !v.deleted_at);
   const install = input.stage === "won" ? parseInstall(fd, "pt") : null;
   if (install && "error" in install) return fail(install.error);
   const actor = { kind: "admin" as const, name, lang: "pt" as const };

@@ -115,3 +115,92 @@ export async function listCentralClients(): Promise<FoundClient[]> {
   }
   return out;
 }
+
+/* ---------- Etapa 3: bloquear e liberar na Central ---------- */
+
+const FS_BASE = "https://firestore.googleapis.com/v1";
+type Raw = { fields?: Record<string, FsValue> };
+const str = (v: string): FsValue => ({ stringValue: v });
+
+async function fsRaw(sa: ServiceAccount, token: string, path: string, init?: { method?: string; body?: unknown; mask?: string[]; readMask?: string[] }) {
+  const q = new URLSearchParams();
+  for (const f of init?.mask ?? []) q.append("updateMask.fieldPaths", f);
+  for (const f of init?.readMask ?? []) q.append("mask.fieldPaths", f);
+  const res = await fetch(`${FS_BASE}/projects/${sa.project_id}/databases/(default)/documents/${path}${q.size ? `?${q}` : ""}`, {
+    method: init?.method ?? "GET",
+    headers: { authorization: `Bearer ${token}`, ...(init?.body ? { "content-type": "application/json" } : {}) },
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+  });
+  if (res.status === 404 && (init?.method ?? "GET") === "GET") return null;
+  if (!res.ok) throw new Error(`Firebase respondeu ${res.status}`);
+  return (await res.json()) as Raw;
+}
+
+/** Mesmo nome de licença que a Central usa (campo lic, ou o nome sem acentos). */
+export function licKeyOf(d: { id: string; lic?: string; name?: string }) {
+  return d.lic || String(d.name || d.id).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || d.id;
+}
+const normName = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * Suspende ou reativa um cliente da Central, do mesmo jeito que o botão Suspender da Central:
+ * status no cadastro (billing), licença do sistema (Agenda, Caixa, Púlpito, Igrejas, Guía) e o catálogo (Vitrix).
+ * Na Guía, a ficha do negócio some (on: false) e volta ao liberar — só se foi o Comercial que tirou.
+ * Marca stSrc/stAt (e cmOff/cmAt na Guía) para a Central não desfazer.
+ */
+export async function setCentralBlocked(externalId: string, blocked: boolean, linkRef: string | null): Promise<{ linkRef: string | null }> {
+  const sa = serviceAccount();
+  if (!sa) throw new Error("Falta a chave do Firebase na Vercel");
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(externalId)) throw new Error("Id do cliente na Central inválido");
+  const token = await accessToken(sa);
+  const doc = await fsRaw(sa, token, `billing/${externalId}`);
+  if (!doc) throw new Error("Cliente não encontrado na Central");
+  const d = fromFields(doc.fields ?? {}) as { sys?: string; name?: string; lic?: string };
+  const sys = d.sys || "catalogo";
+  const now = new Date().toISOString();
+  await fsRaw(sa, token, `billing/${externalId}`, {
+    method: "PATCH", mask: ["status", "stSrc", "stAt"],
+    body: { fields: { status: str(blocked ? "suspenso" : "ativo"), stSrc: str("comercial"), stAt: str(now) } },
+  });
+  if (sys === "catalogo") {
+    const shop = await fsRaw(sa, token, `shops/${externalId}`, { readMask: ["status"] });
+    if (shop) await fsRaw(sa, token, `shops/${externalId}`, { method: "PATCH", mask: ["status"], body: { fields: { status: str(blocked ? "suspenso" : "ativo") } } });
+  } else {
+    const key = licKeyOf({ id: externalId, lic: d.lic, name: d.name });
+    await fsRaw(sa, token, `licencias/${key}`, {
+      method: "PATCH", mask: ["status", "updated", "name", "sys"],
+      body: { fields: { status: str(blocked ? "suspenso" : "activo"), updated: str(now), name: str(String(d.name ?? "")), sys: str(sys) } },
+    });
+  }
+  let ref = linkRef;
+  if (sys === "guia") ref = await setGuiaListing(sa, token, String(d.name ?? ""), blocked, linkRef, now);
+  return { linkRef: ref };
+}
+
+/** Tira (ou devolve) a ficha do negócio da Guía. Acha a ficha pelo id guardado ou pelo nome. */
+async function setGuiaListing(sa: ServiceAccount, token: string, name: string, blocked: boolean, linkRef: string | null, now: string) {
+  const site = await fsRaw(sa, token, "platform/sitio", { readMask: ["gdir"] });
+  const list = ((site?.fields?.gdir as { arrayValue?: { values?: { mapValue?: Raw }[] } } | undefined)?.arrayValue?.values) ?? [];
+  const idOf = (e: { mapValue?: Raw }) => String((e.mapValue?.fields?.id as { stringValue?: string } | undefined)?.stringValue ?? "");
+  const nameOf = (e: { mapValue?: Raw }) => String((e.mapValue?.fields?.n as { stringValue?: string } | undefined)?.stringValue ?? "");
+  let idx = linkRef ? list.findIndex((e) => idOf(e) === linkRef) : -1;
+  if (idx < 0) {
+    const hits = list.map((e, i) => [i, e] as const).filter(([, e]) => normName(nameOf(e)) === normName(name));
+    if (hits.length !== 1) throw new Error(hits.length ? "Achei mais de uma ficha com esse nome na Guía" : "Não achei a ficha desse negócio na Guía (o nome precisa ser igual)");
+    idx = hits[0][0];
+  }
+  const f = (list[idx].mapValue ??= {}).fields ??= {};
+  if (blocked) {
+    if ((f.on as { booleanValue?: boolean } | undefined)?.booleanValue === false && !(f.cmOff as { booleanValue?: boolean } | undefined)?.booleanValue) return idOf(list[idx]); // já estava fora por outro motivo
+    f.on = { booleanValue: false };
+    f.cmOff = { booleanValue: true };
+  } else {
+    if (!(f.cmOff as { booleanValue?: boolean } | undefined)?.booleanValue) return idOf(list[idx]); // não foi o Comercial que tirou: não mexe
+    f.on = { booleanValue: true };
+    f.cmOff = { booleanValue: false };
+  }
+  f.cmAt = str(now);
+  await fsRaw(sa, token, "platform/sitio", { method: "PATCH", mask: ["gdir"], body: { fields: { gdir: { arrayValue: { values: list } } } } });
+  return idOf(list[idx]);
+}

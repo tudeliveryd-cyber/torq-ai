@@ -13,7 +13,19 @@ export interface SalesVisit {
   status: "scheduled" | "done" | "not_done" | "canceled"; interest: "high" | "medium" | "low" | "none" | null; result_notes: string | null;
   reported_at: string | null; created_at: string; updated_at: string;
   deal_id: string | null; did_demo: boolean; sent_proposal: boolean;
+  // Migração 29: excluída (vai para "Excluídas", pode voltar), visita extra (sem agendamento) e valor.
+  // Podem faltar se a migração ainda não foi rodada.
+  deleted_at?: string | null; deleted_by?: string | null; delete_reason?: string | null; unscheduled?: boolean | null; amount?: number | null;
 }
+export interface SalesVisitVersion { id: number; visit_id: string; snapshot: Partial<SalesVisit>; changed: string[]; by_undo: boolean; undone_at: string | null; created_at: string }
+
+/** Visita que aparece na agenda (não foi excluída). */
+export const isAlive = (v: Pick<SalesVisit, "deleted_at">) => !v.deleted_at;
+/**
+ * Conta como atendimento feito: realizada (agendada ou extra). Uma visita realizada continua contando
+ * no relatório e no histórico mesmo que tenha sido excluída da agenda.
+ */
+export const isAttended = (v: Pick<SalesVisit, "status">) => v.status === "done";
 export interface SalesLog { id: number; visit_id: string; actor: "admin" | "rep"; actor_name: string | null; action: string; detail: string | null; created_at: string }
 
 /** Tipos de atividade aceitos nos formulários. */
@@ -38,8 +50,10 @@ export interface SalesClient {
   grace_days?: number | null; external_id?: string | null; blocked_at?: string | null; blocked_by?: string | null; block_reason?: string | null;
   // Migração 27 (conectores): sistema de origem, data de cadastro lá, primeiro vencimento e "falta confirmar o valor".
   source?: string | null; registered_at?: string | null; first_due?: string | null; needs_review?: boolean | null;
+  // Migração 28: resultado do último bloqueio/liberação no sistema do cliente.
+  link_ref?: string | null; sync_state?: "ok" | "error" | null; sync_error?: string | null; sync_at?: string | null;
 }
-export interface SalesClientLog { id: number; client_id: string; actor_name: string | null; action: "blocked" | "unblocked" | "paid" | "unpaid"; detail: string | null; created_at: string }
+export interface SalesClientLog { id: number; client_id: string; actor_name: string | null; action: "blocked" | "unblocked" | "paid" | "unpaid" | "system_blocked" | "system_unblocked" | "system_error"; detail: string | null; created_at: string }
 export interface SalesPayment { id: number; client_id: string; period: string; amount: number; paid_at: string; note: string | null }
 
 /** Data de vencimento de um mês (dia ajustado para o último dia quando o mês é mais curto). */
