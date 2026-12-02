@@ -11,7 +11,7 @@ import type { Connector, FoundClient } from "./types";
 
 const SYS_TO_CONNECTOR: Record<string, Connector> = { catalogo: "vitrix", guia: "guia", agenda: "agenda", caja: "caixa", pulpito: "pulpito", iglesia: "igreja", otro: "outro" };
 
-interface ServiceAccount { project_id: string; client_email: string; private_key: string }
+export interface ServiceAccount { project_id: string; client_email: string; private_key: string }
 /** "ok", "missing" (não está na Vercel) ou "invalid" (está, mas o texto não é a chave inteira). */
 export function serviceAccountState(): "ok" | "missing" | "invalid" {
   if (!(process.env.FIREBASE_SERVICE_ACCOUNT ?? "").trim()) return "missing";
@@ -31,12 +31,14 @@ export function serviceAccount(): ServiceAccount | null {
 }
 
 const b64url = (v: string | Buffer) => Buffer.from(v).toString("base64url");
-let cached: { token: string; exp: number } | null = null;
-async function accessToken(sa: ServiceAccount) {
+const cachedBy = new Map<string, { token: string; exp: number }>();
+/** Token da conta de serviço (Firestore por padrão; "cloud-platform" para criar o login do Vitrix). */
+export async function accessToken(sa: ServiceAccount, scope = "https://www.googleapis.com/auth/datastore") {
+  const cached = cachedBy.get(scope);
   if (cached && cached.exp > Date.now() + 60_000) return cached.token;
   const now = Math.floor(Date.now() / 1000);
   const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const body = b64url(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/datastore", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }));
+  const body = b64url(JSON.stringify({ iss: sa.client_email, scope, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }));
   const sig = createSign("RSA-SHA256").update(`${head}.${body}`).sign(sa.private_key.replace(/\\n/g, "\n"));
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -46,12 +48,12 @@ async function accessToken(sa: ServiceAccount) {
   });
   if (!res.ok) throw new Error(`Firebase recusou a chave (${res.status})`);
   const j = (await res.json()) as { access_token: string; expires_in: number };
-  cached = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
+  cachedBy.set(scope, { token: j.access_token, exp: Date.now() + j.expires_in * 1000 });
   return j.access_token;
 }
 
 /** Valor tipado do Firestore → valor JS comum. */
-type FsValue = Record<string, unknown>;
+export type FsValue = Record<string, unknown>;
 export function fromFs(v: FsValue | undefined): unknown {
   if (!v) return null;
   if ("stringValue" in v) return v.stringValue;
@@ -64,7 +66,7 @@ export function fromFs(v: FsValue | undefined): unknown {
   if ("mapValue" in v) return fromFields(((v.mapValue as { fields?: Record<string, FsValue> }).fields) ?? {});
   return null;
 }
-const fromFields = (f: Record<string, FsValue>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, fromFs(v)]));
+export const fromFields = (f: Record<string, FsValue>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, fromFs(v)]));
 
 async function fsGet(sa: ServiceAccount, token: string, path: string) {
   const res = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/${path}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
@@ -122,8 +124,9 @@ const FS_BASE = "https://firestore.googleapis.com/v1";
 type Raw = { fields?: Record<string, FsValue> };
 const str = (v: string): FsValue => ({ stringValue: v });
 
-async function fsRaw(sa: ServiceAccount, token: string, path: string, init?: { method?: string; body?: unknown; mask?: string[]; readMask?: string[] }) {
+export async function fsRaw(sa: ServiceAccount, token: string, path: string, init?: { method?: string; body?: unknown; mask?: string[]; readMask?: string[]; mustNotExist?: boolean }) {
   const q = new URLSearchParams();
+  if (init?.mustNotExist) q.append("currentDocument.exists", "false");
   for (const f of init?.mask ?? []) q.append("updateMask.fieldPaths", f);
   for (const f of init?.readMask ?? []) q.append("mask.fieldPaths", f);
   const res = await fetch(`${FS_BASE}/projects/${sa.project_id}/databases/(default)/documents/${path}${q.size ? `?${q}` : ""}`, {
