@@ -25,11 +25,15 @@ export async function saveRep(_: AdminState, fd: FormData): Promise<AdminState> 
   const id = String(fd.get("id") ?? "");
   const name = String(fd.get("name") ?? "").trim();
   if (name.length < 2) return fail("Informe o nome do vendedor.");
-  const row = { name: name.slice(0, 120), phone: opt(fd, "phone", 30), notes: opt(fd, "notes", 500), active: fd.get("active") !== "off", updated_at: new Date().toISOString() };
+  const row: Record<string, unknown> = { name: name.slice(0, 120), phone: opt(fd, "phone", 30), notes: opt(fd, "notes", 500), active: fd.get("active") !== "off", updated_at: new Date().toISOString() };
+  // Migração 36: dono ou sócio (só manda o campo quando o formulário tem a opção)
+  // (vendedor comum não manda o campo, para continuar funcionando antes da migração)
+  if (fd.get("role") === "owner") row.is_owner = true;
+  else if (fd.get("was_owner") === "1") row.is_owner = false;
   const { error } = uuid.safeParse(id).success
     ? await supabase.from("sales_reps").update(row).eq("id", id)
     : await supabase.from("sales_reps").insert(row);
-  if (error) return fail(error.code === "42P01" ? "Falta rodar a migração 24 no Supabase." : "Não foi possível salvar o vendedor.");
+  if (error) return fail(error.code === "42P01" ? "Falta rodar a migração 24 no Supabase." : error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 36 no Supabase para marcar o dono." : "Não foi possível salvar o vendedor.");
   refresh();
   return { ok: true, message: "Vendedor salvo." };
 }
@@ -43,12 +47,14 @@ export async function issueRepLink(_: AdminState, fd: FormData): Promise<AdminSt
   const { newRepToken } = await import("@/lib/sales");
   const { raw, hash } = newRepToken();
   const expires = new Date(Date.now() + days * 864e5).toISOString();
-  const { data, error } = await supabase.from("sales_reps").update({ token_hash: hash, token_expires_at: expires, active: true, updated_at: new Date().toISOString() }).eq("id", id).select("name").single();
+  const { data, error } = await supabase.from("sales_reps").update({ token_hash: hash, token_expires_at: expires, active: true, updated_at: new Date().toISOString() }).eq("id", id).select("*").single();
   if (error || !data) return fail("Não foi possível gerar o link.");
   const { publicOrigin } = await import("@/lib/origin");
   const link = `${await publicOrigin()}/v/${raw}`;
   const first = String(data.name).split(/\s+/)[0];
-  const waText = `Hola ${first}, bienvenido al equipo comercial de Araújo Tech Sistemas.\n\nEsta es tu agenda de visitas:\n${link}\n\nAhí vas a ver tus visitas del día con dirección y mapa, las presentaciones de cada sistema para mostrar al cliente y dónde registrar cómo te fue.\n\nAbrilo y guardalo en la pantalla de inicio (Compartir › Agregar a inicio). El enlace es personal: no lo compartas.`;
+  const waText = data.is_owner
+    ? `Seu link de dono do Painel Araújo Tech:\n${link}\n\nAí você registra suas visitas, reuniões, ligações, vendas e pedidos de sistema personalizado, sem precisar entrar no Painel. Abra e salve na tela de início (Compartilhar › Adicionar à Tela de Início). O link é pessoal: não compartilhe.`
+    : `Hola ${first}, bienvenido al equipo comercial de Araújo Tech Sistemas.\n\nEsta es tu agenda de visitas:\n${link}\n\nAhí vas a ver tus visitas del día con dirección y mapa, las presentaciones de cada sistema para mostrar al cliente y dónde registrar cómo te fue.\n\nAbrilo y guardalo en la pantalla de inicio (Compartir › Agregar a inicio). El enlace es personal: no lo compartas.`;
   refresh();
   return { ok: true, message: `Link gerado. Vale por ${days} dias.`, link, waText };
 }
