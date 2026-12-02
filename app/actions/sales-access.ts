@@ -76,12 +76,14 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
     else prod = (await supabase.from("sales_products").insert({ name: "TORQ AI", connector: "torq", active: false, sort: 90 }).select("id").single()).data;
   }
   const { data: plan } = await supabase.from("plans").select("name").eq("id", d.plan).maybeSingle();
-  const { error: cErr } = await supabase.from("sales_clients").insert({
+  const paidNow = closingPaid(fd);
+  const { data: newC, error: cErr } = await supabase.from("sales_clients").insert({
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null,
     product_id: prod?.id ?? null, plan: plan?.name ?? d.plan, amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)),
-    first_due: d.first_due, source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
+    first_due: d.first_due, ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
     notes: `Acesso criado no Painel por ${who}`,
-  });
+  }).select("id").single();
+  if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
   if (cErr) res.notes.push("A conta foi criada, mas não entrou na lista do Painel: clique em Buscar agora.");
   revalidatePath("/comercial/clientes");
 
@@ -136,24 +138,27 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
   const row = {
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null, product_id: productId,
     amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)), first_due: d.first_due, needs_review: false, status: "active",
+    ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}),
   };
 
+  const paidNow = closingPaid(fd);
   const { serviceAccountState } = await import("@/lib/connectors/central");
   if (serviceAccountState() === "ok") {
     const { createCentralClient } = await import("@/lib/connectors/central-create");
     let made: Awaited<ReturnType<typeof createCentralClient>>;
     try {
       made = await createCentralClient({
-        sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, ramo: d.ramo, guiaCat: d.guia_cat,
+        sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, paidNow, ramo: d.ramo, guiaCat: d.guia_cat,
         planId: d.plan_id ?? null, guia: system === "guia" ? guiaFromForm(fd) : null, vitrixOpts: system === "vitrix" ? vitrixFromForm(fd) : null,
       });
     } catch (e) {
       return fail(`Não deu para criar na Central: ${e instanceof Error ? e.message : "erro desconhecido"}. Nada foi cobrado; tente de novo.`);
     }
-    const { error } = await supabase.from("sales_clients").insert({
+    const { data: newC, error } = await supabase.from("sales_clients").insert({
       ...row, plan: made.planName, source: system, external_id: made.externalId, link_ref: made.linkRef, registered_at: new Date().toISOString(),
       notes: `Acesso criado no Painel por ${who}`,
-    });
+    }).select("id").single();
+    if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
     revalidatePath("/comercial/clientes");
     const warn = error ? " Ele já está na Central, mas não entrou na lista do Painel: toque em Buscar agora." : "";
     if (made.vitrix) {
@@ -170,8 +175,9 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     return { ok: true, message: `${d.business} criado no ${label} e no Painel, com vencimento em ${d.first_due.split("-").reverse().join("/")}.${system === "guia" ? " A ficha já aparece na Guía." : ""}${warn}`, waText, waPhone: d.phone };
   }
 
-  const { error } = await supabase.from("sales_clients").insert({ ...row, notes: `Acesso pedido no Painel por ${who}: concluir na Central` });
+  const { data: newC, error } = await supabase.from("sales_clients").insert({ ...row, notes: `Acesso pedido no Painel por ${who}: concluir na Central` }).select("id").single();
   if (error) return fail("Não foi possível salvar o cliente no painel.");
+  if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
   revalidatePath("/comercial/clientes");
   const trial = Math.max(0, Math.round((Date.parse(`${d.first_due}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000));
   const q = new URLSearchParams({ novo: "1", sys: CENTRAL_SYS[system], name: d.business, ...(d.phone ? { wa: d.phone } : {}), ...(d.city ? { city: d.city } : {}), ...(d.owner ? { contact: d.owner } : {}), ...(d.amount ? { lp: String(d.amount) } : {}), ...(trial ? { trial: String(trial) } : {}) });
@@ -209,4 +215,29 @@ export async function uploadGuiaImage(kind: "lh" | "pc" | "gl", dataUrl: string)
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Não deu para subir a imagem." };
   }
+}
+
+/** Valor cobrado no fechamento (modo "Cobrei hoje"), ou 0. */
+function closingExtra(fd: FormData) {
+  if (fd.get("bill_mode") !== "paid") return 0;
+  const v = Number(String(fd.get("first_extra") ?? "").replace(/[^\d-]/g, ""));
+  return Number.isFinite(v) && Math.abs(v) <= 1e9 ? Math.round(v) : 0;
+}
+function closingPaid(fd: FormData) {
+  if (fd.get("bill_mode") !== "paid") return 0;
+  const v = Number(String(fd.get("paid_now") ?? "").replace(/\D/g, ""));
+  return Number.isFinite(v) && v > 0 && v <= 1e10 ? Math.round(v) : 0;
+}
+
+/**
+ * Registra o que o cliente pagou no fechamento. Fica no mês anterior ao 1º vencimento
+ * (a conta do "em aberto" começa no 1º vencimento), então conta como recebido hoje e entra na comissão.
+ */
+async function recordClosingPayment(supabase: Sb, clientId: string, firstDue: string, amount: number, who: string) {
+  const d = new Date(`${firstDue.slice(0, 7)}-01T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - 1);
+  const period = d.toISOString().slice(0, 10);
+  const fmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(`${firstDue}T12:00:00Z`));
+  await supabase.from("sales_client_payments").insert({ client_id: clientId, period, amount, note: `Mensalidade cobrada no fechamento (1º vencimento ${fmt})` });
+  await supabase.from("sales_client_log").insert({ client_id: clientId, actor_name: who, action: "paid", detail: `Fechamento · Gs. ${amount.toLocaleString("es-PY")} · 1º vencimento ${fmt}` });
 }

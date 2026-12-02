@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSales } from "@/lib/sales-auth";
 import type { AdminState } from "@/app/actions/admin";
-import { billingStatus, chargeStage, todayAsuncion, type SalesClient } from "@/lib/sales";
+import { amountFor, billingStatus, chargeStage, todayAsuncion, type SalesClient } from "@/lib/sales";
 
 /* Agenda comercial — ações do administrador (tabelas com acesso só de admin). */
 
@@ -269,6 +269,12 @@ export async function saveClient(_: AdminState, fd: FormData): Promise<AdminStat
     extra.first_due = fdue || null;
     extra.needs_review = false;
   }
+  // Migração 32: valor a mais (ou a menos) no 1º vencimento
+  if (fd.has("first_extra")) {
+    const fx = Number(String(fd.get("first_extra") ?? "").replace(/[^\d-]/g, "") || 0);
+    if (!Number.isFinite(fx) || Math.abs(fx) > 1e9) return fail("Valor a mais no 1º vencimento inválido.");
+    extra.first_extra = Math.round(fx);
+  }
   if (id) {
     if (!uuid.safeParse(id).success) return fail("Cliente inválido.");
     let { error } = await supabase.from("sales_clients").update({ ...row, ...extra }).eq("id", id);
@@ -316,9 +322,10 @@ export async function markClientPaid(clientId: string, period: string): Promise<
   if (!uuid.safeParse(clientId).success || !periodOk(period)) return fail("Dados inválidos.");
   const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
   if (!c) return fail("Cliente não encontrado.");
-  const { error } = await supabase.from("sales_client_payments").insert({ client_id: clientId, period, amount: c.amount });
+  const due = amountFor(c as SalesClient, period);
+  const { error } = await supabase.from("sales_client_payments").insert({ client_id: clientId, period, amount: due });
   if (error && error.code !== "23505") return fail("Não foi possível marcar.");
-  await clientLog(supabase, clientId, who, "paid", `${monthPt(period)} · Gs. ${Number(c.amount).toLocaleString("es-PY")}`);
+  await clientLog(supabase, clientId, who, "paid", `${monthPt(period)} · Gs. ${due.toLocaleString("es-PY")}`);
   // Estava bloqueado e, com este pagamento, saiu do "para bloquear": desbloqueia na hora.
   let message = "Marcado como pago.";
   if ((c as SalesClient).blocked_at) {
