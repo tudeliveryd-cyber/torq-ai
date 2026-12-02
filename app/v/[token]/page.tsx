@@ -9,23 +9,26 @@ import { repFromToken, todayAsuncion, asuncionParts } from "@/lib/sales";
 import { chainDates, chainOf, repData } from "@/lib/sales-data";
 import { STAGE, fmtDateShort, fmtDateTime, fmtDayLong, fmtGs, stageTone } from "@/lib/sales-labels";
 import { STAGES } from "@/lib/sales";
+import { repLang, tr } from "@/lib/rep-lang";
 
 export const dynamic = "force-dynamic";
 
 const TABS = [
-  ["hoy", "Hoy", CalendarCheck],
-  ["proximas", "Próximas", CalendarClock],
-  ["negocios", "Negocios", Briefcase],
-  ["historial", "Historial", History],
+  ["hoy", "Hoy", "Hoje", CalendarCheck],
+  ["proximas", "Próximas", "Próximas", CalendarClock],
+  ["negocios", "Negocios", "Negócios", Briefcase],
+  ["historial", "Historial", "Histórico", History],
 ] as const;
 
 export default async function RepAgenda({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { token } = await params;
   const tab = ((await searchParams).tab ?? "hoy") as (typeof TABS)[number][0];
+  const lang = await repLang();
+  const t = tr(lang);
   const rep = await repFromToken(token);
-  if (!rep) return <RepInvalid />;
+  if (!rep) return <RepInvalid lang={lang} />;
   const data = await repData(rep.id);
-  if (!data) return <RepInvalid />;
+  if (!data) return <RepInvalid lang={lang} />;
   const { visits } = data;
   const today = todayAsuncion();
   const now = Date.now();
@@ -38,7 +41,7 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
   const mins = nextOne ? Math.round((new Date(nextOne.scheduled_at).getTime() - now) / 60000) : null;
   const lastOf = (v: (typeof visits)[number]) => {
     const { last } = chainDates(chainOf(v, visits));
-    return last ? fmtDateShort(last, "es") : null;
+    return last ? fmtDateShort(last, lang) : null;
   };
   const counts = { hoy: todayList.length + overdue.filter((v) => asuncionParts(v.scheduled_at).date < today).length, proximas: upcoming.length, historial: history.length, negocios: data.deals.filter((d) => d.stage !== "won" && d.stage !== "lost").length };
 
@@ -52,15 +55,15 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-[13px] text-graphite-500">{fmtDayLong(new Date().toISOString(), "es")}</p>
-        <h1 className="h-display mt-0.5 text-[24px]">Hola, {rep.name.split(/\s+/)[0]}{rep.is_owner && <span className="ml-2 align-middle rounded-md bg-[#0B0414] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FFC21A]" data-testid="rep-owner-badge">Dueño</span>}</h1>
+        <p className="text-[13px] text-graphite-500">{fmtDayLong(new Date().toISOString(), lang)}</p>
+        <h1 className="h-display mt-0.5 text-[24px]">{t("Hola", "Olá")}, {rep.name.split(/\s+/)[0]}{rep.is_owner && <span className="ml-2 align-middle rounded-md bg-[#0B0414] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FFC21A]" data-testid="rep-owner-badge">{t("Dueño", "Dono")}</span>}</h1>
         <Link href={`/v/${token}/nueva`} className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-semibold text-white" data-testid="rep-new-visit">
           <CalendarPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          Nueva visita
+          {t("Nueva visita", "Nova visita")}
         </Link>
         <Link href={`/v/${token}/extra`} className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-mist-200 bg-white text-[15px] font-semibold text-graphite" data-testid="rep-new-extra">
           <ClipboardPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          Registrar visita extra
+          {t("Registrar visita extra", "Registrar visita extra")}
         </Link>
       </div>
 
@@ -69,25 +72,25 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
         {overdue.length > 0 && (
           <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[14px] text-red-900">
             <AlarmClock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>{overdue.length === 1 ? "Tiene 1 actividad atrasada." : `Tiene ${overdue.length} actividades atrasadas.`} Registre cómo fue o reprograme.</span>
+            <span>{overdue.length === 1 ? t("Tiene 1 actividad atrasada.", "Você tem 1 atividade atrasada.") : t(`Tiene ${overdue.length} actividades atrasadas.`, `Você tem ${overdue.length} atividades atrasadas.`)} {t("Registre cómo fue o reprograme.", "Registre como foi ou reagende.")}</span>
           </div>
         )}
         {nextOne && mins !== null && (
           <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[14px] text-amber-900">
             <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>
-              Próxima: <b>{nextOne.business_name}</b> {mins <= 0 ? "ahora" : mins < 60 ? `en ${mins} min` : `a las ${asuncionParts(nextOne.scheduled_at).time}`}.
+              {t("Próxima", "Próxima")}: <b>{nextOne.business_name}</b> {mins <= 0 ? t("ahora", "agora") : mins < 60 ? t(`en ${mins} min`, `em ${mins} min`) : t(`a las ${asuncionParts(nextOne.scheduled_at).time}`, `às ${asuncionParts(nextOne.scheduled_at).time}`)}.
             </span>
           </div>
         )}
-        {!overdue.length && !nextOne && <p className="rounded-2xl border border-mist-200 bg-white px-4 py-3 text-[14px] text-graphite-600">No tiene más actividades para hoy.</p>}
+        {!overdue.length && !nextOne && <p className="rounded-2xl border border-mist-200 bg-white px-4 py-3 text-[14px] text-graphite-600">{t("No tiene más actividades para hoy.", "Não tem mais atividades para hoje.")}</p>}
       </div>
 
       {(() => {
         const decks = data.products.filter((p) => p.active && presentationHref(p));
         return decks.length ? (
           <section className="rounded-2xl border border-mist-200 bg-white p-4" data-testid="rep-presentations">
-            <h2 className="text-[13px] font-semibold text-graphite-600">Presentaciones para el cliente</h2>
+            <h2 className="text-[13px] font-semibold text-graphite-600">{t("Presentaciones para el cliente", "Apresentações para o cliente")}</h2>
             <div className="mt-2.5 grid gap-2">
               {decks.map((p) => (
                 <a key={p.id} href={presentationHref(p, `/v/${token}`)!} {...(isOwnPresentation(presentationHref(p)!) ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="flex min-h-[48px] items-center gap-3 rounded-xl border border-mist-200 px-4 text-[15px] font-semibold">
@@ -101,14 +104,14 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
       })()}
 
       <nav className="grid grid-cols-4 gap-1 rounded-xl bg-mist-200/70 p-1" aria-label="Agenda">
-        {TABS.map(([k, label]) => (
+        {TABS.map(([k, es, pt]) => (
           <Link
             key={k}
             href={`/v/${token}?tab=${k}`}
             className={clsx("flex min-h-[44px] items-center justify-center gap-1 rounded-lg text-[13px] font-semibold", tab === k ? "bg-white text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)]" : "text-graphite-600")}
             data-testid={`rep-tab-${k}`}
           >
-            {label}
+            {t(es, pt)}
             <span className="tabular-nums text-graphite-500">{counts[k]}</span>
           </Link>
         ))}
@@ -117,23 +120,23 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
       {tab === "hoy" && (
         <section className="space-y-2.5">
           {overdue.filter((v) => asuncionParts(v.scheduled_at).date < today).map((v) => (
-            <RepVisitCard key={v.id} v={v} token={token} overdue last={lastOf(v)} showDate={fmtDateShort(v.scheduled_at, "es").slice(0, 5)} />
+            <RepVisitCard key={v.id} lang={lang} v={v} token={token} overdue last={lastOf(v)} showDate={fmtDateShort(v.scheduled_at, lang).slice(0, 5)} />
           ))}
           {todayList.map((v) => (
-            <RepVisitCard key={v.id} v={v} token={token} overdue={overdue.includes(v)} last={lastOf(v)} />
+            <RepVisitCard key={v.id} lang={lang} v={v} token={token} overdue={overdue.includes(v)} last={lastOf(v)} />
           ))}
-          {!todayList.length && !overdue.length && <Empty text="Nada agendado para hoy." />}
+          {!todayList.length && !overdue.length && <Empty text={t("Nada agendado para hoy.", "Nada agendado para hoje.")} />}
         </section>
       )}
       {tab === "proximas" && (
         <section className="space-y-5">
           {[...byDay.entries()].map(([d, list]) => (
             <div key={d} className="space-y-2.5">
-              <h2 className="text-[13px] font-semibold text-graphite-600">{fmtDayLong(`${d}T12:00:00-03:00`, "es")}</h2>
-              {list.map((v) => <RepVisitCard key={v.id} v={v} token={token} last={lastOf(v)} />)}
+              <h2 className="text-[13px] font-semibold text-graphite-600">{fmtDayLong(`${d}T12:00:00-03:00`, lang)}</h2>
+              {list.map((v) => <RepVisitCard key={v.id} lang={lang} v={v} token={token} last={lastOf(v)} />)}
             </div>
           ))}
-          {!upcoming.length && <Empty text="No hay actividades en los próximos días." />}
+          {!upcoming.length && <Empty text={t("No hay actividades en los próximos días.", "Não há atividades nos próximos dias.")} />}
         </section>
       )}
       {tab === "negocios" && (
@@ -143,7 +146,7 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
             if (!list.length) return null;
             return (
               <div key={st} className="space-y-2.5">
-                <h2 className="text-[13px] font-semibold text-graphite-600">{STAGE.es[st]} <span className="tabular-nums text-graphite-500">{list.length}</span></h2>
+                <h2 className="text-[13px] font-semibold text-graphite-600">{STAGE[lang][st]} <span className="tabular-nums text-graphite-500">{list.length}</span></h2>
                 {list.map((d) => {
                   const dv = visits.filter((x) => x.deal_id === d.id);
                   const nxt = dv.find((x) => x.status === "scheduled");
@@ -152,10 +155,10 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
                     <Link key={d.id} href={target ? `/v/${token}/${target.id}` : `/v/${token}`} className="block rounded-2xl border border-mist-200 bg-white p-4">
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-semibold">{d.business_name}</p>
-                        <Badge tone={stageTone(d.stage)}>{STAGE.es[d.stage]}</Badge>
+                        <Badge tone={stageTone(d.stage)}>{STAGE[lang][d.stage]}</Badge>
                       </div>
                       <p className="mt-1 text-[13px] text-graphite-600">
-                        {d.stage === "won" ? `Cerrado ${d.won_at ? fmtDateShort(d.won_at, "es") : ""}${d.won_amount ? ` · ${fmtGs(d.won_amount)}` : ""}` : d.stage === "lost" ? `Motivo: ${d.lost_reason ?? "—"}` : nxt ? `Próximo contacto: ${fmtDateTime(nxt.scheduled_at, "es")}` : "Sin próximo contacto"}
+                        {d.stage === "won" ? `${t("Cerrado", "Fechado")} ${d.won_at ? fmtDateShort(d.won_at, lang) : ""}${d.won_amount ? ` · ${fmtGs(d.won_amount)}` : ""}` : d.stage === "lost" ? `Motivo: ${d.lost_reason ?? "—"}` : nxt ? `${t("Próximo contacto", "Próximo contato")}: ${fmtDateTime(nxt.scheduled_at, lang)}` : t("Sin próximo contacto", "Sem próximo contato")}
                       </p>
                     </Link>
                   );
@@ -163,13 +166,13 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
               </div>
             );
           })}
-          {!data.deals.length && <Empty text="Todavía no tiene negocios asignados." />}
+          {!data.deals.length && <Empty text={t("Todavía no tiene negocios asignados.", "Ainda não tem negócios atribuídos.")} />}
         </section>
       )}
       {tab === "historial" && (
         <section className="space-y-2.5">
-          {history.map((v) => <RepVisitCard key={v.id} v={v} token={token} showDate={fmtDateShort(v.scheduled_at, "es").slice(0, 5)} />)}
-          {!history.length && <Empty text="Todavía no hay visitas registradas." />}
+          {history.map((v) => <RepVisitCard key={v.id} lang={lang} v={v} token={token} showDate={fmtDateShort(v.scheduled_at, lang).slice(0, 5)} />)}
+          {!history.length && <Empty text={t("Todavía no hay visitas registradas.", "Ainda não há visitas registradas.")} />}
         </section>
       )}
     </div>

@@ -141,6 +141,9 @@ export default async function CustomRequests({ searchParams }: { searchParams: P
                           <ul className="space-y-1.5">{r.ai_report.modules.map((m, k) => <li key={k}><b>{m.name}:</b> {m.description}</li>)}</ul>
                         </Section>
                       )}
+                      {r.ai_report.quote_items?.some((i) => i.hours) && (
+                        <p className="rounded-md bg-white px-2.5 py-1.5 text-[13px]" data-testid="custom-report-hours">Estimativa da IA: cerca de <b>{r.ai_report.quote_items.reduce((t, i) => t + (i.hours ?? 0), 0)} horas</b> de trabalho.</p>
+                      )}
                       {r.ai_report.screens?.length > 0 && <Section title="Telas"><Bullets items={r.ai_report.screens} /></Section>}
                       {r.ai_report.integrations?.length > 0 && <Section title="Integrações"><Bullets items={r.ai_report.integrations} /></Section>}
                       {r.ai_report.open_questions?.length > 0 && <Section title="Perguntar ao cliente"><Bullets items={r.ai_report.open_questions} /></Section>}

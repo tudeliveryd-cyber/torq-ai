@@ -101,7 +101,7 @@ http
           integrations: ["[TESTE] WhatsApp"],
           open_questions: ["[TESTE] Quantos usuários?"],
           complexity: "medium",
-          quote_items: [{ title: "Módulo de turnos", description: "Agenda con recordatorio por WhatsApp" }, { title: "Control de stock", description: "Repuestos y alertas de mínimo" }],
+          quote_items: [{ title: "Módulo de turnos", description: "Agenda con recordatorio por WhatsApp", hours: 40 }, { title: "Control de stock", description: "Repuestos y alertas de mínimo", hours: 24 }],
         });
         res.writeHead(200, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ id: "resp_test", object: "response", status: "completed", model: json.model, output: [{ type: "message", id: "msg_test", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] }] }));

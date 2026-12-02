@@ -1,5 +1,7 @@
 "use client";
 
+import { repMsg } from "@/lib/rep-messages";
+
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, X } from "lucide-react";
@@ -135,8 +137,8 @@ export function CustomRequestForm({ lang = "pt", token, hidden = {}, defaults = 
             setFiles((l) => [...l, ...picked]);
           }} />
       </div>
-      {state.error && <div className="sm:col-span-2"><Alert>{state.error}</Alert></div>}
-      {state.ok && state.message && <div className="sm:col-span-2"><Alert tone="success">{state.message}</Alert></div>}
+      {state.error && <div className="sm:col-span-2"><Alert>{token ? repMsg(lang, state.error) : state.error}</Alert></div>}
+      {state.ok && state.message && <div className="sm:col-span-2"><Alert tone="success">{token ? repMsg(lang, state.message) : state.message}</Alert></div>}
       <div className="sm:col-span-2">
         <button disabled={!!busy} className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-5 text-[15px] font-medium text-white disabled:opacity-50" data-testid="custom-save">
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

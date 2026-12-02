@@ -13,7 +13,7 @@ export interface CustomReport {
   integrations: string[];
   open_questions: string[];
   complexity: "low" | "medium" | "high";
-  quote_items: { title: string; description: string }[];
+  quote_items: { title: string; description: string; hours?: number }[];
 }
 
 const str = { type: "string" } as const;
@@ -31,7 +31,7 @@ const schema = {
     integrations: list,
     open_questions: list,
     complexity: { type: "string", enum: ["low", "medium", "high"] },
-    quote_items: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "description"], properties: { title: str, description: str } } },
+    quote_items: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "description", "hours"], properties: { title: str, description: str, hours: { type: "integer" } } } },
   },
 };
 
@@ -55,7 +55,7 @@ Leia a descrição e, se houver, o PDF de especificações. Organize:
 - integrations: integrações citadas ou necessárias (WhatsApp, pagamentos, impressora, notas fiscais...). Vazio se não houver.
 - open_questions: o que falta saber para orçar com segurança.
 - complexity: low, medium ou high.
-- quote_items: itens para o orçamento do cliente (um por módulo ou entrega, como "Cadastro de clientes", "Instalação e treinamento"), com descrição curta e clara para o cliente ler. Não coloque valores.
+- quote_items: itens para o orçamento do cliente (um por módulo ou entrega, como "Cadastro de clientes", "Instalação e treinamento"), com descrição curta e clara para o cliente ler, e hours: as horas de trabalho estimadas para entregar esse item (análise, desenvolvimento, testes e ajustes), pensando em uma equipe pequena que já tem sistemas prontos parecidos. Seja realista, nem otimista nem exagerado. Não coloque valores em dinheiro.
 Use só o que está no material; não invente funções que o cliente não pediu (pode sugerir em open_questions).
 Escreva summary, goal, users, modules, screens, integrations e open_questions em português do Brasil.
 Escreva quote_items em espanhol do Paraguai, porque o cliente lê o orçamento em espanhol.`,
