@@ -9,6 +9,8 @@ import { asuncionParts, mapsLink, repFromToken, todayAsuncion } from "@/lib/sale
 import { chainDates, chainOf, dealLogsOf, logsOf, repData } from "@/lib/sales-data";
 import { ACTION, INTEREST, KIND, STAGE, STATUS, stageTone, fmtDateShort, fmtDateTime, fmtDayLong, fmtTime, interestTone, statusTone } from "@/lib/sales-labels";
 import { waLink } from "@/lib/whatsapp";
+import { CustomRequestForm } from "@/components/sales/custom-request-form";
+import { CUSTOM_STATUS_ES, customTone } from "@/lib/sales-labels";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +29,11 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
   const map = mapsLink(v);
   const { date, time } = asuncionParts(v.scheduled_at);
   const today = todayAsuncion();
+  // Migração 35: pedidos de sistema a medida que este vendedor hizo en esta visita
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  const { data: customRows } = admin ? await admin.from("sales_custom_requests").select("id, description, status, created_at").eq("visit_id", v.id).eq("rep_id", rep.id).is("deleted_at", null).order("created_at") : { data: [] };
+  const customs = (customRows ?? []) as { id: string; description: string; status: string; created_at: string }[];
 
   return (
     <div className="space-y-4">
@@ -114,6 +121,25 @@ export default async function RepVisitPage({ params }: { params: Promise<{ token
             <ReportForm token={token} visit={v.id} minDate={today} defaults={{ interest: v.interest, notes: v.result_notes }} dealStage={deal?.stage ?? null} install={v.kind === "install"} products={data.products.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }))} />
           </div>
         </section>
+      )}
+
+      {v.status !== "canceled" && (
+        <details className="rounded-2xl border border-mist-200 bg-white" data-testid="rep-custom">
+          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-2 px-5 font-semibold [&::-webkit-details-marker]:hidden">
+            ¿Quiere un sistema a medida?
+            {customs.length > 0 && <span className="text-sm font-medium text-brand">{customs.length} enviado{customs.length > 1 ? "s" : ""}</span>}
+          </summary>
+          <div className="space-y-4 border-t border-mist-200 p-5">
+            <p className="text-[14px] text-graphite-600">Describa cómo es el sistema que quiere el cliente y agregue fotos (dibujo, papel, captura). El equipo lo analiza para el presupuesto.</p>
+            {customs.map((c) => (
+              <div key={c.id} className="rounded-xl bg-mist/60 p-3 text-[14px]" data-testid="rep-custom-item">
+                <div className="mb-1 flex items-center justify-between gap-2"><span className="text-[12px] text-graphite-500">{fmtDateTime(c.created_at, "es")}</span><Badge tone={customTone(c.status)}>{CUSTOM_STATUS_ES[c.status]}</Badge></div>
+                <p className="line-clamp-4 whitespace-pre-line">{c.description}</p>
+              </div>
+            ))}
+            <CustomRequestForm lang="es" token={token} hidden={{ visit: v.id }} defaults={{ business_name: v.business_name, contact_name: v.contact_name ?? "", contact_phone: v.contact_phone ?? "" }} />
+          </div>
+        </details>
       )}
 
       {v.status === "scheduled" && (

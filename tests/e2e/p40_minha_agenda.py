@@ -30,7 +30,7 @@ sql(f"insert into sales_clients(business_name,amount,start_date,due_day,first_du
 sql(f"insert into sales_owner_tasks(user_id,title,starts_at) values ('{adm}','Pendente de ontem','{Y} 10:00-03')")
 sql(f"insert into sales_owner_tasks(user_id,title,starts_at) values ('{socio}','Coisa do socio','{T} 10:00-03')")
 def login(pg,e):
-    pg.goto(BASE+"/entrar",wait_until="networkidle"); pg.fill("input[name=email]",e); pg.fill("input[name=password]","senhaforte123"); pg.click("button[type=submit]:not([aria-label])"); pg.wait_for_timeout(3000)
+    pg.goto(BASE+"/entrar",wait_until="networkidle"); pg.wait_for_timeout(2500); pg.fill("input[name=email]",e); pg.fill("input[name=password]","senhaforte123"); pg.click("button[type=submit]:not([aria-label])"); pg.wait_for_timeout(3000)
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome",args=["--no-sandbox"])
     pg=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True).new_page()
@@ -84,6 +84,17 @@ with sync_playwright() as p:
     pg.goto(BASE+"/comercial/minha?v=mes",wait_until="networkidle")
     record("Visão mês mostra o vencimento", "Oficina Vence" in pg.locator("[data-testid=owner-list]").inner_text())
     pg.goto(BASE+"/comercial/minha?v=semana",wait_until="networkidle"); pg.screenshot(path="/tmp/p40-semana.png",full_page=True)
+    # Tela própria (sem o menu do Painel), com login e volta para ela depois de entrar
+    c2=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True); p2=c2.new_page()
+    p2.goto(BASE+"/minha-agenda",wait_until="networkidle"); p2.wait_for_timeout(2500)
+    record("Tela própria pede login", "/entrar" in p2.url, p2.url)
+    p2.fill("input[name=email]","dono@p40.test"); p2.fill("input[name=password]","senhaforte123"); p2.click("button[type=submit]:not([aria-label])"); p2.wait_for_timeout(3500)
+    record("Depois do login volta para a Minha agenda", p2.url.rstrip("/").endswith("/minha-agenda"), p2.url)
+    record("Tela própria sem o menu do Painel", p2.locator("nav[aria-label=Comercial]").count()==0 and "editada" in p2.locator("[data-testid=owner-list]").inner_text())
+    p2.locator("[data-testid=owner-new] summary").click(); p2.fill("[data-testid=owner-title]","Pela tela propria"); p2.fill("[data-testid=owner-time]","18:00"); p2.click("[data-testid=owner-save]"); p2.wait_for_timeout(3000)
+    p2.goto(BASE+"/minha-agenda?v=semana",wait_until="networkidle")
+    record("Cria e navega pela tela própria", "Pela tela propria" in p2.locator("[data-testid=owner-list]").inner_text() and "/minha-agenda" in p2.locator("a",has_text="Semana").first.get_attribute("href"))
+    p2.goto(BASE+"/minha-agenda",wait_until="networkidle"); p2.screenshot(path="/tmp/p40-tela-propria.png",full_page=True)
     # Sócio
     ctx=b.new_context(viewport={"width":390,"height":844},is_mobile=True); ps=ctx.new_page()
     login(ps,"socio@p40.test"); ps.goto(BASE+"/comercial/minha",wait_until="networkidle")

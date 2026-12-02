@@ -53,3 +53,8 @@ export const fmtDayLong = (iso: string, l: "pt" | "es") => {
 export const fmtDateShort = (iso: string, l: "pt" | "es") => fmt(l === "pt" ? "pt-BR" : "es-PY", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
 export const fmtTime = (iso: string) => fmt("es-PY", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 export const fmtDateTime = (iso: string, l: "pt" | "es") => `${fmtDateShort(iso, l)} ${fmtTime(iso)}`;
+
+/* Pedidos de sistema personalizado (migração 35) */
+export const CUSTOM_STATUS: Record<string, string> = { new: "Novo", analyzing: "Em análise", quoted: "Orçamento enviado", won: "Fechado", lost: "Perdido" };
+export const CUSTOM_STATUS_ES: Record<string, string> = { new: "Enviado", analyzing: "En análisis", quoted: "Presupuesto enviado", won: "Cerrado", lost: "Perdido" };
+export const customTone = (s: string) => (s === "won" ? "ok" : s === "lost" ? "bad" : s === "quoted" ? "brand" : s === "analyzing" ? "warn" : "neutral") as "ok" | "bad" | "brand" | "warn" | "neutral";
