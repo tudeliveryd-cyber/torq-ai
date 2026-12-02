@@ -34,6 +34,8 @@ export interface NewCentralClient {
   sys: CentralSys; name: string; contact: string | null; phone: string | null; city: string | null;
   amount: number; firstDue: string; today: string; ramo?: string | null; guiaCat?: string | null;
   planId?: string | null; guia?: GuiaInput | null; vitrixOpts?: VitrixInput | null;
+  /** Cobrado no fechamento: sem dias grátis, já com o pagamento registrado (como o "Nueva tienda" sem trial). */
+  paidNow?: number;
 }
 export interface CentralCreated {
   externalId: string; linkRef: string | null; planName: string | null;
@@ -267,7 +269,8 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
   if (!plan) throw new Error("A Central não tem nenhum plano desse sistema. Crie um plano lá primeiro.");
 
   const now = new Date().toISOString();
-  const trial = Math.max(0, Math.min(120, daysBetween(a.today, a.firstDue)));
+  const trial = a.paidNow ? 0 : Math.max(0, Math.min(120, daysBetween(a.today, a.firstDue)));
+  const pays = a.paidNow ? [{ date: a.today, v: Math.round(a.paidNow) }] : [];
   const lockPrice = a.amount > 0 ? Math.round(a.amount) : undefined;
   const billing = await listIds(sa, token, "billing");
   const used = new Set(billing.ids);
@@ -324,7 +327,7 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
       method: "PATCH", mustNotExist: true,
       body: { fields: toFields({
         ...(lockPrice ? { lockPrice } : {}), name, ramo: ramo.id, seg: ramo.id === "otro" && segc ? { pt: segc, es: segc } : ramo.n, user, pass, created: now, plan: plan.id, due: a.firstDue, status: "ativo",
-        ...(trial ? { trial } : {}), domain, wa, city: (a.city ?? "").trim(), pays: [], cmNew: true, stSrc: "comercial", stAt: now,
+        ...(trial ? { trial } : {}), domain, wa, city: (a.city ?? "").trim(), pays, cmNew: true, stSrc: "comercial", stAt: now,
       }) },
     });
     return { externalId: id, linkRef: null, planName: plan.n ?? null, vitrix: { login: user, password: pass, catalog: `https://${id}.araujotechsistemas.com/`, panel: `https://araujotechsistemas.com/painel/?loja=${encodeURIComponent(id)}` } };
@@ -368,7 +371,7 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
     method: "PATCH", mustNotExist: true,
     body: { fields: toFields({
       sys: a.sys, name, city: (a.city ?? "").trim(), plan: plan.id, contact: [a.contact, a.phone].filter(Boolean).join(" · ").slice(0, 120), note: "Criado pelo Painel Araújo Tech",
-      created: now, due: a.firstDue, status: "ativo", ...(trial ? { trial } : {}), siteExtra: false, pays: [], ...(a.sys === "guia" ? { web: false } : {}),
+      created: now, due: a.firstDue, status: "ativo", ...(trial ? { trial } : {}), siteExtra: false, pays, ...(a.sys === "guia" ? { web: false } : {}),
       ...(lockPrice ? { lockPrice } : {}), ...(lic !== licKeyOf({ id, name }) ? { lic } : {}), cmNew: true, stSrc: "comercial", stAt: now,
     }) },
   });

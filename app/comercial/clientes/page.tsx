@@ -245,7 +245,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         <details className="rounded-xl border border-brand/30 bg-white p-4" data-testid="access-box">
           <summary className="cursor-pointer text-sm font-semibold" data-testid="access-open">Criar acesso em um sistema</summary>
           <p className="mt-1 text-sm text-graphite-600">Cria o cliente no sistema e já deixa o valor e o vencimento aqui no painel.</p>
-          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} direct={centralState() === "ok"} ramos={VITRIX_RAMOS} guiaCats={guiaCats} centralPlans={cPlans} /></div>
+          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} today={today} direct={centralState() === "ok"} ramos={VITRIX_RAMOS} guiaCats={guiaCats} centralPlans={cPlans} /></div>
         </details>
       )}
 

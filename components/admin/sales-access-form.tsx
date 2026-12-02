@@ -9,6 +9,7 @@ import { CopyText } from "@/components/admin/copy-text";
 import { createAccess, uploadGuiaImage } from "@/app/actions/sales-access";
 import { emptyGuiaImgs, GuiaFields, type GuiaCatOpt, type GuiaImgs } from "@/components/admin/sales-guia-fields";
 import { resizeImage } from "@/lib/img-resize";
+import { BillingStart } from "@/components/admin/sales-billing-start";
 import { waLink } from "@/lib/whatsapp";
 
 type State = { ok?: boolean; error?: string; message?: string; link?: string; waText?: string; waPhone?: string; login?: string; centralUrl?: string };
@@ -17,8 +18,8 @@ const fmtGs = (n: number) => `Gs. ${n.toLocaleString("es-PY")}`;
 const OTHER = [["vitrix", "Vitrix (catálogo)"], ["guia", "Guía de Santa Rita"], ["agenda", "Agenda"], ["caixa", "Caixa de Entregas"], ["pulpito", "Meu Púlpito"], ["igreja", "Igrejas"]] as const;
 
 /** Painel Araújo Tech › Criar acesso: escolhe o sistema e cria o cliente lá, já com valor e vencimento. */
-export function CreateAccessForm({ plans, defaultDue, direct = false, ramos = [], guiaCats = [], centralPlans = [] }: {
-  plans: { id: string; name: string }[]; defaultDue: string; direct?: boolean; ramos?: { id: string; name: string }[];
+export function CreateAccessForm({ plans, defaultDue, today, direct = false, ramos = [], guiaCats = [], centralPlans = [] }: {
+  plans: { id: string; name: string }[]; defaultDue: string; today: string; direct?: boolean; ramos?: { id: string; name: string }[];
   guiaCats?: GuiaCatOpt[]; centralPlans?: { id: string; n: string; price: number; sys: string }[];
 }) {
   const router = useRouter();
@@ -99,7 +100,7 @@ export function CreateAccessForm({ plans, defaultDue, direct = false, ramos = []
               </Field>
             )}
             <Field label="Valor por mês (Gs.)" hint={sysPlans.length ? "Já vem o preço do plano. Pode mudar." : undefined}><Input name="amount" inputMode="numeric" pattern="[0-9]*" placeholder="150000" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} data-testid="access-amount" /></Field>
-            <Field label="Primeiro vencimento" hint="Até esse dia é grátis. Depois vence todo mês nesse dia."><Input name="first_due" type="date" required defaultValue={defaultDue} /></Field>
+            <BillingStart today={today} amount={Number(amount) || 0} defaultDue={defaultDue} />
             {system === "vitrix" && ramos.length > 0 && (
               <Field label="Ramo do catálogo" hint="O catálogo já nasce com categorias e produtos de exemplo desse ramo.">
                 <Select name="ramo" value={ramo} onChange={(e) => setRamo(e.target.value)} data-testid="access-ramo">
@@ -179,8 +180,8 @@ export function CreateAccessForm({ plans, defaultDue, direct = false, ramos = []
             </div>
             <Field label="RUC da oficina" optional="opcional"><Input name="legal_id" maxLength={30} placeholder="80012345-6" /></Field>
             <Field label="Endereço da oficina" optional="opcional"><Input name="address" maxLength={200} placeholder="Av. Santa Rita 123" /></Field>
-            <Field label="Valor por mês (Gs.)"><Input name="amount" inputMode="numeric" pattern="[0-9]*" placeholder="250000" /></Field>
-            <Field label="Primeiro vencimento" hint="Até esse dia o acesso é liberado (dias grátis). Depois vence todo mês nesse dia."><Input name="first_due" type="date" required defaultValue={defaultDue} /></Field>
+            <Field label="Valor por mês (Gs.)"><Input name="amount" inputMode="numeric" pattern="[0-9]*" placeholder="250000" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} data-testid="access-amount" /></Field>
+            <BillingStart today={today} amount={Number(amount) || 0} defaultDue={defaultDue} />
             <Field label="Idioma do cliente">
               <Select name="locale" defaultValue="es">
                 <option value="es">Espanhol</option>
