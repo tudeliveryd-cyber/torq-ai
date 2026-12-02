@@ -7,6 +7,10 @@ const GUEST_ONLY = ["/entrar", "/cadastro", "/recuperar-senha", "/ingresar", "/r
 const APP_ONLY = [...PROTECTED, ...GUEST_ONLY, "/auth", "/acesso", "/v", "/minha-agenda"];
 const PWA_FILES = ["/manifest.webmanifest", "/sw.js"];
 
+/** Endereço da Araújo Tech (empresa) para o Painel Comercial, ex.: painel.araujotechsistemas.com. */
+const ARAUJO_DOMAIN = "araujotechsistemas.com";
+export const isAraujoHost = (host?: string | null) => Boolean(host && (host === ARAUJO_DOMAIN || host.endsWith(`.${ARAUJO_DOMAIN}`)));
+
 const matches = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(`${p}/`));
 const hostOf = (u?: string) => {
   try {
@@ -38,7 +42,10 @@ function splitDomains(request: NextRequest) {
 }
 
 export async function middleware(request: NextRequest) {
-  const split = splitDomains(request);
+  // No endereço da Araújo Tech a página inicial é o Painel Comercial
+  const araujo = isAraujoHost(request.headers.get("host"));
+  if (araujo && request.nextUrl.pathname === "/") return NextResponse.redirect(new URL("/comercial", request.url), 307);
+  const split = araujo ? null : splitDomains(request);
   if (split) return split;
   if (PWA_FILES.includes(request.nextUrl.pathname)) return NextResponse.next();
 
@@ -99,7 +106,7 @@ export async function middleware(request: NextRequest) {
     return redirectTo(`/entrar?next=${encodeURIComponent(path + request.nextUrl.search)}${endedElsewhere ? "&sessao=encerrada" : ""}`);
   }
   if (user && matches(path, GUEST_ONLY)) {
-    return redirectTo("/painel");
+    return redirectTo(araujo ? "/comercial" : "/painel");
   }
 
   return response;

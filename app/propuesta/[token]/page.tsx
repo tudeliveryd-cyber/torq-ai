@@ -18,7 +18,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh bg-mist">
       <header className="bg-[#0B0414]">
         <div className="mx-auto flex h-16 max-w-2xl items-center px-4">
-          <Image src={araujoLogo} alt="Araújo Tech Sistemas" priority sizes="160px" className="h-9 w-auto" />
+          <a href="https://araujotechsistemas.com" aria-label="Araújo Tech Sistemas" data-testid="proposal-logo"><Image src={araujoLogo} alt="Araújo Tech Sistemas" priority sizes="160px" className="h-9 w-auto" /></a>
         </div>
       </header>
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-6">{children}</main>
