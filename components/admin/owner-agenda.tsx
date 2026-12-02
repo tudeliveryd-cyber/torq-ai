@@ -1,10 +1,11 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, MapPin, MessageCircle, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ClipboardList, ChevronLeft, ChevronRight, MapPin, MessageCircle, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Badge, Stat } from "@/components/admin/ui";
 import { AdminVisitRow } from "@/components/admin/sales-visit-row";
 import { OwnerTaskForm } from "@/components/admin/sales-owner-form";
+import { CustomRequestForm } from "@/components/sales/custom-request-form";
 import { requireSales } from "@/lib/sales-auth";
 import { asuncionParts, billingStatus, dueDateOf, isAlive, todayAsuncion, type SalesClient, type SalesVisit } from "@/lib/sales";
 import { fmtDayLong, fmtGs } from "@/lib/sales-labels";
@@ -64,6 +65,11 @@ export async function OwnerAgenda({ sp, base }: { sp: { v?: string; d?: string; 
     supabase.from("sales_products").select("id, name"),
   ]);
   const needsMigration = !!tasksQ.error;
+  // Migração 35: pedidos de sistema personalizado feitos a partir de cada compromisso
+  const taskIds = [...((tasksQ.data ?? []) as { id: string }[]), ...((lateQ.data ?? []) as { id: string }[])].map((t) => t.id);
+  const { data: reqRows } = taskIds.length ? await supabase.from("sales_custom_requests").select("task_id").in("task_id", taskIds).is("deleted_at", null) : { data: [] };
+  const reqCount = new Map<string, number>();
+  for (const r of (reqRows ?? []) as { task_id: string }[]) reqCount.set(r.task_id, (reqCount.get(r.task_id) ?? 0) + 1);
   const tasks = (tasksQ.data ?? []) as OwnerTask[];
   const lateTasks = (lateQ.data ?? []) as OwnerTask[];
   const deleted = (delQ.data ?? []) as OwnerTask[];
@@ -98,7 +104,7 @@ export async function OwnerAgenda({ sp, base }: { sp: { v?: string; d?: string; 
   const items: Item[] = [];
   for (const t of tasks) {
     const { date, time } = asuncionParts(t.starts_at);
-    items.push({ key: `t${t.id}`, date, sort: t.all_day ? "00:00a" : `${time}a`, node: <TaskRow t={t} today={today} /> });
+    items.push({ key: `t${t.id}`, date, sort: t.all_day ? "00:00a" : `${time}a`, node: <TaskRow t={t} today={today} reqs={reqCount.get(t.id) ?? 0} /> });
   }
   for (const v of visits) {
     const { date, time } = asuncionParts(v.scheduled_at);
@@ -167,7 +173,7 @@ export async function OwnerAgenda({ sp, base }: { sp: { v?: string; d?: string; 
               {lateClients.length} cliente(s) com mensalidade atrasada: {lateClients.slice(0, 4).map((x) => x.c.business_name).join(", ")}{lateClients.length > 4 ? "…" : ""}
             </Link>
           )}
-          {lateTasks.map((t) => <TaskRow key={t.id} t={t} today={today} showDate />)}
+          {lateTasks.map((t) => <TaskRow key={t.id} t={t} today={today} reqs={reqCount.get(t.id) ?? 0} showDate />)}
         </section>
       )}
 
@@ -242,7 +248,7 @@ function Line({ href, tone, left, testId, children }: { href: string; tone: "ok"
   );
 }
 
-function TaskRow({ t, today, showDate }: { t: OwnerTask; today: string; showDate?: boolean }) {
+function TaskRow({ t, today, showDate, reqs = 0 }: { t: OwnerTask; today: string; showDate?: boolean; reqs?: number }) {
   const { date, time } = asuncionParts(t.starts_at);
   const done = !!t.done_at;
   const late = !done && (date < today || (!t.all_day && new Date(t.starts_at).getTime() < Date.now() - 2 * 3600e3));
@@ -263,6 +269,7 @@ function TaskRow({ t, today, showDate }: { t: OwnerTask; today: string; showDate
         <div className="flex shrink-0 flex-col items-end gap-1">
           <Badge tone="brand">Meu</Badge>
           {done ? <Badge tone="ok">Feito</Badge> : late ? <Badge tone="warn">Atrasado</Badge> : null}
+          {reqs > 0 && <Link href="/comercial/personalizados"><Badge tone="brand">{reqs} personalizado{reqs > 1 ? "s" : ""}</Badge></Link>}
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2 pl-20 max-sm:pl-0">
@@ -284,6 +291,15 @@ function TaskRow({ t, today, showDate }: { t: OwnerTask; today: string; showDate
             <MapPin className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Mapa
           </a>
         )}
+        <details className="w-full [&:not([open])]:w-auto">
+          <summary className={clsx(btn, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")} data-testid="owner-custom">
+            <ClipboardList className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Sistema personalizado
+          </summary>
+          <div className="mt-3 rounded-lg border border-mist-200 p-3">
+            <p className="mb-3 text-sm text-graphite-600">Descreva o sistema que o cliente quer e anexe fotos. Vai para a aba Personalizados, para fazer o orçamento.</p>
+            <CustomRequestForm hidden={{ task_id: t.id }} defaults={{ business_name: t.contact_name ?? "", contact_name: t.contact_name ?? "", contact_phone: t.contact_phone ?? "" }} />
+          </div>
+        </details>
         <details className="w-full [&:not([open])]:w-auto">
           <summary className={clsx(btn, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")} data-testid="owner-edit">
             <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Editar

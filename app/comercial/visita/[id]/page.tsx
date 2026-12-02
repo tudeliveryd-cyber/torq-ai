@@ -9,6 +9,7 @@ import { asuncionParts, isAlive, isAttended, mapsLink, todayAsuncion, type Sales
 import { chainDates, logsOf } from "@/lib/sales-data";
 import { ACTION, INTEREST, KIND, STAGE, STATUS, changedText, stageTone, fmtDateShort, fmtDateTime, fmtGs, interestTone, statusTone } from "@/lib/sales-labels";
 import { cancelVisitById } from "@/app/actions/sales";
+import { CustomRequestForm } from "@/components/sales/custom-request-form";
 import { DeleteVisitButton, RestoreVisitButton, UndoVisitButton } from "@/components/admin/sales-visit-actions";
 
 export const metadata = { title: "Visita" };
@@ -35,6 +36,9 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
   const versions = (verRows ?? []) as SalesVisitVersion[];
   const undoable = versions.find((x) => !x.undone_at && !x.by_undo);
   const logs = await logsOf(chain.map((c) => c.id));
+  // Migração 35: pedidos de sistema personalizado desta visita
+  const { data: customRows } = await supabase.from("sales_custom_requests").select("id, status").eq("visit_id", v.id).is("deleted_at", null);
+  const customCount = (customRows ?? []).length;
   const dates = chainDates(chain.filter(isAlive));
   const repName = new Map(((reps ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
   const prods = (products ?? []) as SalesProduct[];
@@ -177,6 +181,15 @@ export default async function VisitDetail({ params }: { params: Promise<{ id: st
           </p>
         )
       )}
+      <details className="rounded-xl border border-mist-200 bg-white" data-testid="visit-custom">
+        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+          Sistema personalizado
+          {customCount > 0 && <Link href="/comercial/personalizados" className="text-sm font-medium text-brand underline">{customCount} pedido{customCount > 1 ? "s" : ""}</Link>}
+        </summary>
+        <div className="border-t border-mist-200 p-4 sm:p-6">
+          <CustomRequestForm hidden={{ visit_id: v.id, ...(v.deal_id ? { deal_id: v.deal_id } : {}) }} defaults={{ business_name: v.business_name, contact_name: v.contact_name ?? "", contact_phone: v.contact_phone ?? "" }} />
+        </div>
+      </details>
     </AdminPage>
   );
 }
