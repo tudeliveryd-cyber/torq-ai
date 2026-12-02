@@ -8,6 +8,8 @@ type Fields = Record<string, unknown>;
 const db: Record<string, { fields: Fields }> = {};
 const authUsers: { email: string; password: string }[] = [];
 const scopes: string[] = [];
+const ver: Record<string, number> = {};
+let bumpSitioOnce = false; // simula alguém salvando a Guía entre a leitura e a gravação
 const s = (v: string) => ({ stringValue: v });
 const plan = (id: string, n: string, sys: string, price: number, extra: Fields = {}) => ({ mapValue: { fields: { id: s(id), n: s(n), sys: s(sys), price: { integerValue: String(price) }, ...extra } } });
 function reset() {
@@ -31,14 +33,22 @@ globalThis.fetch = (async (url: string, init?: { method?: string; body?: string 
     const docs = Object.keys(db).filter((k) => k.startsWith(`${rest}/`)).map((k) => ({ name: `projects/teste/databases/(default)/documents/${k}`, fields: db[k].fields }));
     return new Response(JSON.stringify({ documents: docs }), { status: 200 });
   }
-  if (method === "GET") return db[rest] ? new Response(JSON.stringify(db[rest]), { status: 200 }) : new Response("{}", { status: 404 });
+  if (method === "GET") {
+    if (!db[rest]) return new Response("{}", { status: 404 });
+    const out = { ...db[rest], updateTime: `t${ver[rest] ?? 0}` };
+    if (rest === "platform/sitio" && bumpSitioOnce) { bumpSitioOnce = false; ver[rest] = (ver[rest] ?? 0) + 1; }
+    return new Response(JSON.stringify(out), { status: 200 });
+  }
   if (u.searchParams.get("currentDocument.exists") === "false" && db[rest]) return new Response("{}", { status: 409 });
+  const pre = u.searchParams.get("currentDocument.updateTime");
+  if (pre && pre !== `t${ver[rest] ?? 0}`) return new Response("{}", { status: 400 });
+  ver[rest] = (ver[rest] ?? 0) + 1;
   const body = JSON.parse(init!.body!);
   db[rest] = { fields: { ...(db[rest]?.fields ?? {}), ...body.fields } };
   return new Response(JSON.stringify(db[rest]), { status: 200 });
 }) as typeof fetch;
 
-const { createCentralClient, vitrixCfg, tmpPass } = await import("../../lib/connectors/central-create");
+const { createCentralClient, vitrixCfg, tmpPass, guH, hashStr, guiaBioLink, putGuiaImage, guiaPk } = await import("../../lib/connectors/central-create");
 const { startToken, validNotifyToken, pagoparDate } = await import("../../lib/pagopar");
 
 let ok = 0, total = 0;
@@ -89,6 +99,69 @@ check("Sem plano do sistema: avisa e não grava", [err.includes("plano"), Object
 const c2 = vitrixCfg("naoexiste", 'Bar "Do Zé"', "595", null);
 check("Ramo desconhecido usa o modelo genérico e nome com aspas", [c2.store.name, c2.store.address, (c2.store.bairros as unknown[]).length > 0], ['Bar "Do Zé"', "Santa Rita, Alto Paraná", true]);
 check("Senha provisória no formato da Central", /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(tmpPass()), true);
+
+
+// ---------- Guía completa (empresa com plano pago) ----------
+reset();
+db["platform/config"] = { fields: { plans: { arrayValue: { values: [plan("gp", "Presencia", "guia", 200000), plan("gr", "Recomendado", "guia", 400000), plan("gpo", "Portada", "guia", 750000)] } } } };
+db["platform/sitio"].fields.gcat = { mapValue: { fields: { neg: { arrayValue: { values: [{ mapValue: { fields: { k: s("food"), n: { mapValue: { fields: { es: s("Comida y bebidas"), pt: s("Comida e bebidas") } } }, ic: s(""), kw: s(""), tabs: { arrayValue: { values: [{ mapValue: { fields: { k: s("pizza"), n: { mapValue: { fields: { es: s("Pizzerías"), pt: s("Pizzarias") } } } } } }] } } } } }] } }, pub: { arrayValue: { values: [{ mapValue: { fields: { k: s("gob"), n: { mapValue: { fields: { es: s("Gobierno"), pt: s("Governo") } } } } } }] } } } } };
+const days = [0, 1, 2, 3, 4, 5, 6].map((k) => ({ on: k !== 0, a: ["08:00", "12:00"] as [string, string], b: ["14:00", "18:00"] as [string, string] }));
+const ref = await putGuiaImage("pc", "data:image/jpeg;base64,QUJD");
+check("Imagem grande vai para platform/sitio/gimg e volta a referência", [/^gimg:pccm[a-f0-9]{10}_[a-f0-9]{1,6}:[a-f0-9]+$/.test(ref), get(`platform/sitio/gimg/${ref.split(":")[1]}`)?.d], [true, "data:image/jpeg;base64,QUJD"]);
+bumpSitioOnce = true;
+const gf = await createCentralClient({
+  sys: "guia", name: "Pizzaria Bella", contact: "Ana", phone: "0982 111 222", city: "Santa Rita", amount: 400000, firstDue: "2026-12-12", today: "2026-12-02", planId: "gr",
+  guia: { d: "Pizzas e lanches", cat: "food", sub: "pizza", tel: "0985 555 666", wl: "0981 777 888", ls: "Bella Pizzas Centro", ig: "https://instagram.com/pizzabella/", a: "Av. Paraná 10", map: "https://maps.app.goo.gl/abc", mo: "", hrs: "Feriados fechado", dy: days, mu: "https://bella.com/menu", mt: "menu", lg: "data:image/jpeg;base64,TE9HTw==", lgh: "gimg:lhcmx_1a:abc12", ph: "data:image/jpeg;base64,UEg=", phh: ref, gl: ["gimg:glcm1_x:ff01", "javascript:alert(1)"], on: true },
+});
+const gd2 = get("platform/sitio")!.gdir as Record<string, unknown>[];
+const e = gd2[gd2.length - 1];
+check("Guía completa: dados da ficha", [e.n, e.g, e.sub, e.d, e.tel, e.wa, e.wl, e.ls, e.ig, e.a, e.map, e.hrs, e.mu, e.mt], ["Pizzaria Bella", "food", "pizza", "Pizzas e lanches", "0985 555 666", "595985555666", "0981 777 888", "Bella Pizzas Centro", "pizzabella", "Av. Paraná 10", "https://maps.app.goo.gl/abc", "Feriados fechado", "https://bella.com/menu", "menu"]);
+check("Guía completa: plano Recomendado = pago com selo, sem capa", [e.pr, e.rc, e.po, e.qk, e.td, e.on, gf.planName], [true, true, false, false, false, true, "Recomendado"]);
+check("Guía completa: fotos (logo, capa, galeria só com referência válida)", [e.lg, e.lgh, e.ph, e.phh, e.gl], ["data:image/jpeg;base64,TE9HTw==", "gimg:lhcmx_1a:abc12", "data:image/jpeg;base64,UEg=", ref, ["gimg:glcm1_x:ff01"]]);
+check("Guía completa: horário por dia", [(e.dy as unknown[]).length, (e.dy as { on: boolean; a: string[] }[])[1].a, (e.dy as { on: boolean }[])[0].on], [7, ["08:00", "12:00"], false]);
+check("Guía completa: link da bio com o nome próprio", gf.guia?.bio, "https://guiadesantarita.com/l/bella-pizzas-centro");
+check("Guía completa: regravou quando a Guía mudou no meio (sem perder nada)", [gd2.length, gd2[0].n], [2, "Outro"]);
+check("Guía completa: cobrança com o plano escolhido", get(`billing/${gf.externalId}`)!.plan, "gr");
+
+// nova categoria
+const gn = await createCentralClient({ sys: "guia", name: "Hotel Sol", contact: null, phone: "0983 000 111", city: null, amount: 750000, firstDue: "2026-12-12", today: "2026-12-02", planId: "gpo", guia: { newCat: "Hotéis", ig: "@hotelsol" } });
+const site3 = get("platform/sitio")!;
+const neg = (site3.gcat as { neg: { k: string; n: { es: string } }[]; pub: unknown[] });
+const hk = neg.neg.find((c) => c.n.es === "Hotéis")?.k;
+const he = (site3.gdir as Record<string, unknown>[]).find((x) => x.n === "Hotel Sol")!;
+check("Nova categoria: criada na Guía e a ficha entra nela", [!!hk && /^x[a-z0-9]{1,6}$/.test(hk), he.g === hk, neg.neg.length, neg.pub.length, he.po, he.rc], [true, true, 2, 1, true, true]);
+const gn2 = await createCentralClient({ sys: "guia", name: "Hotel Lua", contact: null, phone: null, city: null, amount: 200000, firstDue: "2026-12-12", today: "2026-12-02", guia: { newCat: "hoteis" } });
+const he2 = (get("platform/sitio")!.gdir as Record<string, unknown>[]).find((x) => x.n === "Hotel Lua")!;
+check("Nova categoria com nome que já existe: usa a existente; sem plano escolhido vai o 1º (Presença)", [he2.g === hk, (get("platform/sitio")!.gcat as { neg: unknown[] }).neg.length, he2.rc, gn2.planName], [true, 2, false, "Presencia"]);
+let dupErr = "";
+try { await createCentralClient({ sys: "guia", name: "pizzaria  bella", contact: null, phone: null, city: null, amount: 0, firstDue: "2026-12-12", today: "2026-12-02" }); } catch (x) { dupErr = (x as Error).message; }
+check("Nome repetido na Guía: avisa e não grava", dupErr.includes("Já existe"), true);
+let planErr = "";
+try { await createCentralClient({ sys: "guia", name: "Outra Coisa", contact: null, phone: null, city: null, amount: 0, firstDue: "2026-12-12", today: "2026-12-02", planId: "basico" }); } catch (x) { planErr = (x as Error).message; }
+check("Plano de outro sistema: recusa", planErr.includes("plano"), true);
+
+// Mesmas contas da Central (copiadas de admin/index.html)
+const guHCentral = (x: string) => { let h = 5381; for (let i = 0; i < x.length; i += 7) h = ((h << 5) + h + x.charCodeAt(i)) >>> 0; return (h >>> 0).toString(16) + (x.length % 4096).toString(16); };
+const hashCentral = (x: string) => { let h = 2166136261; for (let i = 0; i < x.length; i += 5) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + x.length.toString(36); };
+const sample = "data:image/jpeg;base64," + "AbCd".repeat(3000);
+check("Hashes iguais aos da Central", [guH(sample) === guHCentral(sample), hashStr(sample) === hashCentral(sample)], [true, true]);
+check("Link da bio: nome repetido leva o começo do id", guiaBioLink([{ id: "aaaaa1", n: "Sol", pr: true }, { id: "bbbbb2", n: "Sol", qk: true }], "bbbbb2"), "https://guiadesantarita.com/l/sol-bbbbb");
+check("Plano → pacote", [guiaPk("Presencia"), guiaPk("Recomendado"), guiaPk("Portada"), guiaPk("Capa"), guiaPk("Outro")], ["pres", "rec", "port", "port", null]);
+
+// ---------- Vitrix como o "Nueva tienda" ----------
+reset();
+const vl = await createCentralClient({ sys: "catalogo", name: "Piscinas Sol", contact: null, phone: "0982 000 000", city: null, amount: 0, firstDue: "2026-12-09", today: "2026-12-02", ramo: "otro", planId: "basico",
+  vitrixOpts: { sub: "Piscinas-Sol!", logo: "data:image/png;base64,TE9HTw==", domain: "https://piscinassol.com/", segc: "Venda de piscinas", cats: "Piscinas, Químicos; Acessórios", ig: "@piscinassol" } });
+const vshop = get("shops/piscinassol")!;
+const vcfg = JSON.parse(String(vshop.cfg));
+const media = get("shops/piscinassol/media/p0")!.m as Record<string, string>;
+check("Vitrix: endereço escolhido e login com ele", [vl.externalId, vl.vitrix?.login, vl.vitrix?.catalog], ["piscinassol", "piscinassol", "https://piscinassol.araujotechsistemas.com/"]);
+check("Vitrix: logo nas mídias do catálogo", [vcfg.store.logo === `m:${hashStr("data:image/png;base64,TE9HTw==")}`, media[vcfg.store.logo], vshop.mediaCount], [true, "data:image/png;base64,TE9HTw==", 1]);
+check("Vitrix: ramo livre com categorias próprias e Instagram", [vcfg.cats.map((c: { id: string }) => c.id), vcfg.products.length, vcfg.store.slogan.es, vcfg.store.instagram], [["piscinas", "quimicos", "acessorios"], 0, "Venda de piscinas", "piscinassol"]);
+check("Vitrix: domínio e ramo no cadastro", [get("billing/piscinassol")!.domain, (get("billing/piscinassol")!.seg as { pt: string }).pt], ["piscinassol.com", "Venda de piscinas"]);
+let subErr = "";
+try { await createCentralClient({ sys: "catalogo", name: "Outra", contact: null, phone: null, city: null, amount: 0, firstDue: "2026-12-09", today: "2026-12-02", vitrixOpts: { sub: "pizzabella" } }); } catch (x) { subErr = (x as Error).message; }
+check("Vitrix: endereço já usado é recusado antes de criar o login", [subErr.includes("já está em uso"), authUsers.length], [true, 1]);
 
 // Pagopar
 const sha1 = (x: string) => createHash("sha1").update(x).digest("hex");
