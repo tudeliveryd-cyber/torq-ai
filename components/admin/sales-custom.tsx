@@ -17,21 +17,36 @@ import { CUSTOM_STATUS, fmtGs } from "@/lib/sales-labels";
 /** Situação e valor do orçamento de um pedido. */
 export function CustomQuoteForm({ id, status, amount, notes, days, items: initial, suggested }: { id: string; status: string; amount: number | null; notes: string | null; days?: number | null; items?: QuoteItem[] | null; suggested?: { title: string; description: string; hours?: number }[] | null }) {
   const router = useRouter();
-  const [items, setItems] = useState<{ title: string; description: string; amount: string; hours?: number }[]>((initial ?? []).map((i) => ({ ...i, amount: i.amount ? String(i.amount) : "" })));
-  // Valor da hora (fica lembrado neste aparelho): a IA estima as horas e o valor sugerido = horas × valor da hora
+  type Item = { title: string; description: string; amount: string; hours?: number; manual?: boolean };
+  const [items, setItems] = useState<Item[]>((initial ?? []).map((i) => ({ ...i, amount: i.amount ? String(i.amount) : "" })));
+  // Valor da hora (fica lembrado neste aparelho). Item com horas: valor = horas × valor da hora, e acompanha quando o valor da hora muda.
   const [rate, setRate] = useState("");
+  const calc = (h: number | undefined, r: number) => (h && r ? String(Math.round((h * r) / 10000) * 10000) : "");
   useEffect(() => {
-    try { setRate(window.localStorage.getItem("araujo_hour_rate") ?? ""); } catch {}
+    let saved = "";
+    try { saved = window.localStorage.getItem("araujo_hour_rate") ?? ""; } catch {}
+    if (!saved) return;
+    setRate(saved);
+    setItems((l) => l.map((i) => (i.hours && !i.manual && !i.amount ? { ...i, amount: calc(i.hours, Number(saved)) } : i)));
   }, []);
   const rateN = Number(rate) || 0;
-  const priced = (h?: number) => (h && rateN ? String(Math.round((h * rateN) / 10000) * 10000) : "");
   const saveRate = (v: string) => {
     setRate(v);
+    setItems((l) => l.map((i) => (i.hours && !i.manual ? { ...i, amount: calc(i.hours, Number(v) || 0) } : i)));
     try { window.localStorage.setItem("araujo_hour_rate", v); } catch {}
   };
-  const hasHours = (suggested ?? []).some((x) => x.hours);
-  const total = items.reduce((t, i) => t + (Number(i.amount.replace(/\D/g, "")) || 0), 0);
-  const set = (k: number, f: Partial<{ title: string; description: string; amount: string }>) => setItems((l) => l.map((x, j) => (j === k ? { ...x, ...f } : x)));
+  const filled = items.filter((i) => i.title.trim());
+  const total = items.reduce((t, i) => t + (Number(i.amount) || 0), 0);
+  const hoursTotal = items.reduce((t, i) => t + (i.hours ?? 0), 0);
+  const showRate = items.some((i) => i.hours) || (suggested ?? []).some((x) => x.hours);
+  const set = (k: number, f: Partial<Item>) => setItems((l) => l.map((x, j) => (j === k ? { ...x, ...f } : x)));
+  const setHours = (k: number, v: string) => {
+    const h = Math.min(10000, Number(v.replace(",", ".").replace(/[^\d.]/g, "")) || 0);
+    set(k, h ? { hours: h, manual: false, amount: calc(h, rateN) || items[k].amount } : { hours: undefined });
+  };
+  const useSuggested = () => setItems((l) => [...l.filter((i) => i.title.trim()), ...(suggested ?? []).map((x) => ({ title: x.title, description: x.description, hours: x.hours, amount: calc(x.hours, rateN) }))]);
+  const digits = (v: string) => v.replace(/\D/g, "").slice(0, 13);
+  const dots = (v: string) => (v ? Number(v).toLocaleString("es-PY") : "");
   const [state, action] = useActionState<CustomState, FormData>(async (p, fd) => {
     const r = await updateCustomQuote(p, fd);
     if (r.ok) router.refresh();
@@ -45,49 +60,78 @@ export function CustomQuoteForm({ id, status, amount, notes, days, items: initia
           {Object.entries(CUSTOM_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </Select>
       </Field>
-      <div className="space-y-2 sm:col-span-2" data-testid="custom-items">
-        <input type="hidden" name="quote_items" value={JSON.stringify(items.filter((i) => i.title.trim()))} />
+      <div className="space-y-3 sm:col-span-2" data-testid="custom-items">
+        <input type="hidden" name="quote_items" value={JSON.stringify(filled)} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">Itens do orçamento <span className="font-normal text-graphite-500">(o cliente vê cada um com o valor)</span></p>
           {suggested && suggested.length > 0 && (
-            <button type="button" onClick={() => setItems((l) => [...l, ...suggested.map((x) => ({ title: x.title, description: x.description, hours: x.hours, amount: priced(x.hours) }))])} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-2.5 text-xs font-semibold text-brand" data-testid="custom-use-suggested">
-              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> Usar itens sugeridos pela IA
+            <button type="button" onClick={useSuggested} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-3 text-sm font-semibold text-brand" data-testid="custom-use-suggested">
+              <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> {items.some((i) => i.title.trim()) ? "Trocar pelos itens da IA" : "Usar itens sugeridos pela IA"}
             </button>
           )}
         </div>
-        {items.map((it, k) => (
-          <div key={k} className="grid gap-2 rounded-lg border border-mist-200 bg-mist/30 p-2.5 sm:grid-cols-[1fr_160px_auto]" data-testid="custom-item">
-            <div className="space-y-2">
-              <Input value={it.title} onChange={(e) => set(k, { title: e.target.value })} placeholder="Item (ex.: Cadastro de clientes)" maxLength={160} aria-label="Item" data-testid="custom-item-title" />
-              <textarea value={it.description} onChange={(e) => set(k, { description: e.target.value })} rows={2} maxLength={1000} placeholder="Descrição para o cliente" aria-label="Descrição" className="block w-full rounded-lg border border-mist-200 bg-white px-3 py-2 text-[14px]" data-testid="custom-item-desc" />
+        {showRate && (
+          <div className="rounded-xl border border-brand/20 bg-gradient-to-br from-brand/[0.06] to-white p-3" data-testid="custom-rate">
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Valor da sua hora" className="min-w-[170px] flex-1">
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-graphite-500">Gs.</span>
+                  <Input value={dots(rate)} onChange={(e) => saveRate(digits(e.target.value))} inputMode="numeric" placeholder="100.000" className="pl-11 text-[17px] font-semibold tabular-nums" data-testid="custom-rate-input" />
+                </div>
+              </Field>
+              {!items.some((i) => i.hours) && (
+                <button type="button" disabled={!rateN} onClick={useSuggested} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-semibold text-white disabled:opacity-40" data-testid="custom-rate-apply">
+                  <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Montar orçamento
+                </button>
+              )}
             </div>
-            <div>
-              <Input value={it.amount} onChange={(e) => set(k, { amount: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Valor (Gs.)" aria-label="Valor" data-testid="custom-item-amount" />
-              {it.hours ? <p className="mt-1 text-xs text-graphite-500" data-testid="custom-item-hours">IA: cerca de {it.hours} h</p> : null}
-            </div>
-            <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== k))} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-mist-200 bg-white text-graphite-500" aria-label="Remover item">
-              <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-        {hasHours && (
-          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-brand/20 bg-brand/[0.03] p-2.5" data-testid="custom-rate">
-            <Field label="Valor da sua hora (Gs.)" className="min-w-[170px] flex-1">
-              <Input value={rate} onChange={(e) => saveRate(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Ex.: 100000" data-testid="custom-rate-input" />
-            </Field>
-            <button type="button" disabled={!rateN} onClick={() => setItems((l) => (l.some((i) => i.hours) ? l.map((i) => (i.hours ? { ...i, amount: priced(i.hours) } : i)) : [...l.filter((i) => i.title.trim()), ...(suggested ?? []).map((x) => ({ title: x.title, description: x.description, hours: x.hours, amount: priced(x.hours) }))]))} className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-semibold text-white disabled:opacity-40" data-testid="custom-rate-apply">
-              <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Sugerir valores
-            </button>
-            <p className="w-full text-xs text-graphite-500">A IA estima as horas de cada item; o valor sugerido é horas × valor da hora. Você pode mudar qualquer valor.</p>
+            <p className="mt-2 text-xs text-graphite-600">Mude o valor da hora e todos os itens e o total mudam na hora. Item com valor mudado à mão fica fixo.</p>
           </div>
         )}
-        <button type="button" onClick={() => setItems((l) => [...l, { title: "", description: "", amount: "" }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-mist-200 bg-white px-3 text-sm font-medium" data-testid="custom-item-add">
+        {items.map((it, k) => (
+          <div key={k} className={`rounded-xl border bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,.04)] ${it.manual ? "border-amber-300" : "border-mist-200"}`} data-testid="custom-item">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B0414] text-[11px] font-semibold text-[#FFC21A]">{k + 1}</span>
+              <div className="min-w-0 flex-1"><Input value={it.title} onChange={(e) => set(k, { title: e.target.value })} placeholder="Item (ex.: Cadastro de clientes)" maxLength={160} aria-label="Item" className="font-semibold" data-testid="custom-item-title" /></div>
+              <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== k))} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mist-200 bg-white text-graphite-500" aria-label="Remover item">
+                <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mt-2 space-y-2">
+                <textarea value={it.description} onChange={(e) => set(k, { description: e.target.value })} rows={2} maxLength={1000} placeholder="Descrição para o cliente" aria-label="Descrição" className="block w-full rounded-lg border border-mist-200 bg-white px-3 py-2 text-[14px]" data-testid="custom-item-desc" />
+                <div className="grid grid-cols-[92px_1fr] gap-2">
+                  <label className="block">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-graphite-500">Horas</span>
+                    <Input value={it.hours ?? ""} onChange={(e) => setHours(k, e.target.value)} inputMode="decimal" placeholder="—" className="mt-0.5 tabular-nums" data-testid="custom-item-hours-input" />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-graphite-500">Valor (Gs.)</span>
+                    <Input value={dots(it.amount)} onChange={(e) => set(k, { amount: digits(e.target.value), manual: !!it.hours })} inputMode="numeric" placeholder="0" className="mt-0.5 font-semibold tabular-nums" aria-label="Valor" data-testid="custom-item-amount" />
+                  </label>
+                </div>
+                {it.hours ? (
+                  it.manual ? (
+                    <p className="text-xs text-amber-800" data-testid="custom-item-manual">
+                      Valor fixo (mudado à mão). <button type="button" onClick={() => set(k, { amount: calc(it.hours, rateN), manual: false })} className="font-semibold underline" data-testid="custom-item-recalc">Voltar a {it.hours} h × hora</button>
+                    </p>
+                  ) : (
+                    <p className="text-xs text-graphite-500" data-testid="custom-item-hours">{it.hours} h × {rateN ? fmtGs(rateN) : "valor da hora"}</p>
+                  )
+                ) : null}
+            </div>
+          </div>
+        ))}
+        <button type="button" onClick={() => setItems((l) => [...l, { title: "", description: "", amount: "" }])} className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-mist-200 bg-white px-3 text-sm font-medium" data-testid="custom-item-add">
           <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Adicionar item
         </button>
       </div>
-      {items.some((i) => i.title.trim()) ? (
-        <div className="flex min-h-[44px] items-center justify-between rounded-lg bg-graphite px-3 text-white sm:col-span-2" data-testid="custom-items-total">
-          <span className="text-sm">Total</span><span className="font-semibold tabular-nums">{fmtGs(total)}</span>
+      {filled.length ? (
+        <div className="rounded-xl bg-[#0B0414] p-4 text-white sm:col-span-2" data-testid="custom-items-total">
+          <div className="flex items-center justify-between text-[12px] text-white/70">
+            <span>{filled.length} {filled.length === 1 ? "item" : "itens"}{hoursTotal ? ` · ${Math.round(hoursTotal * 10) / 10} h` : ""}{rateN && hoursTotal ? ` · ${fmtGs(rateN)}/h` : ""}</span>
+            <span className="font-semibold uppercase tracking-[0.08em] text-[#FFC21A]">Total</span>
+          </div>
+          <p className="h-display mt-1 text-right text-[26px] tabular-nums">{fmtGs(total)}</p>
         </div>
       ) : (
         <Field label="Valor total do orçamento (Gs.)" optional="opcional">

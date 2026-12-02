@@ -6,6 +6,7 @@ import araujoLogo from "@/public/brand/araujo-tech-logo-branco.png";
 import { fmtGs } from "@/lib/sales-labels";
 import { ClientDecisionForm } from "@/components/sales/client-decision-form";
 import { BackToAraujo } from "@/components/sales/back-to-araujo";
+import { PrintProposal } from "@/components/sales/print-proposal";
 
 /* Página pública do orçamento de sistema personalizado: o cliente vê e aprova (ou recusa). Em espanhol. */
 
@@ -17,10 +18,10 @@ const fmtDate = (iso: string) => new Intl.DateTimeFormat("es-PY", { day: "2-digi
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-mist">
-      <header className="bg-[#0B0414]">
+      <header className="bg-[#0B0414] print:bg-[#0B0414] [print-color-adjust:exact]">
         <div className="mx-auto flex h-16 max-w-2xl items-center justify-between px-4">
           <a href="https://araujotechsistemas.com" aria-label="Araújo Tech Sistemas" data-testid="proposal-logo"><Image src={araujoLogo} alt="Araújo Tech Sistemas" priority sizes="160px" className="h-9 w-auto" /></a>
-          <BackToAraujo />
+          <div className="print:hidden"><BackToAraujo /></div>
         </div>
       </header>
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-6">{children}</main>
@@ -54,9 +55,17 @@ export default async function Proposal({ params }: { params: Promise<{ token: st
   return (
     <Shell>
       <section className="rounded-2xl border border-mist-200 bg-white p-5 sm:p-6" data-testid="proposal">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-brand">Presupuesto de sistema a medida</p>
-        <h1 className="h-display mt-2 text-[24px] leading-tight">{r.business_name}</h1>
-        {r.contact_name && <p className="mt-1 text-graphite-600">Atención: {r.contact_name}</p>}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-brand">Presupuesto de sistema a medida</p>
+            <h1 className="h-display mt-2 text-[24px] leading-tight">{r.business_name}</h1>
+            {r.contact_name && <p className="mt-1 text-graphite-600">Atención: {r.contact_name}</p>}
+          </div>
+          <div className="shrink-0 text-right text-[12px] text-graphite-500">
+            <p className="font-semibold text-graphite">N.º {String(r.id).slice(0, 6).toUpperCase()}</p>
+            {r.updated_at && <p>{fmtDate(r.updated_at)}</p>}
+          </div>
+        </div>
         <div className="mt-5 rounded-xl bg-mist/70 p-4">
           <p className="text-[13px] font-semibold text-graphite-600">Lo que vamos a desarrollar</p>
           <p className="mt-1.5 whitespace-pre-line text-[15px]">{r.description}</p>
@@ -72,23 +81,29 @@ export default async function Proposal({ params }: { params: Promise<{ token: st
           </div>
         )}
         {Array.isArray(r.quote_items) && r.quote_items.length > 0 && (
-          <div className="mt-5 overflow-hidden rounded-xl border border-mist-200" data-testid="proposal-items">
-            <p className="bg-mist/70 px-4 py-2.5 text-[13px] font-semibold text-graphite-600">Detalle del presupuesto</p>
+          <div className="mt-5 overflow-hidden rounded-2xl border border-mist-200" data-testid="proposal-items">
+            <div className="flex items-center justify-between bg-mist/70 px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-graphite-600">
+              <span>Detalle del presupuesto</span><span>Valor</span>
+            </div>
             <ul className="divide-y divide-mist-200">
               {(r.quote_items as { title: string; description: string; amount: number }[]).map((i, k) => (
-                <li key={k} className="flex items-start justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
+                <li key={k} className="flex items-start gap-3 px-4 py-3.5 [break-inside:avoid]">
+                  <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B0414] text-[11px] font-semibold text-[#FFC21A] [print-color-adjust:exact]">{k + 1}</span>
+                  <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-semibold">{i.title}</p>
-                    {i.description && <p className="mt-0.5 whitespace-pre-line text-[14px] text-graphite-600">{i.description}</p>}
+                    {i.description && <p className="mt-0.5 whitespace-pre-line text-[14px] leading-snug text-graphite-600">{i.description}</p>}
                   </div>
                   <p className="shrink-0 text-[15px] font-semibold tabular-nums">{i.amount ? fmtGs(Number(i.amount)) : "Incluido"}</p>
                 </li>
               ))}
-              <li className="flex items-center justify-between bg-[#0B0414] px-4 py-3 text-white">
-                <span className="text-[14px] font-semibold uppercase tracking-[0.06em]">Total</span>
-                <span className="text-[17px] font-semibold tabular-nums">{fmtGs(Number(r.quote_amount ?? 0))}</span>
-              </li>
             </ul>
+            <div className="flex items-end justify-between gap-3 bg-[#0B0414] px-4 py-4 text-white [print-color-adjust:exact]">
+              <div>
+                <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#FFC21A]">Total</p>
+                <p className="text-[12px] text-white/60">{r.quote_items.length} {r.quote_items.length === 1 ? "ítem" : "ítems"}</p>
+              </div>
+              <p className="h-display text-[26px] leading-none tabular-nums">{fmtGs(Number(r.quote_amount ?? 0))}</p>
+            </div>
           </div>
         )}
         <dl className={Array.isArray(r.quote_items) && r.quote_items.length ? "mt-4 grid gap-3" : "mt-5 grid grid-cols-2 gap-3"}>
@@ -107,7 +122,10 @@ export default async function Proposal({ params }: { params: Promise<{ token: st
             <p className="mt-1 whitespace-pre-line text-[15px]">{r.quote_notes}</p>
           </div>
         )}
-        <p className="mt-4 text-[12px] text-graphite-500">Válido hasta {fmtDate(r.share_expires_at)}.</p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[12px] text-graphite-500">Válido hasta {fmtDate(r.share_expires_at)}.</p>
+          <PrintProposal />
+        </div>
       </section>
 
       {r.client_decision ? (
@@ -117,7 +135,7 @@ export default async function Proposal({ params }: { params: Promise<{ token: st
           <p className="mt-1 text-sm text-graphite-600">{r.client_decision === "approved" ? "¡Gracias! Nos vamos a comunicar para los próximos pasos." : "Gracias por responder. Si quiere ajustar algo, escríbanos."}</p>
         </section>
       ) : (
-        <section className="rounded-2xl border border-mist-200 bg-white p-5 sm:p-6">
+        <section className="rounded-2xl border border-mist-200 bg-white p-5 sm:p-6 print:hidden">
           <h2 className="font-semibold">¿Aprueba este presupuesto?</h2>
           <div className="mt-4"><ClientDecisionForm token={token} /></div>
         </section>
