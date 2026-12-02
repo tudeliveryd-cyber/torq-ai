@@ -92,16 +92,45 @@ http
       if (json.text?.format?.name === "custom_system_report") {
         const parts = (json.input?.[0]?.content ?? []);
         const pdf = parts.some((c) => c.type === "input_file" && String(c.file_data).startsWith("data:application/pdf;base64,"));
+        const docx = parts.some((c) => c.type === "input_text" && String(c.text).includes("Documento \"") && String(c.text).includes("DOCX-TESTE"));
+        const imgs = parts.filter((c) => c.type === "input_image").length;
         const text = JSON.stringify({
-          summary: `[TESTE] Sistema de turnos para taller${pdf ? " (leu o PDF)" : ""}.`,
+          project_name: "Plataforma de personalización [TESTE]",
+          system_type: "[TESTE] Plataforma web com configurador",
+          summary: `[TESTE] Sistema de turnos para taller${pdf ? " (leu o PDF)" : ""}${docx ? " (leu o Word)" : ""}${imgs ? ` (${imgs} foto(s))` : ""}.`,
+          intro_es: "[TESTE] Presentación del proyecto para el cliente.",
           goal: "[TESTE] Organizar turnos e estoque.",
           users: ["[TESTE] Dono", "[TESTE] Recepção"],
-          modules: [{ name: "[TESTE] Turnos", description: "agenda com lembrete por WhatsApp" }, { name: "[TESTE] Estoque", description: "controle de peças" }],
-          screens: ["[TESTE] Agenda do dia"],
+          modules: [
+            { name: "[TESTE] Turnos", description: "Agenda con recordatorio por WhatsApp", complexity: "medium", features: [{ name: "Agenda", hours_min: 20, hours_rec: 30, hours_max: 40 }, { name: "Recordatorio WhatsApp", hours_min: 8, hours_rec: 10, hours_max: 16 }] },
+            { name: "[TESTE] Estoque", description: "Control de repuestos", complexity: "low", features: [{ name: "Alertas de mínimo", hours_min: 16, hours_rec: 24, hours_max: 32 }] },
+          ],
+          composition: [
+            { area: "design", hours_min: 8, hours_rec: 10, hours_max: 14, note: "telas" },
+            { area: "frontend", hours_min: 14, hours_rec: 20, hours_max: 28, note: "painel" },
+            { area: "backend", hours_min: 12, hours_rec: 18, hours_max: 24, note: "regras" },
+            { area: "database", hours_min: 4, hours_rec: 6, hours_max: 8, note: "tabelas" },
+            { area: "integrations", hours_min: 4, hours_rec: 6, hours_max: 10, note: "WhatsApp" },
+            { area: "ai", hours_min: 0, hours_rec: 0, hours_max: 0, note: "" },
+            { area: "infra", hours_min: 1, hours_rec: 2, hours_max: 2, note: "" },
+            { area: "tests", hours_min: 3, hours_rec: 4, hours_max: 6, note: "" },
+            { area: "deploy", hours_min: 1, hours_rec: 2, hours_max: 3, note: "" },
+            { area: "management", hours_min: 1, hours_rec: 2, hours_max: 3, note: "" },
+          ],
+          maintenance: { recommended: true, hours_month: 6, note: "[TESTE] ajustes e suporte" },
+          technologies: ["Next.js", "PostgreSQL"],
           integrations: ["[TESTE] WhatsApp"],
+          screens: ["[TESTE] Agenda do dia"],
+          tech_spec_es: "• [TESTE] Sistema web responsivo\n• Panel de administración",
+          includes_es: "• Desarrollo del sistema\n• Capacitación",
+          excludes_es: "• Hosting del primer año\n• Hardware",
+          assumptions: ["[TESTE] Um local"],
+          risks: ["[TESTE] Integração com WhatsApp depende de aprovação"],
           open_questions: ["[TESTE] Quantos usuários?"],
           complexity: "medium",
-          quote_items: [{ title: "Módulo de turnos", description: "Agenda con recordatorio por WhatsApp", hours: 40 }, { title: "Control de stock", description: "Repuestos y alertas de mínimo", hours: 24 }],
+          days_min: 20, days_rec: 30, days_max: 45,
+          justification: "[TESTE] Escopo médio.",
+          sources: ["[TESTE] PDF página 1"],
         });
         res.writeHead(200, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ id: "resp_test", object: "response", status: "completed", model: json.model, output: [{ type: "message", id: "msg_test", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] }] }));

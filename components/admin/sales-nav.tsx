@@ -15,7 +15,7 @@ export function SalesNav({ pending, late = 0, mine = 0, admin }: { pending: numb
     ["/comercial/relatorio", "Relatório", 0],
     ["/comercial/retornos", "Retornos", pending],
     ["/comercial/clientes", "Clientes", late],
-    ["/comercial/personalizados", "Personalizados", 0],
+    ["/comercial/personalizados", "Propostas", 0],
     ["/comercial/vendedores", "Vendedores", 0],
     ["/comercial/sistemas", "Sistemas", 0],
     ...(admin ? ([["/comercial/equipe", "Equipe", 0]] as [string, string, number][]) : []),

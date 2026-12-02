@@ -55,6 +55,14 @@ export const fmtTime = (iso: string) => fmt("es-PY", { hour: "2-digit", minute: 
 export const fmtDateTime = (iso: string, l: "pt" | "es") => `${fmtDateShort(iso, l)} ${fmtTime(iso)}`;
 
 /* Pedidos de sistema personalizado (migração 35) */
-export const CUSTOM_STATUS: Record<string, string> = { new: "Novo", analyzing: "Em análise", quoted: "Orçamento enviado", won: "Fechado", lost: "Perdido" };
-export const CUSTOM_STATUS_ES: Record<string, string> = { new: "Enviado", analyzing: "En análisis", quoted: "Presupuesto enviado", won: "Cerrado", lost: "Perdido" };
-export const customTone = (s: string) => (s === "won" ? "ok" : s === "lost" ? "bad" : s === "quoted" ? "brand" : s === "analyzing" ? "warn" : "neutral") as "ok" | "bad" | "brand" | "warn" | "neutral";
+/** Status comerciais das propostas (migração 38). */
+export const CUSTOM_STATUS: Record<string, string> = {
+  draft: "Em elaboração", review: "Aguardando revisão", sent: "Enviada ao cliente", viewed: "Visualizada", negotiating: "Em negociação",
+  changes: "Alteração solicitada", approved: "Aprovada", rejected: "Recusada", expired: "Expirada", converted: "Convertida em projeto",
+};
+export const CUSTOM_STATUS_ES: Record<string, string> = {
+  draft: "En preparación", review: "En revisión", sent: "Presupuesto enviado", viewed: "Visto por el cliente", negotiating: "En negociación",
+  changes: "Cambios pedidos", approved: "Aprobado", rejected: "Rechazado", expired: "Vencido", converted: "Proyecto en marcha",
+};
+export const customTone = (s: string) =>
+  (["approved", "converted"].includes(s) ? "ok" : ["rejected", "expired"].includes(s) ? "bad" : ["sent", "viewed", "negotiating"].includes(s) ? "brand" : ["review", "changes"].includes(s) ? "warn" : "neutral") as "ok" | "bad" | "brand" | "warn" | "neutral";

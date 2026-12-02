@@ -4,25 +4,38 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSales } from "@/lib/sales-auth";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, type Currency, type ExtraItem, type ModuleInfo, type QuoteItem } from "@/lib/proposal";
 
-/* Pedidos de sistema personalizado (migração 35): descrição do que o cliente quer + fotos, para a equipe orçar.
-   O dono/sócio usa o login (RLS da equipe). O vendedor usa o link dele: o servidor confere o link e grava com a chave do servidor. */
+/* Propostas Inteligentes (evolução dos pedidos de sistema personalizado, migrações 35, 37 e 38).
+   Equipe do Painel: login (RLS da equipe). Vendedor: link /v (o servidor confere o link e grava com a chave do servidor).
+   Cliente: link /propuesta (só a versão enviada, congelada; nunca custos internos). */
 
 export interface CustomState { ok?: boolean; error?: string; message?: string; id?: string }
 
 const CUSTOM_BUCKET = "sales-custom";
 const MAX_PHOTOS = 12;
+const MAX_FILES = 8;
+const MAX_FILE = 10 * 1024 * 1024;
 const uuid = z.string().uuid();
-const STATUSES = ["new", "analyzing", "quoted", "won", "lost"];
 const opt = (fd: FormData, k: string, max: number) => {
   const v = String(fd.get(k) ?? "").trim().slice(0, max);
   return v || null;
 };
+const num = (v: FormDataEntryValue | null) => {
+  const n = Number(String(v ?? "").replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
 const missing = (code?: string) => code === "42P01" || code === "PGRST205";
+const noColumn = (code?: string) => code === "42703" || code === "PGRST204";
+const M38 = "Falta rodar a migração 38 no Supabase (Propostas).";
 const refresh = (token?: string) => {
   revalidatePath("/comercial", "layout");
   revalidatePath("/minha-agenda");
   if (token) revalidatePath(`/v/${token}`, "layout");
+};
+const log = async (db: SupabaseClient, request_id: string, kind: string, actor: string | null, detail?: string | null, version?: number | null) => {
+  await db.from("sales_proposal_events").insert({ request_id, kind, actor: actor?.slice(0, 120) ?? null, detail: detail?.slice(0, 2000) ?? null, version: version ?? null });
 };
 
 function fields(fd: FormData, es: boolean) {
@@ -47,7 +60,15 @@ async function photoBytes(file: FormDataEntryValue | null) {
   return mime ? { bytes, mime, ext: mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg" } : null;
 }
 
-/* ---------- Dono / sócio (login do Painel) ---------- */
+/** Parâmetros padrão de preço da empresa (migração 38). */
+async function defaults(db: SupabaseClient) {
+  const { data } = await db.from("sales_config").select("proposal_cost_hour, proposal_margin_pct, proposal_currency, proposal_valid_days, proposal_payment_terms").eq("id", 1).maybeSingle();
+  return data as { proposal_cost_hour: number; proposal_margin_pct: number; proposal_currency: Currency; proposal_valid_days: number; proposal_payment_terms: string | null } | null;
+}
+const withDefaults = (d: Awaited<ReturnType<typeof defaults>>) =>
+  d ? { cost_hour: d.proposal_cost_hour, margin_pct: d.proposal_margin_pct, currency: d.proposal_currency, valid_days: d.proposal_valid_days, payment_terms: d.proposal_payment_terms } : {};
+
+/* ---------- Equipe (login do Painel) ---------- */
 
 export async function saveCustomRequest(_: CustomState, fd: FormData): Promise<CustomState> {
   const { supabase, name } = await requireSales("/comercial/personalizados");
@@ -55,13 +76,21 @@ export async function saveCustomRequest(_: CustomState, fd: FormData): Promise<C
   if ("error" in f) return { error: f.error };
   const id = String(fd.get("id") ?? "");
   const link = (k: string) => (uuid.safeParse(String(fd.get(k) ?? "")).success ? String(fd.get(k)) : null);
-  const q = uuid.safeParse(id).success
-    ? supabase.from("sales_custom_requests").update({ ...f.row, updated_at: new Date().toISOString() }).eq("id", id).select("id").single()
-    : supabase.from("sales_custom_requests").insert({ ...f.row, task_id: link("task_id"), visit_id: link("visit_id"), deal_id: link("deal_id"), author_name: name }).select("id").single();
-  const { data, error } = await q;
+  const editing = uuid.safeParse(id).success;
+  const extra: Record<string, unknown> = {};
+  if (fd.has("project_name")) extra.project_name = opt(fd, "project_name", 160);
+  if (fd.has("client_id")) extra.client_id = link("client_id");
+  if (fd.has("deal_id") && editing) extra.deal_id = link("deal_id");
+  const old = editing ? { ...f.row, updated_at: new Date().toISOString() } : { ...f.row, task_id: link("task_id"), visit_id: link("visit_id"), deal_id: link("deal_id"), author_name: name };
+  const run = async (row: Record<string, unknown>) =>
+    editing ? supabase.from("sales_custom_requests").update(row).eq("id", id).select("id").single() : supabase.from("sales_custom_requests").insert(row).select("id").single();
+  let { data, error } = await run(editing ? { ...old, ...extra } : { ...old, ...extra, ...withDefaults(await defaults(supabase)) });
+  // Migração 38 ainda não rodada: grava só os campos antigos
+  if (error && noColumn(error.code)) ({ data, error } = await run(old));
   if (error || !data) return { error: missing(error?.code) ? "Falta rodar a migração 35 no Supabase." : "Não foi possível salvar o pedido." };
+  if (!editing) await log(supabase, data.id, "created", name);
   refresh();
-  return { ok: true, id: data.id, message: "Pedido salvo." };
+  return { ok: true, id: data.id, message: editing ? "Dados salvos." : "Proposta criada." };
 }
 
 export async function addCustomPhoto(fd: FormData): Promise<CustomState> {
@@ -95,114 +124,231 @@ export async function removeCustomPhoto(fd: FormData) {
   refresh();
 }
 
-/** Situação e orçamento. */
-export async function updateCustomQuote(_: CustomState, fd: FormData): Promise<CustomState> {
-  const { supabase } = await requireSales("/comercial/personalizados");
-  const id = String(fd.get("id") ?? "");
-  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
-  const status = STATUSES.includes(String(fd.get("status"))) ? String(fd.get("status")) : "new";
-  const raw = String(fd.get("quote_amount") ?? "").replace(/\D/g, "");
-  const days = Number(String(fd.get("quote_days") ?? "").replace(/\D/g, ""));
-  // Orçamento em itens (migração 37): o total é a soma dos itens
-  const items = quoteItems(fd.get("quote_items"));
-  const row: Record<string, unknown> = {
-    status, quote_amount: items?.length ? items.reduce((t, i) => t + i.amount, 0) : raw ? Number(raw) : null, quote_notes: opt(fd, "quote_notes", 2000),
-    quote_days: days >= 1 && days <= 365 ? days : null, updated_at: new Date().toISOString(),
-  };
-  if (fd.has("quote_items")) row.quote_items = items?.length ? items : null;
-  const { error } = await supabase.from("sales_custom_requests").update(row).eq("id", id);
-  if (error) return { error: error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 37 no Supabase para o orçamento com itens." : "Não foi possível salvar." };
-  refresh();
-  return { ok: true, message: "Salvo." };
-}
+/* ---------- Itens, condições e custos ---------- */
 
-export interface QuoteItem { title: string; description: string; amount: number; hours?: number; manual?: boolean }
-function quoteItems(v: FormDataEntryValue | null): QuoteItem[] | null {
-  if (typeof v !== "string" || !v.trim()) return null;
+function parseJsonList(v: FormDataEntryValue | null): unknown[] {
+  if (typeof v !== "string" || !v.trim()) return [];
   try {
     const arr = JSON.parse(v);
-    if (!Array.isArray(arr)) return null;
-    return arr.slice(0, 40).map((i) => ({
-      title: String(i?.title ?? "").trim().slice(0, 160),
-      description: String(i?.description ?? "").trim().slice(0, 1000),
-      amount: Math.max(0, Math.min(1e12, Math.round(Number(String(i?.amount ?? "").replace(/\D/g, "")) || 0))),
-      // horas estimadas pela IA (o valor acompanha o valor da hora) e se o valor foi mudado à mão
-      ...(Number(i?.hours) > 0 && Number(i?.hours) <= 10000 ? { hours: Math.round(Number(i.hours) * 10) / 10, ...(i?.manual ? { manual: true } : {}) } : {}),
-    })).filter((i) => i.title.length > 0);
+    return Array.isArray(arr) ? arr : [];
   } catch {
-    return null;
+    return [];
   }
 }
+const money = (v: unknown) => Math.max(0, Math.min(1e12, Math.round(Number(String(v ?? "").replace(/[^\d.]/g, "")) || 0)));
+function quoteItems(v: FormDataEntryValue | null): QuoteItem[] {
+  return parseJsonList(v).slice(0, 60).map((i0) => {
+    const i = (i0 ?? {}) as Record<string, unknown>;
+    const hours = Number(i.hours);
+    return {
+      title: String(i.title ?? "").trim().slice(0, 160),
+      description: String(i.description ?? "").trim().slice(0, 1500),
+      amount: money(i.amount),
+      // horas (o valor acompanha o valor da hora) e se o valor foi mudado à mão
+      ...(hours > 0 && hours <= 10000 ? { hours: Math.round(hours * 10) / 10, ...(i.manual ? { manual: true } : {}) } : {}),
+    };
+  }).filter((i) => i.title.length > 0);
+}
+function extraItems(v: FormDataEntryValue | null): ExtraItem[] {
+  return parseJsonList(v).slice(0, 20).map((i0) => {
+    const i = (i0 ?? {}) as Record<string, unknown>;
+    return { title: String(i.title ?? "").trim().slice(0, 160), description: String(i.description ?? "").trim().slice(0, 800), amount: money(i.amount), ...(i.monthly ? { monthly: true } : {}) };
+  }).filter((i) => i.title.length > 0);
+}
+function moduleList(v: FormDataEntryValue | null): ModuleInfo[] {
+  return parseJsonList(v).slice(0, 30).map((m0) => {
+    const m = (m0 ?? {}) as Record<string, unknown>;
+    const features = Array.isArray(m.features) ? m.features.map((x) => String(x ?? "").trim().slice(0, 200)).filter(Boolean).slice(0, 40) : [];
+    return { name: String(m.name ?? "").trim().slice(0, 160), description: String(m.description ?? "").trim().slice(0, 1000), features };
+  }).filter((m) => m.name.length > 0);
+}
 
-/* ---------- PDF de especificações e relatório com IA (migração 37) ---------- */
+/** Salva a proposta (rascunho). Depois de enviada, o que o cliente viu fica congelado na versão; aqui só muda o rascunho. */
+export async function updateCustomQuote(_: CustomState, fd: FormData): Promise<CustomState> {
+  const { supabase, name } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const { data: cur, error: readErr } = await supabase.from("sales_custom_requests").select("status, current_version").eq("id", id).maybeSingle();
+  if (readErr) return { error: noColumn(readErr.code) ? M38 : "Não foi possível salvar." };
+  if (!cur) return { error: "Proposta não encontrada." };
+  if (["approved", "converted"].includes(cur.status)) return { error: "Proposta já aprovada pelo cliente: não dá mais para mudar os valores." };
+  const items = quoteItems(fd.get("quote_items"));
+  const extras = extraItems(fd.get("extras"));
+  const dType = ["pct", "amount"].includes(String(fd.get("discount_type"))) ? String(fd.get("discount_type")) : null;
+  const dValue = dType ? Math.max(0, num(fd.get("discount_value"))) : null;
+  if (dType === "pct" && (dValue ?? 0) > 100) return { error: "O desconto não pode passar de 100%." };
+  const raw = money(fd.get("quote_amount"));
+  const totals = computeTotals(items.length ? items : raw ? [{ amount: raw }] : [], extras, dType, dValue);
+  const days = Math.round(num(fd.get("quote_days")));
+  const valid = Math.round(num(fd.get("valid_days")));
+  const currency = (CURRENCIES.includes(String(fd.get("currency")) as Currency) ? String(fd.get("currency")) : "PYG") as Currency;
+  // Status: os manuais vêm do formulário; mexer numa proposta já enviada passa para "Em negociação"
+  const picked = String(fd.get("status") ?? "");
+  let status = cur.status as string;
+  if ((MANUAL_STATUS as readonly string[]).includes(picked) && picked !== String(fd.get("status_was") ?? cur.status)) status = picked;
+  else if (["sent", "viewed", "changes", "expired"].includes(cur.status)) status = "negotiating";
+  const row: Record<string, unknown> = {
+    status, quote_amount: totals.total || null, quote_items: items.length ? items : null, extras: extras.length ? extras : null,
+    discount_type: dType, discount_value: dValue, quote_days: days >= 1 && days <= 730 ? days : null,
+    payment_terms: opt(fd, "payment_terms", 2000), valid_days: valid >= 1 && valid <= 180 ? valid : 15,
+    includes: opt(fd, "includes", 3000), excludes: opt(fd, "excludes", 3000), quote_notes: opt(fd, "quote_notes", 2000),
+    project_name: opt(fd, "project_name", 160), intro: opt(fd, "intro", 4000), tech_spec: opt(fd, "tech_spec", 12000), technologies: opt(fd, "technologies", 1000),
+    currency, scenario: ["min", "rec", "max"].includes(String(fd.get("scenario"))) ? String(fd.get("scenario")) : null,
+    updated_at: new Date().toISOString(),
+  };
+  if (fd.has("cost_hour")) row.cost_hour = num(fd.get("cost_hour")) || null;
+  if (fd.has("margin_pct")) {
+    const m = num(fd.get("margin_pct"));
+    row.margin_pct = m >= 0 && m < 95 ? m : null;
+  }
+  if (fd.has("other_costs")) row.other_costs = num(fd.get("other_costs")) || null;
+  if (fd.has("modules")) { const ml = moduleList(fd.get("modules")); row.modules = ml.length ? ml : null; }
+  const { error } = await supabase.from("sales_custom_requests").update(row).eq("id", id);
+  if (error) return { error: noColumn(error.code) ? M38 : "Não foi possível salvar." };
+  await log(supabase, id, status !== cur.status ? "status" : "saved", name, `Total ${fmtMoney(totals.total, currency)}${status !== cur.status ? ` · status: ${status}` : ""}`);
+  refresh();
+  return { ok: true, message: cur.current_version > 0 ? "Salvo. Para o cliente ver as mudanças, envie a nova versão." : "Salvo." };
+}
 
-const MAX_PDF = 10 * 1024 * 1024;
+/** Parâmetros padrão de preço da empresa (só administradores). */
+export async function saveProposalDefaults(_: CustomState, fd: FormData): Promise<CustomState> {
+  const { supabase, isAdmin } = await requireSales("/comercial/personalizados");
+  if (!isAdmin) return { error: "Só administradores mudam os parâmetros da empresa." };
+  const cost = num(fd.get("proposal_cost_hour"));
+  const margin = num(fd.get("proposal_margin_pct"));
+  const valid = Math.round(num(fd.get("proposal_valid_days")));
+  const currency = CURRENCIES.includes(String(fd.get("proposal_currency")) as Currency) ? String(fd.get("proposal_currency")) : "PYG";
+  if (!(cost > 0) || margin < 0 || margin >= 95 || valid < 1 || valid > 180) return { error: "Confira os valores (margem entre 0 e 94%, validade entre 1 e 180 dias)." };
+  const { error } = await supabase.from("sales_config").update({
+    proposal_cost_hour: cost, proposal_margin_pct: margin, proposal_currency: currency, proposal_valid_days: valid,
+    proposal_payment_terms: opt(fd, "proposal_payment_terms", 2000), updated_at: new Date().toISOString(),
+  }).eq("id", 1);
+  if (error) return { error: noColumn(error.code) ? M38 : "Não foi possível salvar." };
+  refresh();
+  return { ok: true, message: "Parâmetros salvos. Valem para as novas propostas." };
+}
 
-/** O PDF já foi enviado pelo navegador para o armazenamento; aqui confere, guarda no pedido e gera o relatório. */
-export async function attachCustomSpec(fd: FormData): Promise<CustomState> {
-  const { supabase } = await requireSales("/comercial/personalizados");
-  const id = String(fd.get("request_id") ?? "");
-  const path = String(fd.get("path") ?? "");
-  if (!uuid.safeParse(id).success || !new RegExp(`^${id}/spec-[0-9a-f-]{36}\\.pdf$`).test(path)) return { error: "Arquivo inválido." };
-  const { data: file } = await supabase.storage.from(CUSTOM_BUCKET).download(path);
+/* ---------- Arquivos (PDF, Word, texto) e análise com IA ---------- */
+
+const EXT_MIME: Record<string, string> = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", txt: "text/plain" };
+
+async function checkFile(bytes: Uint8Array, ext: string) {
+  if (bytes.length === 0 || bytes.length > MAX_FILE) return false;
+  if (ext === "pdf") return String.fromCharCode(...bytes.slice(0, 5)) === "%PDF-";
+  if (ext === "docx") return (await import("@/lib/docx-text")).isDocx(bytes);
+  if (ext === "txt") return !bytes.slice(0, 4096).includes(0);
+  return false;
+}
+
+async function attachFile(db: SupabaseClient, id: string, path: string, name: string, actor: string): Promise<CustomState> {
+  const m = new RegExp(`^${id}/doc-[0-9a-f-]{36}\\.(pdf|docx|txt)$`).exec(path);
+  if (!m) return { error: "Arquivo inválido." };
+  const ext = m[1];
+  const { count } = await db.from("sales_custom_request_files").select("id", { count: "exact", head: true }).eq("request_id", id);
+  const { data: file } = await db.storage.from(CUSTOM_BUCKET).download(path);
   const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
-  if (!bytes || bytes.length > MAX_PDF || String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") {
-    await supabase.storage.from(CUSTOM_BUCKET).remove([path]);
-    return { error: "O arquivo não é um PDF válido (até 10 MB)." };
+  if ((count ?? 0) >= MAX_FILES || !bytes || !(await checkFile(bytes, ext))) {
+    await db.storage.from(CUSTOM_BUCKET).remove([path]);
+    return { error: (count ?? 0) >= MAX_FILES ? `Limite de ${MAX_FILES} arquivos por proposta.` : "O arquivo não pôde ser lido (PDF, Word .docx ou texto, até 10 MB)." };
   }
-  const { data: cur } = await supabase.from("sales_custom_requests").select("spec_path").eq("id", id).maybeSingle();
-  const name = String(fd.get("name") ?? "especificacoes.pdf").replace(/[\r\n]/g, " ").slice(0, 200);
-  const { error } = await supabase.from("sales_custom_requests").update({ spec_path: path, spec_name: name, spec_size: bytes.length, updated_at: new Date().toISOString() }).eq("id", id);
+  const clean = name.replace(/[\r\n]/g, " ").slice(0, 200) || `documento.${ext}`;
+  const { error } = await db.from("sales_custom_request_files").insert({ request_id: id, storage_path: path, name: clean, size: bytes.length, mime: EXT_MIME[ext] });
   if (error) {
-    await supabase.storage.from(CUSTOM_BUCKET).remove([path]);
-    return { error: error.code === "42703" || error.code === "PGRST204" ? "Falta rodar a migração 37 no Supabase." : "Não foi possível guardar o PDF." };
+    await db.storage.from(CUSTOM_BUCKET).remove([path]);
+    return { error: missing(error.code) ? M38 : "Não foi possível guardar o arquivo." };
   }
-  if (cur?.spec_path && cur.spec_path !== path) await supabase.storage.from(CUSTOM_BUCKET).remove([cur.spec_path]);
-  refresh();
-  const r = await makeReport(id);
-  return r.error ? { ok: true, message: `PDF guardado. ${r.error}` } : { ok: true, message: "PDF guardado e relatório pronto." };
+  await log(db, id, "file", actor, clean);
+  return { ok: true, message: "Arquivo anexado. Toque em “Analisar projeto com IA”." };
 }
 
-export async function removeCustomSpec(fd: FormData) {
-  const { supabase } = await requireSales("/comercial/personalizados");
+/** O arquivo já foi enviado pelo navegador para o armazenamento; aqui confere e guarda na proposta. */
+export async function attachCustomFile(fd: FormData): Promise<CustomState> {
+  const { supabase, name } = await requireSales("/comercial/personalizados");
   const id = String(fd.get("request_id") ?? "");
-  if (!uuid.safeParse(id).success) return;
-  const { data } = await supabase.from("sales_custom_requests").select("spec_path").eq("id", id).maybeSingle();
-  if (!data?.spec_path) return;
-  const { error } = await supabase.from("sales_custom_requests").update({ spec_path: null, spec_name: null, spec_size: null }).eq("id", id);
-  if (!error) await supabase.storage.from(CUSTOM_BUCKET).remove([data.spec_path]);
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const r = await attachFile(supabase, id, String(fd.get("path") ?? ""), String(fd.get("name") ?? ""), name);
+  refresh();
+  return r;
+}
+
+export async function removeCustomFile(fd: FormData) {
+  const { supabase } = await requireSales("/comercial/personalizados");
+  const fileId = Number(fd.get("file_id"));
+  if (!Number.isInteger(fileId)) return;
+  const { data } = await supabase.from("sales_custom_request_files").select("request_id, storage_path").eq("id", fileId).maybeSingle();
+  if (!data) return;
+  const { error } = await supabase.from("sales_custom_request_files").delete().eq("id", fileId);
+  if (!error) {
+    await supabase.storage.from(CUSTOM_BUCKET).remove([data.storage_path]);
+    await supabase.from("sales_custom_requests").update({ spec_path: null, spec_name: null, spec_size: null }).eq("id", data.request_id).eq("spec_path", data.storage_path);
+  }
   refresh();
 }
 
-/** Gera (ou refaz) o relatório com IA a partir da descrição e do PDF. */
+/** Botão “Analisar projeto com IA”. */
 export async function generateCustomReport(_: CustomState, fd: FormData): Promise<CustomState> {
   const id = String(fd.get("request_id") ?? "");
   if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
   const r = await makeReport(id);
-  return r.error ? { error: r.error } : { ok: true, message: "Relatório pronto." };
+  return r.error ? { error: r.error } : { ok: true, message: "Análise pronta. Revise os itens e os valores." };
 }
 
 async function makeReport(id: string): Promise<{ error?: string }> {
-  const { supabase, user } = await requireSales("/comercial/personalizados");
+  const { supabase, user, name } = await requireSales("/comercial/personalizados");
   const { isOpenAIConfigured } = await import("@/lib/ai/openai");
   if (!isOpenAIConfigured()) return { error: "A IA não está configurada (falta a chave da OpenAI)." };
-  const { data: r } = await supabase.from("sales_custom_requests").select("business_name, description, spec_path, spec_name").eq("id", id).maybeSingle();
+  const { data: r } = await supabase.from("sales_custom_requests").select("*").eq("id", id).maybeSingle();
   if (!r) return { error: "Pedido não encontrado." };
-  let pdf: { name: string; base64: string } | null = null;
-  if (r.spec_path) {
-    const { data: file } = await supabase.storage.from(CUSTOM_BUCKET).download(r.spec_path);
-    if (file) pdf = { name: r.spec_name ?? "especificacoes.pdf", base64: Buffer.from(await file.arrayBuffer()).toString("base64") };
+  const { data: fileRows } = await supabase.from("sales_custom_request_files").select("storage_path, name, mime").eq("request_id", id).order("created_at");
+  const { data: photoRows } = await supabase.from("sales_custom_request_photos").select("storage_path").eq("request_id", id).order("created_at").limit(6);
+  const docs = (fileRows ?? []) as { storage_path: string; name: string | null; mime: string | null }[];
+  if (!docs.length && r.spec_path) docs.push({ storage_path: r.spec_path, name: r.spec_name, mime: "application/pdf" });
+  const files: { name: string; kind: "pdf" | "text"; base64?: string; text?: string }[] = [];
+  let budget = 30 * 1024 * 1024;
+  for (const d of docs) {
+    const { data: blob } = await supabase.storage.from(CUSTOM_BUCKET).download(d.storage_path);
+    if (!blob || blob.size > budget) continue;
+    budget -= blob.size;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const nm = d.name ?? d.storage_path.split("/").pop() ?? "documento";
+    if (d.storage_path.endsWith(".pdf")) files.push({ name: nm, kind: "pdf", base64: Buffer.from(bytes).toString("base64") });
+    else if (d.storage_path.endsWith(".docx")) {
+      const text = (await import("@/lib/docx-text")).docxText(bytes);
+      if (text) files.push({ name: nm, kind: "text", text });
+    } else files.push({ name: nm, kind: "text", text: Buffer.from(bytes).toString("utf8") });
+  }
+  const images: { mime: string; base64: string }[] = [];
+  for (const p of (photoRows ?? []) as { storage_path: string }[]) {
+    const { data: blob } = await supabase.storage.from(CUSTOM_BUCKET).download(p.storage_path);
+    if (!blob) continue;
+    const ext = p.storage_path.split(".").pop();
+    images.push({ mime: ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg", base64: Buffer.from(await blob.arrayBuffer()).toString("base64") });
   }
   try {
-    const { customReport } = await import("@/lib/ai/custom-report");
-    const report = await customReport({ business: r.business_name, description: r.description, pdf, userId: user.id });
-    const { error } = await supabase.from("sales_custom_requests").update({ ai_report: report, ai_report_at: new Date().toISOString() }).eq("id", id);
-    if (error) return { error: "Não foi possível guardar o relatório." };
+    const { customReport, scenarioHours } = await import("@/lib/ai/custom-report");
+    const report = await customReport({ business: r.business_name, description: r.description, files, images, userId: user.id });
+    // Preenche a proposta só onde ainda está vazio (não apaga o que a equipe já escreveu)
+    const fill: Record<string, unknown> = { ai_report: report, ai_report_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    if ("project_name" in r) {
+      if (!r.project_name && report.project_name) fill.project_name = report.project_name.slice(0, 160);
+      if (!r.intro && report.intro_es) fill.intro = report.intro_es.slice(0, 4000);
+      if (!r.tech_spec && report.tech_spec_es) fill.tech_spec = report.tech_spec_es.slice(0, 12000);
+      if (!r.technologies && report.technologies?.length) fill.technologies = report.technologies.join(", ").slice(0, 1000);
+      if (!r.includes && report.includes_es) fill.includes = report.includes_es.slice(0, 3000);
+      if (!r.excludes && report.excludes_es) fill.excludes = report.excludes_es.slice(0, 3000);
+      if (!r.quote_days && report.days_rec) fill.quote_days = Math.min(730, report.days_rec);
+      if (!(Array.isArray(r.modules) && r.modules.length) && report.modules?.length)
+        fill.modules = report.modules.slice(0, 30).map((m) => ({ name: m.name.slice(0, 160), description: m.description.slice(0, 1000), features: (m.features ?? []).map((f) => f.name.slice(0, 200)).slice(0, 40) }));
+      if (r.status === "draft") fill.status = "review";
+    }
+    const { error } = await supabase.from("sales_custom_requests").update(fill).eq("id", id);
+    if (error) return { error: "Não foi possível guardar a análise." };
+    await log(supabase, id, "ai", name, `${files.length} documento(s), ${images.length} foto(s) · cerca de ${scenarioHours(report, "rec")} h no cenário recomendado`);
     refresh();
     return {};
   } catch (e) {
-    console.error("[personalizado] relatório", e);
-    return { error: "A IA não conseguiu gerar o relatório agora. Tente de novo em alguns minutos." };
+    console.error("[proposta] análise", e);
+    return { error: "A IA não conseguiu analisar agora. Tente de novo em alguns minutos." };
   }
 }
 
@@ -213,6 +359,150 @@ export async function deleteCustomRequest(fd: FormData) {
   if (!uuid.safeParse(id).success) return;
   await supabase.from("sales_custom_requests").update({ deleted_at: fd.get("restore") === "1" ? null : new Date().toISOString() }).eq("id", id);
   refresh();
+}
+
+/* ---------- Envio ao cliente: versões congeladas e link ---------- */
+
+export type ShareResult = CustomState & { link?: string; waText?: string; phone?: string | null; version?: number };
+
+/** “Gerar link da proposta”: congela o rascunho como nova versão e gera o link exclusivo dela. */
+export async function createCustomShareLink(_: ShareResult, fd: FormData): Promise<ShareResult> {
+  const { supabase, name } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const { data: r } = await supabase.from("sales_custom_requests").select("*").eq("id", id).maybeSingle();
+  if (!r) return { error: "Pedido não encontrado." };
+  if (!("current_version" in r)) return { error: M38 };
+  if (["approved", "converted"].includes(r.status)) return { error: "Proposta já aprovada pelo cliente: não dá para enviar outra versão." };
+  if (!r.quote_amount) return { error: "Coloque os itens e os valores e salve antes de gerar o link." };
+  const { data: photoRows } = await supabase.from("sales_custom_request_photos").select("storage_path").eq("request_id", id).order("created_at");
+  const version = Number(r.current_version ?? 0) + 1;
+  const validDays = Number(r.valid_days) || 15;
+  const expires = new Date(Date.now() + validDays * 864e5).toISOString();
+  const snapshot = buildSnapshot(r, version, ((photoRows ?? []) as { storage_path: string }[]).map((p) => p.storage_path), expires);
+  const { randomBytes } = await import("node:crypto");
+  const { hashShare } = await import("@/lib/proposal-server");
+  const raw = randomBytes(24).toString("base64url");
+  const { error: vErr } = await supabase.from("sales_proposal_versions").insert({ request_id: id, version, snapshot, total: snapshot.total, share_hash: hashShare(raw), expires_at: expires, sent_by: name });
+  if (vErr) return { error: missing(vErr.code) ? M38 : vErr.code === "23505" ? "Outra pessoa acabou de enviar uma versão. Atualize a página." : "Não foi possível gerar o link." };
+  const now = new Date().toISOString();
+  await supabase.from("sales_custom_requests").update({
+    current_version: version, sent_at: now, status: "sent", share_expires_at: expires,
+    client_decision: null, client_decided_at: null, client_name: null, client_comment: null, client_doc: null, client_role: null, client_email: null,
+    original_amount: r.original_amount ?? snapshot.total, updated_at: now,
+  }).eq("id", id);
+  if (r.deal_id) {
+    await supabase.from("sales_deals").update({ proposal_at: now, updated_at: now }).eq("id", r.deal_id);
+    await supabase.from("sales_deal_log").insert({ deal_id: r.deal_id, actor: "admin", actor_name: name, detail: `Proposta ${proposalCode(r.proposal_no, r.created_at)} v${version} enviada · ${fmtMoney(snapshot.total, snapshot.currency)}` });
+  }
+  await log(supabase, id, "sent", name, `Versão ${version} · ${fmtMoney(snapshot.total, snapshot.currency)} · vale até ${expires.slice(0, 10)}`, version);
+  const { publicOrigin } = await import("@/lib/origin");
+  const link = `${await publicOrigin()}/propuesta/${raw}`;
+  const first = r.contact_name ? ` ${String(r.contact_name).split(/\s+/)[0]}` : "";
+  const what = r.project_name ? `«${r.project_name}»` : `el sistema para ${r.business_name}`;
+  const waText = version > 1
+    ? `Hola${first}, le enviamos la versión ${version} de la propuesta de ${what}, con los ajustes conversados.\n\nPuede verla y aprobarla aquí:\n${link}\n\nAraújo Tech Sistemas.`
+    : `Hola${first}, le enviamos la propuesta de ${what}.\n\nPuede verla, descargar el PDF y aprobarla aquí:\n${link}\n\nCualquier duda, estamos a disposición. Araújo Tech Sistemas.`;
+  refresh();
+  return { ok: true, link, waText, phone: r.contact_phone, version, message: `Versão ${version} enviada. O link vale ${validDays} dias.` };
+}
+
+/** Gera um novo link para a versão atual (o anterior para de funcionar). Não muda o conteúdo. */
+export async function renewProposalLink(_: ShareResult, fd: FormData): Promise<ShareResult> {
+  const { supabase, name } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const { data: r } = await supabase.from("sales_custom_requests").select("current_version, valid_days, contact_phone, contact_name, project_name, status").eq("id", id).maybeSingle();
+  if (!r?.current_version) return { error: "Ainda não há versão enviada." };
+  const { randomBytes } = await import("node:crypto");
+  const { hashShare } = await import("@/lib/proposal-server");
+  const raw = randomBytes(24).toString("base64url");
+  const expires = new Date(Date.now() + (Number(r.valid_days) || 15) * 864e5).toISOString();
+  const { error } = await supabase.from("sales_proposal_versions").update({ share_hash: hashShare(raw), expires_at: expires }).eq("request_id", id).eq("version", r.current_version);
+  if (error) return { error: "Não foi possível gerar o link." };
+  await supabase.from("sales_custom_requests").update({ share_expires_at: expires, ...(r.status === "expired" ? { status: "sent" } : {}) }).eq("id", id);
+  await log(supabase, id, "link", name, `Versão ${r.current_version} · vale até ${expires.slice(0, 10)}`, r.current_version);
+  const { publicOrigin } = await import("@/lib/origin");
+  const link = `${await publicOrigin()}/propuesta/${raw}`;
+  const first = r.contact_name ? ` ${String(r.contact_name).split(/\s+/)[0]}` : "";
+  refresh();
+  return { ok: true, link, phone: r.contact_phone, version: r.current_version, waText: `Hola${first}, le reenviamos el enlace de la propuesta${r.project_name ? ` «${r.project_name}»` : ""}:\n${link}\n\nAraújo Tech Sistemas.`, message: "Novo link gerado. O anterior parou de funcionar." };
+}
+
+/* ---------- Depois da resposta: retorno na agenda e conversão em projeto ---------- */
+
+export async function scheduleProposalFollowUp(_: CustomState, fd: FormData): Promise<CustomState> {
+  const { supabase, name } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const { asuncionInstant } = await import("@/lib/sales");
+  const when = asuncionInstant(String(fd.get("date") ?? ""), String(fd.get("time") ?? ""));
+  if (!when) return { error: "Escolha o dia e a hora do retorno." };
+  if (new Date(when).getTime() < Date.now() - 3600e3) return { error: "O retorno não pode ser no passado." };
+  const kind = ["call", "visit", "whatsapp"].includes(String(fd.get("kind"))) ? String(fd.get("kind")) : "call";
+  const note = opt(fd, "note", 500);
+  const { data: r } = await supabase.from("sales_custom_requests").select("business_name, contact_name, contact_phone, deal_id, visit_id, rep_id, proposal_no, created_at, status").eq("id", id).maybeSingle();
+  if (!r) return { error: "Proposta não encontrada." };
+  const reason = [`Negociar proposta ${proposalCode(r.proposal_no, r.created_at)}`, note].filter(Boolean).join(" · ");
+  let where = "";
+  const { data: deal } = r.deal_id ? await supabase.from("sales_deals").select("*").eq("id", r.deal_id).maybeSingle() : { data: null };
+  const repId = r.rep_id ?? deal?.rep_id ?? null;
+  if (deal && repId) {
+    const { data: from } = r.visit_id ? await supabase.from("sales_visits").select("*").eq("id", r.visit_id).maybeSingle() : { data: null };
+    const { createFollowUp } = await import("@/lib/sales-deal");
+    const vid = await createFollowUp(supabase, deal, from, { when, kind, reason, repId }, { kind: "admin", name, lang: "pt" });
+    if (!vid) return { error: "Não foi possível agendar na agenda do vendedor." };
+    where = "agenda do vendedor";
+  } else {
+    const { error } = await supabase.from("sales_owner_tasks").insert({
+      kind: kind === "visit" ? "visit" : "call", title: `Retorno: ${r.business_name}`.slice(0, 160), starts_at: when,
+      contact_name: r.contact_name, contact_phone: r.contact_phone, notes: reason.slice(0, 1000),
+    });
+    if (error) return { error: "Não foi possível agendar na Minha agenda." };
+    where = "Minha agenda";
+  }
+  if (["sent", "viewed", "changes"].includes(r.status)) await supabase.from("sales_custom_requests").update({ status: "negotiating" }).eq("id", id);
+  const { fmtDateTime } = await import("@/lib/sales-labels");
+  await log(supabase, id, "followup", name, `${fmtDateTime(when, "pt")} · ${where}${note ? ` · ${note}` : ""}`);
+  refresh();
+  return { ok: true, message: `Retorno agendado na ${where}.` };
+}
+
+export async function convertProposal(_: CustomState, fd: FormData): Promise<CustomState> {
+  const { supabase, name } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const { data: r } = await supabase.from("sales_custom_requests").select("*").eq("id", id).maybeSingle();
+  if (!r) return { error: "Proposta não encontrada." };
+  if (r.status !== "approved") return { error: "Só dá para converter uma proposta aprovada pelo cliente." };
+  const now = new Date().toISOString();
+  const amount = Number(r.final_amount ?? r.quote_amount ?? 0);
+  const project = r.project_name || `Sistema para ${r.business_name}`;
+  const code = proposalCode(r.proposal_no, r.created_at);
+  const { data: ok, error } = await supabase.from("sales_custom_requests").update({ status: "converted", converted_at: now, updated_at: now }).eq("id", id).eq("status", "approved").select("id").maybeSingle();
+  if (error || !ok) return { error: "Não foi possível converter." };
+  // Negócio fechado (sem criar mensalidade: o projeto é um valor único)
+  if (r.deal_id) {
+    const { data: deal } = await supabase.from("sales_deals").select("stage, won_at").eq("id", r.deal_id).maybeSingle();
+    if (deal && deal.stage !== "won") {
+      await supabase.from("sales_deals").update({ stage: "won", stage_changed_at: now, won_at: deal.won_at ?? now, won_amount: Math.round(amount), won_plan: `Sistema a medida · ${project}`.slice(0, 120), updated_at: now }).eq("id", r.deal_id);
+      const { STAGE } = await import("@/lib/sales-labels");
+      const from = STAGE.pt[deal.stage as keyof typeof STAGE.pt] ?? deal.stage;
+      await supabase.from("sales_deal_log").insert({ deal_id: r.deal_id, actor: "admin", actor_name: name, from_stage: deal.stage, to_stage: "won", detail: `${from} → ${STAGE.pt.won} · Proposta ${code} aprovada · ${fmtMoney(amount, r.currency)}` });
+    }
+  }
+  // Projeto: tarefa de início na Minha agenda de quem converteu
+  const start = String(fd.get("start") ?? "");
+  const { asuncionInstant, todayAsuncion } = await import("@/lib/sales");
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const startsAt = asuncionInstant(day, "09:00") ?? asuncionInstant(todayAsuncion(), "09:00");
+  await supabase.from("sales_owner_tasks").insert({
+    kind: "task", title: `Início do projeto: ${project}`.slice(0, 160), starts_at: startsAt, contact_name: r.contact_name, contact_phone: r.contact_phone,
+    notes: `Proposta ${code} v${r.accepted_version ?? r.current_version} aprovada por ${r.client_name ?? "cliente"} · ${fmtMoney(amount, r.currency)}${r.quote_days ? ` · prazo ${r.quote_days} dias` : ""}`.slice(0, 1000),
+  });
+  await log(supabase, id, "converted", name, `${project} · ${fmtMoney(amount, r.currency)}${r.deal_id ? " · negócio marcado como fechado" : ""}`);
+  refresh();
+  return { ok: true, message: r.deal_id ? "Projeto criado e negócio marcado como fechado." : "Projeto criado na Minha agenda." };
 }
 
 /* ---------- Vendedor (link /v/[token]) ---------- */
@@ -237,10 +527,11 @@ export async function repSaveCustomRequest(_: CustomState, fd: FormData): Promis
   if (!uuid.safeParse(visitId).success) return { error: BAD_LINK };
   const { data: visit } = await c.admin.from("sales_visits").select("id, deal_id, deleted_at").eq("id", visitId).eq("rep_id", c.rep.id).maybeSingle();
   if (!visit || visit.deleted_at) return { error: BAD_LINK };
-  const { data, error } = await c.admin.from("sales_custom_requests")
-    .insert({ ...f.row, visit_id: visit.id, deal_id: visit.deal_id, rep_id: c.rep.id, author_name: c.rep.name })
-    .select("id").single();
+  const row = { ...f.row, visit_id: visit.id, deal_id: visit.deal_id, rep_id: c.rep.id, author_name: c.rep.name };
+  let { data, error } = await c.admin.from("sales_custom_requests").insert({ ...row, project_name: opt(fd, "project_name", 160), ...withDefaults(await defaults(c.admin)) }).select("id").single();
+  if (error && noColumn(error.code)) ({ data, error } = await c.admin.from("sales_custom_requests").insert(row).select("id").single());
   if (error || !data) return { error: "No se pudo guardar. Intente de nuevo." };
+  await log(c.admin, data.id, "created", c.rep.name, "Pedido do vendedor (link)");
   refresh(c.token);
   return { ok: true, id: data.id, message: "Pedido enviado." };
 }
@@ -269,51 +560,76 @@ export async function repAddCustomPhoto(fd: FormData): Promise<CustomState> {
   return { ok: true };
 }
 
-/* ---------- Link do orçamento para o cliente ---------- */
-
-const hashShare = async (raw: string) => (await import("node:crypto")).createHash("sha256").update(raw).digest("hex");
-
-/** Gera o link do orçamento (o anterior para de funcionar). Vale 30 dias. */
-export async function createCustomShareLink(_: CustomState & { link?: string; waText?: string }, fd: FormData): Promise<CustomState & { link?: string; waText?: string; phone?: string | null }> {
-  const { supabase } = await requireSales("/comercial/personalizados");
-  const id = String(fd.get("id") ?? "");
-  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
-  const { data: r } = await supabase.from("sales_custom_requests").select("business_name, contact_name, contact_phone, quote_amount, status").eq("id", id).maybeSingle();
-  if (!r) return { error: "Pedido não encontrado." };
-  if (!r.quote_amount) return { error: "Coloque o valor do orçamento e salve antes de gerar o link." };
-  const { randomBytes } = await import("node:crypto");
-  const raw = randomBytes(24).toString("base64url");
-  const { error } = await supabase.from("sales_custom_requests").update({
-    share_hash: await hashShare(raw), share_expires_at: new Date(Date.now() + 30 * 864e5).toISOString(),
-    client_decision: null, client_decided_at: null, client_name: null, client_comment: null,
-    status: ["new", "analyzing"].includes(r.status) ? "quoted" : r.status, updated_at: new Date().toISOString(),
-  }).eq("id", id);
-  if (error) return { error: missing(error.code) ? "Falta rodar a migração 35 no Supabase." : "Não foi possível gerar o link." };
-  const { publicOrigin } = await import("@/lib/origin");
-  const link = `${await publicOrigin()}/propuesta/${raw}`;
-  const first = r.contact_name ? ` ${String(r.contact_name).split(/\s+/)[0]}` : "";
-  const waText = `Hola${first}, le enviamos el presupuesto del sistema para ${r.business_name}.\n\nPuede verlo y aprobarlo aquí:\n${link}\n\nCualquier duda, estamos a disposición. Araújo Tech Sistemas.`;
-  refresh();
-  return { ok: true, link, waText, phone: r.contact_phone, message: "Link gerado. Vale 30 dias." };
+/** Vendedor: autorização para enviar um documento (PDF/Word/texto) direto ao armazenamento, só no próprio pedido. */
+export async function repFileUploadUrl(fd: FormData): Promise<CustomState & { path?: string; uploadToken?: string }> {
+  const c = await repContext(fd);
+  if (!c) return { error: BAD_LINK };
+  const id = String(fd.get("request_id") ?? "");
+  const ext = String(fd.get("ext") ?? "");
+  if (!uuid.safeParse(id).success || !EXT_MIME[ext]) return { error: "Archivo no permitido (PDF, Word .docx o texto)." };
+  const { data: req } = await c.admin.from("sales_custom_requests").select("id").eq("id", id).eq("rep_id", c.rep.id).maybeSingle();
+  if (!req) return { error: BAD_LINK };
+  const path = `${id}/doc-${randomUUID()}.${ext}`;
+  const { data, error } = await c.admin.storage.from(CUSTOM_BUCKET).createSignedUploadUrl(path);
+  if (error || !data) return { error: "No se pudo preparar el envío." };
+  return { ok: true, path, uploadToken: data.token };
 }
 
-/** Página pública: o cliente aprova ou recusa o orçamento. */
+export async function repAttachCustomFile(fd: FormData): Promise<CustomState> {
+  const c = await repContext(fd);
+  if (!c) return { error: BAD_LINK };
+  const id = String(fd.get("request_id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: BAD_LINK };
+  const { data: req } = await c.admin.from("sales_custom_requests").select("id").eq("id", id).eq("rep_id", c.rep.id).maybeSingle();
+  if (!req) return { error: BAD_LINK };
+  const r = await attachFile(c.admin, id, String(fd.get("path") ?? ""), String(fd.get("name") ?? ""), c.rep.name);
+  refresh(c.token);
+  return r.ok ? { ok: true, message: "Archivo enviado." } : { error: r.error === M38 ? "Falta una actualización del sistema. Avise al administrador." : "No se pudo leer el archivo (PDF, Word .docx o texto, hasta 10 MB)." };
+}
+
+/* ---------- Página pública: resposta do cliente ---------- */
+
 export async function clientDecideQuote(_: CustomState, fd: FormData): Promise<CustomState> {
   const { adminClient } = await import("@/lib/supabase/admin");
+  const { versionByToken, hashShare } = await import("@/lib/proposal-server");
   const admin = adminClient();
   const token = String(fd.get("token") ?? "");
-  if (!admin || token.length < 20 || token.length > 100) return { error: "El enlace no es válido." };
-  const decision = fd.get("decision") === "rejected" ? "rejected" : "approved";
+  const v = await versionByToken(token);
+  if (!admin || !v || v.deleted) return { error: "El enlace no es válido." };
+  if (v.expired) return { error: "Esta propuesta venció. Pida una nueva a Araújo Tech Sistemas." };
+  if (v.version !== v.latest) return { error: "Hay una versión más nueva de esta propuesta. Pida el enlace actualizado." };
+  if (v.decision) return { error: "Esta propuesta ya fue respondida." };
+  const decision = ["approved", "rejected", "changes"].includes(String(fd.get("decision"))) ? String(fd.get("decision")) : "approved";
   const name = String(fd.get("client_name") ?? "").trim().slice(0, 120);
-  if (decision === "approved" && name.length < 2) return { error: "Escriba su nombre para aprobar." };
-  const { data: r } = await admin.from("sales_custom_requests").select("id, share_expires_at, client_decision, deleted_at").eq("share_hash", await hashShare(token)).maybeSingle();
-  if (!r || r.deleted_at || !r.share_expires_at || new Date(r.share_expires_at).getTime() < Date.now()) return { error: "El enlace no es válido o venció. Pida uno nuevo." };
-  if (r.client_decision) return { error: "Este presupuesto ya fue respondido." };
-  const { error } = await admin.from("sales_custom_requests").update({
-    client_decision: decision, client_decided_at: new Date().toISOString(), client_name: name || null,
-    client_comment: opt(fd, "client_comment", 1000), status: decision === "approved" ? "won" : "lost", updated_at: new Date().toISOString(),
-  }).eq("id", r.id).is("client_decision", null);
-  if (error) return { error: "No se pudo guardar. Intente de nuevo." };
+  const doc = String(fd.get("client_doc") ?? "").trim().slice(0, 40);
+  const comment = opt(fd, "client_comment", 2000);
+  if (decision === "approved") {
+    if (name.length < 3) return { error: "Escriba su nombre completo para aprobar." };
+    if (doc.replace(/\D/g, "").length < 5) return { error: "Escriba su número de documento (CI o RUC)." };
+    if (fd.get("accept") !== "on") return { error: "Marque que leyó y acepta las condiciones." };
+  }
+  if (decision === "changes" && (!comment || comment.length < 5)) return { error: "Cuéntenos qué le gustaría cambiar." };
+  const { headers } = await import("next/headers");
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  const now = new Date().toISOString();
+  const role = opt(fd, "client_role", 80);
+  const email = opt(fd, "client_email", 160);
+  const { data: done, error } = await admin.from("sales_proposal_versions").update({
+    decision, decided_at: now, decided_name: name || null, decided_doc: doc || null, decided_role: role, decided_email: email,
+    decided_comment: comment, decided_ip_hash: ip ? hashShare(`ip:${ip}`).slice(0, 32) : null, decided_agent: (h.get("user-agent") ?? "").slice(0, 300) || null,
+  }).eq("id", v.id).is("decision", null).select("id").maybeSingle();
+  if (error || !done) return { error: "No se pudo guardar. Intente de nuevo." };
+  const status = decision === "approved" ? "approved" : decision === "rejected" ? "rejected" : "changes";
+  await admin.from("sales_custom_requests").update({
+    status, client_decision: decision, client_decided_at: now, client_name: name || null, client_comment: comment,
+    client_doc: doc || null, client_role: role, client_email: email,
+    ...(decision === "approved" ? { accepted_version: v.version, final_amount: v.total } : {}), updated_at: now,
+  }).eq("id", v.request_id);
+  const label = decision === "approved" ? "Aprovou" : decision === "rejected" ? "Recusou" : "Pediu alterações";
+  await admin.from("sales_proposal_events").insert({ request_id: v.request_id, version: v.version, kind: decision, actor: name || "Cliente", detail: [label, doc ? `Doc. ${doc}` : null, comment].filter(Boolean).join(" · ").slice(0, 2000) });
+  const { data: r } = await admin.from("sales_custom_requests").select("deal_id, proposal_no, created_at").eq("id", v.request_id).maybeSingle();
+  if (r?.deal_id) await admin.from("sales_deal_log").insert({ deal_id: r.deal_id, actor: "admin", actor_name: name || "Cliente", detail: `Cliente: ${label.toLowerCase()} a proposta ${proposalCode(r.proposal_no, r.created_at)} v${v.version}${comment ? ` · ${comment}` : ""}`.slice(0, 2000) });
   revalidatePath(`/propuesta/${token}`);
   refresh();
   return { ok: true };

@@ -40,11 +40,13 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
 
 const T = {
   pt: {
+    project: "Nome do projeto", client: "Cliente já cadastrado", deal: "Oportunidade (negócio)", none: "— nenhum —",
     business: "Cliente / empresa", contact: "Contato", phone: "WhatsApp / telefone", optional: "opcional",
     description: "Como é o sistema que o cliente quer", placeholder: "Ex.: quer um sistema para controlar pedidos da padaria, com cadastro de clientes, lista de produtos, impressão do pedido e relatório do dia…",
     photos: "Fotos (desenho, papel, print)", add: "Adicionar fotos", save: "Salvar pedido", sending: "Enviando fotos…", done: "Pedido salvo. A equipe vai analisar para o orçamento.",
   },
   es: {
+    project: "Nombre del proyecto", client: "Cliente", deal: "Oportunidad", none: "—",
     business: "Cliente / negocio", contact: "Contacto", phone: "WhatsApp / teléfono", optional: "opcional",
     description: "Cómo es el sistema que quiere el cliente", placeholder: "Ej.: quiere un sistema para controlar los pedidos de la panadería, con clientes, lista de productos, impresión del pedido y reporte del día…",
     photos: "Fotos (dibujo, papel, captura)", add: "Agregar fotos", save: "Enviar pedido", sending: "Enviando fotos…", done: "Pedido enviado. El equipo lo va a analizar para el presupuesto.",
@@ -52,8 +54,11 @@ const T = {
 };
 
 /** Novo pedido de sistema personalizado: descrição + fotos. Primeiro salva o pedido, depois envia as fotos uma a uma. */
-export function CustomRequestForm({ lang = "pt", token, hidden = {}, defaults = {} }: {
+export function CustomRequestForm({ lang = "pt", token, hidden = {}, defaults = {}, clients, deals, openAfter }: {
   lang?: "pt" | "es"; token?: string; hidden?: Record<string, string>; defaults?: Partial<Record<"business_name" | "contact_name" | "contact_phone", string>>;
+  clients?: { id: string; business_name: string; contact_name: string | null; contact_phone: string | null }[];
+  deals?: { id: string; business_name: string; contact_name: string | null; contact_phone: string | null }[];
+  openAfter?: boolean;
 }) {
   const t = T[lang];
   const router = useRouter();
@@ -63,6 +68,14 @@ export function CustomRequestForm({ lang = "pt", token, hidden = {}, defaults = 
   const [busy, setBusy] = useState<false | "save" | "photos">(false);
   const [state, setState] = useState<CustomState>({});
   useEffect(() => () => files.forEach((f) => URL.revokeObjectURL(f.url)), [files]);
+
+  const fill = (c?: { business_name: string; contact_name: string | null; contact_phone: string | null }) => {
+    const f = form.current;
+    if (!c || !f) return;
+    (f.elements.namedItem("business_name") as HTMLInputElement).value = c.business_name;
+    (f.elements.namedItem("contact_name") as HTMLInputElement).value = c.contact_name ?? "";
+    (f.elements.namedItem("contact_phone") as HTMLInputElement).value = c.contact_phone ?? "";
+  };
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -89,7 +102,8 @@ export function CustomRequestForm({ lang = "pt", token, hidden = {}, defaults = 
       setFiles([]);
       form.current?.reset();
       setState((s) => (s.error ? s : { ok: true, message: t.done }));
-      router.refresh();
+      if (openAfter && !token) router.push(`/comercial/personalizados/${r.id}`);
+      else router.refresh();
     } catch {
       setState({ error: lang === "es" ? "No se pudo enviar. Revise la conexión." : "Não foi possível enviar. Confira a internet." });
     } finally {
@@ -101,8 +115,31 @@ export function CustomRequestForm({ lang = "pt", token, hidden = {}, defaults = 
     <form ref={form} onSubmit={submit} className="grid gap-3 sm:grid-cols-2" data-testid="custom-form">
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {token && <input type="hidden" name="t" value={token} />}
+      {(clients?.length || deals?.length) ? (
+        <>
+          {clients && clients.length > 0 && (
+            <Field label={t.client} optional={t.optional}>
+              <select name="client_id" defaultValue="" onChange={(e) => fill(clients.find((c) => c.id === e.target.value))} className="block h-11 w-full rounded-lg border border-mist-200 bg-white px-3 text-[15px]" data-testid="custom-client">
+                <option value="">{t.none}</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.business_name}</option>)}
+              </select>
+            </Field>
+          )}
+          {deals && deals.length > 0 && (
+            <Field label={t.deal} optional={t.optional}>
+              <select name="deal_id" defaultValue="" onChange={(e) => fill(deals.find((c) => c.id === e.target.value))} className="block h-11 w-full rounded-lg border border-mist-200 bg-white px-3 text-[15px]" data-testid="custom-deal">
+                <option value="">{t.none}</option>
+                {deals.map((c) => <option key={c.id} value={c.id}>{c.business_name}</option>)}
+              </select>
+            </Field>
+          )}
+        </>
+      ) : null}
       <Field label={t.business} className="sm:col-span-2">
         <Input name="business_name" required minLength={2} maxLength={160} defaultValue={defaults.business_name} data-testid="custom-business" />
+      </Field>
+      <Field label={t.project} optional={t.optional} className="sm:col-span-2">
+        <Input name="project_name" maxLength={160} data-testid="custom-project" />
       </Field>
       <Field label={t.contact} optional={t.optional}>
         <Input name="contact_name" maxLength={120} defaultValue={defaults.contact_name} />
