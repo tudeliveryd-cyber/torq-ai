@@ -7,6 +7,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 import { getMyWorkshop } from "@/lib/workshop";
 import { BillingBanner } from "@/components/app/billing-banner";
+import { LogoBadge } from "@/components/brand/logo";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -74,7 +75,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {banner && !profile?.suspended && <BillingBanner t={t.app.billing} {...banner} />}
       {profile?.suspended ? (
         <div className="mx-auto max-w-lg px-4 py-16">
-          <div className="rounded-xl border border-red-200 bg-white p-8">
+          <div className="rounded-xl border border-red-200 bg-white p-8 text-center" data-testid="account-suspended">
+            <LogoBadge tone="light" className="mx-auto mb-6 max-w-[180px]" />
             <h1 className="h-display text-2xl">{t.app.suspended.title}</h1>
             <p className="mt-3 text-graphite-600">{t.app.suspended.text}</p>
             {profile.suspended_reason && <p className="mt-2 text-sm text-graphite-600">{fmt(t.app.suspended.reason, { reason: profile.suspended_reason })}</p>}
