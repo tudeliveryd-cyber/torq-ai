@@ -139,6 +139,14 @@ check("Nome repetido na Guía: avisa e não grava", dupErr.includes("Já existe"
 let planErr = "";
 try { await createCentralClient({ sys: "guia", name: "Outra Coisa", contact: null, phone: null, city: null, amount: 0, firstDue: "2026-12-12", today: "2026-12-02", planId: "basico" }); } catch (x) { planErr = (x as Error).message; }
 check("Plano de outro sistema: recusa", planErr.includes("plano"), true);
+// Aliado Tu Delivery: só a ficha, grátis, sem cobrança nem licença
+const nBill = Object.keys(db).filter((k) => k.startsWith("billing/")).length;
+const nLic = Object.keys(db).filter((k) => k.startsWith("licencias/")).length;
+const al = await createCentralClient({ sys: "guia", name: "Lomitería Aliada", contact: null, phone: "0983 222 333", city: null, amount: 0, firstDue: "2026-12-02", today: "2026-12-02", guia: { td: true, cat: "food", ig: "@aliada" } });
+const ae = (get("platform/sitio")!.gdir as Record<string, unknown>[]).find((x) => x.n === "Lomitería Aliada")!;
+check("Aliado Tu Delivery: ficha com selo, sem plano pago", [ae.td, ae.pr, ae.rc, ae.po, ae.qk, ae.g, ae.ig, al.planName, al.externalId], [true, false, false, false, false, "food", "aliada", "Aliado Tu Delivery", ""]);
+check("Aliado Tu Delivery: não cria cobrança nem licença", [Object.keys(db).filter((k) => k.startsWith("billing/")).length, Object.keys(db).filter((k) => k.startsWith("licencias/")).length], [nBill, nLic]);
+check("Aliado Tu Delivery: tem link da bio", al.guia?.bio, "https://guiadesantarita.com/l/lomiteria-aliada");
 
 // Mesmas contas da Central (copiadas de admin/index.html)
 const guHCentral = (x: string) => { let h = 5381; for (let i = 0; i < x.length; i += 7) h = ((h << 5) + h + x.charCodeAt(i)) >>> 0; return (h >>> 0).toString(16) + (x.length % 4096).toString(16); };

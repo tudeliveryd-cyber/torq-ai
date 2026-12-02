@@ -110,8 +110,9 @@ with sync_playwright() as p:
 
     # ---- Guía completa ----
     pg.select_option("[data-testid=access-system]", "guia")
-    record("Guía: planos da Central com o preço, valor já preenchido", pg.locator("[data-testid=access-plan] option").count() == 3 and pg.input_value("[data-testid=access-amount]") == "200000", pg.input_value("[data-testid=access-amount]"))
-    pg.select_option("[data-testid=access-plan]", "gr")
+    tipos = pg.inner_text("[role=radiogroup][aria-label='Tipo na Guía']")
+    record("Guía: tipos Presença, Recomendado, Capa e Aliado com o preço, valor já preenchido", all(t in tipos for t in ["Presença", "Recomendado", "Capa (slider)", "Aliado Tu Delivery"]) and "400.000" in tipos and pg.input_value("[data-testid=access-amount]") == "200000", [tipos, pg.input_value("[data-testid=access-amount]")])
+    pg.click("[data-testid=guia-tipo-rec]")
     record("Guía: trocar o plano troca o valor", pg.input_value("[data-testid=access-amount]") == "400000")
     pg.fill("[data-testid=access-business]", "Pizzaria Bella Centro"); pg.fill("input[name=owner]", "Ana"); pg.fill("[data-testid=access-phone]", "0982 111 222")
     pg.fill("[data-testid=guia-d]", "Pizzas e lanches")
@@ -163,6 +164,18 @@ with sync_playwright() as p:
     s = doc("platform/sitio"); hk = [c for c in s["gcat"]["neg"] if c["n"]["es"] == "Hotéis"]
     h = [x for x in s["gdir"] if x["n"] == "Hotel Sol"]
     record("Guía: categoria nova criada e ficha dentro dela, 24 horas", len(hk) == 1 and h and h[0]["g"] == hk[0]["k"] and h[0]["dy"][3]["a"] == ["00:00", "00:00"], [hk, h])
+    # Aliado Tu Delivery: grátis, sem cobrança
+    pg.goto(BASE + "/comercial/clientes"); pg.click("[data-testid=access-open]"); pg.select_option("[data-testid=access-system]", "guia")
+    pg.click("[data-testid=guia-tipo-td]")
+    record("Aliado: sem valor nem vencimento no formulário", pg.locator("[data-testid=access-amount]").count() == 0 and pg.locator("[data-testid=billing-start]").count() == 0)
+    nb = len([k for k in DB if k.startswith("billing/")])
+    pg.fill("[data-testid=access-business]", "Lomitería Aliada"); pg.select_option("[data-testid=access-guia-cat]", "food"); pg.fill("[data-testid=guia-ig]", "@aliada")
+    pg.click("[data-testid=access-submit]"); pg.wait_for_selector("[data-testid=access-ok], [data-alert=error]", timeout=30000)
+    a = [x for x in doc("platform/sitio")["gdir"] if x["n"] == "Lomitería Aliada"]
+    cnt = sql("select count(*) from sales_clients where business_name='Lomitería Aliada'")
+    record("Aliado: ficha na Guía com o selo, sem cobrança nem cliente na lista", a and a[0]["td"] is True and a[0]["pr"] is False and len([k for k in DB if k.startswith("billing/")]) == nb and cnt == "0", [a and {k: a[0][k] for k in ("td", "pr", "rc", "g")}, cnt, pg.inner_text("body")[:0]])
+    record("Aliado: aviso fala que é grátis", "Aliado Tu Delivery" in pg.inner_text("[data-testid=access-ok]"))
+
     # Nome repetido
     pg.goto(BASE + "/comercial/clientes"); pg.click("[data-testid=access-open]"); pg.select_option("[data-testid=access-system]", "guia")
     pg.fill("[data-testid=access-business]", "Hotel  SOL"); pg.click("[data-testid=access-submit]")

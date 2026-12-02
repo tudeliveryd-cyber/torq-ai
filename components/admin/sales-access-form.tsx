@@ -15,6 +15,15 @@ import { waLink } from "@/lib/whatsapp";
 type State = { ok?: boolean; error?: string; message?: string; link?: string; waText?: string; waPhone?: string; login?: string; centralUrl?: string };
 const SYS_OF: Record<string, string> = { vitrix: "catalogo", guia: "guia", agenda: "agenda", caixa: "caja", pulpito: "pulpito", igreja: "iglesia" };
 const fmtGs = (n: number) => `Gs. ${n.toLocaleString("es-PY")}`;
+/* Tipos da ficha na Guía, como no Registro rápido da Central (preço padrão se a Central não mandar os planos) */
+const GUIA_TIPOS = [
+  { k: "pres", n: "Presença", price: 200000, d: "Ficha completa, página e link para o Instagram." },
+  { k: "rec", n: "Recomendado", price: 400000, d: "Selo, Negócios em destaque e primeiro na categoria." },
+  { k: "port", n: "Capa (slider)", price: 750000, d: "Tudo do Recomendado e o anúncio no slider. Cadastre o banner em Publicidade da Guía, na Central." },
+  { k: "td", n: "Aliado Tu Delivery", price: 0, d: "Selo Aliado Tu Delivery e Recomendado, grátis. Sem mensalidade nem comissão; não entra na cobrança." },
+] as const;
+type GuiaTipo = (typeof GUIA_TIPOS)[number]["k"];
+const guiaPkOf = (n: string) => { const t = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); return /portad|capa/.test(t) ? "port" : /recom/.test(t) ? "rec" : /presen/.test(t) ? "pres" : null; };
 const OTHER = [["vitrix", "Vitrix (catálogo)"], ["guia", "Guía de Santa Rita"], ["agenda", "Agenda"], ["caixa", "Caixa de Entregas"], ["pulpito", "Meu Púlpito"], ["igreja", "Igrejas"]] as const;
 
 /** Painel Araújo Tech › Criar acesso: escolhe o sistema e cria o cliente lá, já com valor e vencimento. */
@@ -27,6 +36,7 @@ export function CreateAccessForm({ plans, defaultDue, today, direct = false, ram
   const [ramo, setRamo] = useState("restaurante");
   const [planId, setPlanId] = useState("");
   const [amount, setAmount] = useState("");
+  const [guiaTipo, setGuiaTipo] = useState<GuiaTipo>("pres");
   const [imgs, setImgs] = useState<GuiaImgs>(emptyGuiaImgs);
   const [vLogo, setVLogo] = useState("");
   const [upload, setUpload] = useState<{ busy?: string; error?: string }>({});
@@ -36,8 +46,18 @@ export function CreateAccessForm({ plans, defaultDue, today, direct = false, ram
     return r;
   }, {});
   const sysPlans = direct ? centralPlans.filter((p) => p.sys === SYS_OF[system]) : [];
+  const guiaPlanOf = (k: GuiaTipo) => (k === "td" ? undefined : centralPlans.find((p) => p.sys === "guia" && guiaPkOf(p.n) === k));
+  const pickGuiaTipo = (k: GuiaTipo) => {
+    setGuiaTipo(k);
+    const cp = guiaPlanOf(k);
+    setPlanId(cp?.id ?? "");
+    setAmount(k === "td" ? "0" : String(cp?.price || GUIA_TIPOS.find((t) => t.k === k)!.price));
+  };
+  const guiaPick = system === "guia" && direct;
+  const aliado = guiaPick && guiaTipo === "td";
   const pickSystem = (v: string) => {
     setSystem(v);
+    if (v === "guia" && direct) { setGuiaTipo("pres"); const cp = guiaPlanOf("pres"); setPlanId(cp?.id ?? ""); setAmount(String(cp?.price || 200000)); return; }
     const first = direct ? centralPlans.find((p) => p.sys === SYS_OF[v]) : undefined;
     setPlanId(first?.id ?? "");
     setAmount(first?.price ? String(first.price) : "");
@@ -92,15 +112,35 @@ export function CreateAccessForm({ plans, defaultDue, today, direct = false, ram
             <Field label="Contato (quem paga)"><Input name="owner" maxLength={120} placeholder="Ana" /></Field>
             <Field label="WhatsApp do contato"><Input name="phone" inputMode="tel" maxLength={30} placeholder="0982 000 000" data-testid="access-phone" /></Field>
             <Field label="Cidade"><Input name="city" maxLength={80} placeholder="Santa Rita" /></Field>
-            {sysPlans.length > 0 && (
+            {guiaPick && (
+              <Field label="Tipo na Guía" className="sm:col-span-2" hint={GUIA_TIPOS.find((t) => t.k === guiaTipo)!.d}>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tipo na Guía">
+                  {GUIA_TIPOS.map((t) => (
+                    <button key={t.k} type="button" role="radio" aria-checked={guiaTipo === t.k} onClick={() => pickGuiaTipo(t.k)} data-testid={`guia-tipo-${t.k}`}
+                      className={`h-9 rounded-lg border px-3 text-sm ${guiaTipo === t.k ? "border-brand bg-brand text-white" : "border-mist-200"}`}>
+                      {t.n}{t.k !== "td" ? ` · ${fmtGs(guiaPlanOf(t.k)?.price || t.price)}` : " · grátis"}
+                    </button>
+                  ))}
+                </div>
+                <input type="hidden" name="g_pk" value={guiaTipo} />
+                {planId && <input type="hidden" name="plan_id" value={planId} />}
+              </Field>
+            )}
+            {!guiaPick && sysPlans.length > 0 && (
               <Field label="Plano" hint={system === "guia" ? "Presença: ficha e link do Instagram. Recomendado: selo e primeiro na categoria. Capa: também o banner na capa (cadastre o banner em Publicidade da Guía, na Central)." : undefined}>
                 <Select name="plan_id" value={planId} onChange={(e) => pickPlan(e.target.value)} data-testid="access-plan">
                   {sysPlans.map((p) => <option key={p.id} value={p.id}>{p.n}{p.price ? ` · ${fmtGs(p.price)}` : ""}</option>)}
                 </Select>
               </Field>
             )}
-            <Field label="Valor por mês (Gs.)" hint={sysPlans.length ? "Já vem o preço do plano. Pode mudar." : undefined}><Input name="amount" inputMode="numeric" pattern="[0-9]*" placeholder="150000" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} data-testid="access-amount" /></Field>
-            <BillingStart today={today} amount={Number(amount) || 0} defaultDue={defaultDue} />
+            {aliado ? (
+              <><input type="hidden" name="amount" value="0" /><input type="hidden" name="first_due" value={today} /></>
+            ) : (
+              <>
+                <Field label="Valor por mês (Gs.)" hint={sysPlans.length || guiaPick ? "Já vem o preço do plano. Pode mudar." : undefined}><Input name="amount" inputMode="numeric" pattern="[0-9]*" placeholder="150000" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} data-testid="access-amount" /></Field>
+                <BillingStart today={today} amount={Number(amount) || 0} defaultDue={defaultDue} />
+              </>
+            )}
             {system === "vitrix" && ramos.length > 0 && (
               <Field label="Ramo do catálogo" hint="O catálogo já nasce com categorias e produtos de exemplo desse ramo.">
                 <Select name="ramo" value={ramo} onChange={(e) => setRamo(e.target.value)} data-testid="access-ramo">
