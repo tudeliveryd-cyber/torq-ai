@@ -550,3 +550,13 @@ export async function deleteSalesDemo(): Promise<AdminState> {
   refresh();
   return { ok: true, message: "Dados de exemplo apagados. O que você cadastrou continua." };
 }
+
+/** Etapa 4: liga/desliga o bloqueio automático diário (só o administrador; migração 30). */
+export async function setAutoBlock(on: boolean): Promise<AdminState> {
+  const { supabase, isAdmin, name: who } = await requireSales();
+  if (!isAdmin) return fail("Só o administrador muda o bloqueio automático.");
+  const { data, error } = await supabase.from("sales_config").update({ auto_block: on, updated_at: new Date().toISOString(), updated_by: who.slice(0, 120) }).eq("id", 1).select("id");
+  if (error || !data?.length) return fail(error?.code === "42P01" || error?.code === "PGRST205" ? "Falta rodar a migração 30 no Supabase." : "Não foi possível salvar.");
+  refresh();
+  return { ok: true, message: on ? "Bloqueio automático ligado: todo dia às 8h." : "Bloqueio automático desligado." };
+}

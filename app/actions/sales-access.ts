@@ -6,7 +6,7 @@ import type { AdminState } from "@/app/actions/admin";
 import { requireSales } from "@/lib/sales-auth";
 import { todayAsuncion } from "@/lib/sales";
 
-type AccessState = AdminState & { link?: string; waText?: string; waPhone?: string; login?: string };
+type AccessState = AdminState & { link?: string; waText?: string; waPhone?: string; login?: string; centralUrl?: string };
 const fail = (message: string): AccessState => ({ error: message });
 
 /** Painel Araújo Tech › Criar acesso: cria o cliente no sistema escolhido e já deixa a cobrança pronta. */
@@ -14,7 +14,8 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
   const { supabase, isAdmin, name: who } = await requireSales();
   if (!isAdmin) return fail("Só o administrador cria acessos.");
   const system = String(fd.get("system") ?? "");
-  if (system !== "torq") return fail("Por enquanto o painel cria acesso só no TORQ AI. Os outros sistemas ainda se criam na Central.");
+  if (system in CENTRAL_SYS) return centralAccess(supabase, who, system as keyof typeof CENTRAL_SYS, fd);
+  if (system !== "torq") return fail("Escolha o sistema.");
 
   const { usernameEmail, usernameSchema } = await import("@/lib/login-id");
   const rawLogin = String(fd.get("login") ?? "").trim();
@@ -88,4 +89,50 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
   const link = await accessLink(login, d.locale);
   if (!link) return { ok: true, login: shown, message: `Acesso ao TORQ criado.${extra} Gere o link de acesso em Admin › Usuários.` };
   return { ok: true, login: shown, message: `Acesso ao TORQ criado.${extra}`, link, waText: accessMessage(d.owner || d.business, login, link, d.locale), waPhone: d.phone };
+}
+
+/** Sistemas da Central Araújo Tech: conector do painel → sistema na Central. */
+const CENTRAL_SYS = { vitrix: "catalogo", guia: "guia", agenda: "agenda", caixa: "caja", pulpito: "pulpito", igreja: "iglesia" } as const;
+const CENTRAL_ADMIN = "https://araujotechsistemas.com/admin/";
+
+type Sb = Awaited<ReturnType<typeof requireSales>>["supabase"];
+async function productFor(supabase: Sb, connector: string, label: string) {
+  const { data: byConn } = await supabase.from("sales_products").select("id").eq("connector", connector).maybeSingle();
+  if (byConn) return byConn.id as string;
+  const { data: np } = await supabase.from("sales_products").insert({ name: label, connector, active: false, sort: 90 }).select("id").single();
+  return (np?.id as string | undefined) ?? null;
+}
+
+/**
+ * Vitrix, Guía, Agenda, Caixa, Púlpito e Igrejas: o cliente entra já no painel (valor e vencimento) e a Central
+ * abre com o cadastro preenchido. Quando ele é registrado lá, o painel liga os dois sozinho (mesmo nome e sistema).
+ */
+async function centralAccess(supabase: Sb, who: string, system: keyof typeof CENTRAL_SYS, fd: FormData): Promise<AccessState> {
+  const p = z.object({
+    business: z.string().trim().min(2).max(120),
+    owner: z.string().trim().max(120).optional(),
+    phone: z.string().trim().max(30).optional(),
+    city: z.string().trim().max(80).optional(),
+    amount: z.coerce.number().int().min(0).max(1e9),
+    first_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }).safeParse({ business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due") });
+  if (!p.success) {
+    const f = p.error.issues[0]?.path[0];
+    return fail(f === "business" ? "Informe o nome do cliente." : f === "first_due" ? "Informe o primeiro vencimento." : "Dados inválidos.");
+  }
+  const d = p.data;
+  const today = todayAsuncion();
+  if (d.first_due < today) return fail("O primeiro vencimento não pode ser antes de hoje.");
+  const { CONNECTOR_LABEL } = await import("@/lib/connectors/types");
+  const productId = await productFor(supabase, system, CONNECTOR_LABEL[system]);
+  const { error } = await supabase.from("sales_clients").insert({
+    business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null, product_id: productId,
+    amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)), first_due: d.first_due, needs_review: false, status: "active",
+    notes: `Acesso pedido no Painel por ${who}: concluir na Central`,
+  });
+  if (error) return fail("Não foi possível salvar o cliente no painel.");
+  revalidatePath("/comercial/clientes");
+  const trial = Math.max(0, Math.round((Date.parse(`${d.first_due}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000));
+  const q = new URLSearchParams({ novo: "1", sys: CENTRAL_SYS[system], name: d.business, ...(d.phone ? { wa: d.phone } : {}), ...(d.city ? { city: d.city } : {}), ...(d.owner ? { contact: d.owner } : {}), ...(d.amount ? { lp: String(d.amount) } : {}), ...(trial ? { trial: String(trial) } : {}) });
+  return { ok: true, message: `${d.business} entrou no painel. Falta só tocar em Registrar na Central, que já abre com tudo preenchido.`, centralUrl: `${CENTRAL_ADMIN}?${q.toString()}` };
 }

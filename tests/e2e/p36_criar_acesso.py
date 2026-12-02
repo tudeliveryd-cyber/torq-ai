@@ -25,7 +25,7 @@ with sync_playwright() as p:
     login(pg,"adm@p36.test"); pg.goto(BASE+"/comercial/clientes",wait_until="networkidle")
     pg.locator("[data-testid=access-open]").click()
     pg.select_option("[data-testid=access-system]","vitrix")
-    record("Outros sistemas: avisa que é pela Central por enquanto", pg.locator("[data-testid=access-soon]").count()==1)
+    record("Outros sistemas: formulário com aviso da Central", pg.locator("[data-testid=access-central-note]").count()==1)
     pg.select_option("[data-testid=access-system]","torq")
     f=pg.locator("[data-testid=access-form]")
     f.locator("input[name=business]").fill("Taller Nuevo"); f.locator("input[name=owner]").fill("Mario"); f.locator("input[name=login]").fill("tallernuevo")
