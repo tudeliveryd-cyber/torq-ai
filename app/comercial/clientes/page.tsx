@@ -8,7 +8,7 @@ import { pagoparKeys } from "@/lib/pagopar";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
-import { blockClient, confirmClient, endClientTrial, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
+import { blockClient, confirmClient, endClientTrial, linkPulpitoClient, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { centralPlans, guiaCategoriesFull, VITRIX_RAMOS } from "@/lib/connectors/central-create";
@@ -152,7 +152,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   // Sistemas principais sempre aparecem (mesmo sem clientes), na ordem; os outros entram quando têm clientes
   const MAIN = ["guia", "vitrix", "torq", "agenda", "pulpito", "caixa", "igreja"];
   const rank = (p: SalesProduct) => { const i = MAIN.indexOf(String((p as SalesProduct & { connector?: string | null }).connector ?? "")); return i < 0 ? 99 : i; };
-  const sysTabs = products.filter((p) => rank(p) < 5 || sysCount.has(p.id) || p.id === sp.sys).sort((a, b) => rank(a) - rank(b) || (sysCount.get(b.id) ?? 0) - (sysCount.get(a.id) ?? 0));
+  const sysTabs = products.filter((p) => rank(p) < 7 || sysCount.has(p.id) || p.id === sp.sys).sort((a, b) => rank(a) - rank(b) || (sysCount.get(b.id) ?? 0) - (sysCount.get(a.id) ?? 0));
   const all = ((cs ?? []) as SalesClient[]).filter((c) => !sp.sys || c.product_id === sp.sys).map((c) => {
     const list = paid.get(c.id) ?? [];
     const st = billingStatus(c, new Set(list), today);
@@ -329,6 +329,20 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                 )}
               </p>
               )}
+              {(c.source === "pulpito" || c.source === "igreja") && (/^mp-[0-9a-f]{24}$/.test(String(c.link_ref ?? "")) ? (
+                <p className="mt-1 text-xs text-[#1F8F4E]" data-testid="client-pulpito-ok">Conta do Meu Púlpito ligada: bloquear e liberar chegam ao app.</p>
+              ) : (
+                <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3" data-testid="client-pulpito-link">
+                  <p className="text-sm font-semibold">Ligar à conta do Meu Púlpito</p>
+                  <p className="mb-2 text-xs text-graphite-600">Sem isso, bloquear só muda o cadastro na Central e o app continua funcionando.</p>
+                  {isAdmin ? (
+                    <AdminForm action={linkPulpitoClient} submitLabel="Ligar conta">
+                      <input type="hidden" name="id" value={c.id} />
+                      <Field label="E-mail com que o cliente entra no app"><Input name="acct" type="email" required maxLength={160} placeholder="pastor@exemplo.com" data-testid="pulpito-acct" /></Field>
+                    </AdminForm>
+                  ) : <p className="text-xs text-graphite-600">Peça para o dono ligar a conta.</p>}
+                </div>
+              ))}
               {isAdmin && ch.stage === "trial" && (
                 <div className="mt-3 rounded-lg border border-brand/30 p-3" data-testid="client-trial-end">
                   <p className="mb-2 text-sm font-semibold">Terminar teste</p>

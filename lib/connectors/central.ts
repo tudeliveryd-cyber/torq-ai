@@ -1,5 +1,5 @@
 import "server-only";
-import { createSign } from "node:crypto";
+import { createHash, createSign } from "node:crypto";
 import type { Connector, FoundClient } from "./types";
 
 /*
@@ -81,7 +81,7 @@ async function fsGet(sa: ServiceAccount, token: string, path: string) {
 }
 
 interface Plan { id?: string; n?: string; price?: number; per?: string; sys?: string }
-interface BillingDoc { id: string; sys?: string; name?: string; plan?: string; contact?: string; wa?: string; city?: string; created?: string; due?: string; status?: string; lockPrice?: number; ex?: boolean; trial?: number }
+interface BillingDoc { id: string; sys?: string; name?: string; plan?: string; contact?: string; wa?: string; city?: string; created?: string; due?: string; status?: string; lockPrice?: number; ex?: boolean; trial?: number; lic?: string }
 
 /** Converte um cliente da Central (sem nunca levar usuário ou senha). Exportado para teste. */
 export function mapCentral(d: BillingDoc, plans: Plan[]): FoundClient | null {
@@ -100,6 +100,8 @@ export function mapCentral(d: BillingDoc, plans: Plan[]): FoundClient | null {
     city: d.city ? String(d.city).slice(0, 80) : null,
     suspended: d.status === "suspenso",
     trial: Number(d.trial) > 0,
+    // Púlpito/Igrejas ligado à conta do app: a licença da conta fica guardada no cliente
+    ...((connector === "pulpito" || connector === "igreja") && /^mp-[0-9a-f]{24}$/.test(String(d.lic ?? "")) ? { linkRef: String(d.lic) } : {}),
   };
 }
 
@@ -177,6 +179,44 @@ export async function fsRaw(sa: ServiceAccount, token: string, path: string, ini
   if (res.status === 404 && (init?.method ?? "GET") === "GET") return null;
   if (!res.ok) throw Object.assign(new Error(`Firebase respondeu ${res.status}`), { status: res.status });
   return (await res.json()) as Raw;
+}
+
+/**
+ * Licença do Meu Púlpito (e do plano para igrejas) ligada à conta do cliente: "mp-" + SHA-256 do e-mail em minúsculas
+ * (24 primeiros caracteres). O app do Púlpito calcula o mesmo depois do login (app/licenca.js) e mostra a tela de suspenso.
+ * O e-mail não vai para a licença (que é pública); só o hash.
+ */
+export function pulpitoLicKey(email: string) {
+  const e = String(email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return null;
+  return `mp-${createHash("sha256").update(e).digest("hex").slice(0, 24)}`;
+}
+
+/**
+ * Liga um cliente do Púlpito/Igrejas que já existe na Central à conta dele no app: grava o campo lic no cadastro e cria a
+ * licença nova com a situação atual (suspensa, se o cliente está suspenso). Recusa se essa conta já está ligada a outro cliente.
+ */
+export async function linkPulpitoAccount(externalId: string, email: string): Promise<{ key: string }> {
+  const key = pulpitoLicKey(email);
+  if (!key) throw new Error("E-mail inválido");
+  const sa = serviceAccount();
+  if (!sa) throw new Error("Falta a chave do Firebase na Vercel");
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(externalId)) throw new Error("Id do cliente na Central inválido");
+  const token = await accessToken(sa);
+  const doc = await fsRaw(sa, token, `billing/${externalId}`);
+  if (!doc) throw new Error("Cliente não encontrado na Central");
+  const d = fromFields(doc.fields ?? {}) as { sys?: string; name?: string; lic?: string; status?: string };
+  if (d.sys !== "pulpito" && d.sys !== "iglesia") throw new Error("Esse cliente não é do Meu Púlpito nem do sistema para igrejas");
+  const cur = await fsRaw(sa, token, `licencias/${key}`, { readMask: ["name"] });
+  const curName = String((cur?.fields?.name as { stringValue?: string } | undefined)?.stringValue ?? "");
+  if (cur && d.lic !== key && curName && normName(curName) !== normName(String(d.name ?? ""))) throw new Error(`Essa conta já está ligada a outro cliente (${curName})`);
+  const now = new Date().toISOString();
+  await fsRaw(sa, token, `licencias/${key}`, {
+    method: "PATCH", mask: ["status", "name", "sys", "updated"],
+    body: { fields: { status: str(d.status === "suspenso" ? "suspenso" : "activo"), name: str(String(d.name ?? "")), sys: str(d.sys), updated: str(now) } },
+  });
+  await fsRaw(sa, token, `billing/${externalId}`, { method: "PATCH", mask: ["lic", "stAt"], body: { fields: { lic: str(key), stAt: str(now) } } });
+  return { key };
 }
 
 /** Mesmo nome de licença que a Central usa (campo lic, ou o nome sem acentos). */

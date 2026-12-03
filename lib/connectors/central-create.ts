@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt, randomBytes } from "node:crypto";
-import { accessToken, fromFields, fsRaw, gapi, licKeyOf, serviceAccount, type FsValue, type ServiceAccount } from "./central";
+import { accessToken, fromFields, fsRaw, gapi, licKeyOf, pulpitoLicKey, serviceAccount, type FsValue, type ServiceAccount } from "./central";
 import modelos from "./vitrix-modelos.json";
 
 /*
@@ -38,6 +38,8 @@ export interface NewCentralClient {
   planId?: string | null; guia?: GuiaInput | null; vitrixOpts?: VitrixInput | null;
   /** Cobrado no fechamento: sem dias grátis, já com o pagamento registrado (como o "Nueva tienda" sem trial). */
   paidNow?: number;
+  /** Púlpito e Igrejas: e-mail da conta do cliente no app (a licença fica ligada a ela). */
+  acct?: string | null;
 }
 export interface CentralCreated {
   externalId: string; linkRef: string | null; planName: string | null;
@@ -344,7 +346,13 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
   // licença com nome livre (a Central usa o campo lic, se houver)
   const licBase = slugify(name) || id;
   let lic = licBase;
-  for (let k = 2; !aliado && k < 50 && (await fsRaw(sa, token, `licencias/${lic}`, { readMask: ["status"] })); k++) lic = `${licBase}-${k}`;
+  if (a.sys === "pulpito" || a.sys === "iglesia") {
+    // Púlpito e Igrejas: a licença é a da conta do cliente no app (o app confere depois do login)
+    const k = pulpitoLicKey(a.acct ?? "");
+    if (!k) throw new Error("Informe o e-mail da conta do cliente no Meu Púlpito");
+    if (await fsRaw(sa, token, `licencias/${k}`, { readMask: ["status"] })) throw new Error("Essa conta do Meu Púlpito já está ligada a outro cliente");
+    lic = k;
+  } else for (let k = 2; !aliado && k < 50 && (await fsRaw(sa, token, `licencias/${lic}`, { readMask: ["status"] })); k++) lic = `${licBase}-${k}`;
   let linkRef: string | null = null;
   let guiaOut: CentralCreated["guia"];
   if (a.sys === "guia") {
@@ -381,6 +389,7 @@ export async function createCentralClient(a: NewCentralClient): Promise<CentralC
     }) },
   });
   await fsRaw(sa, token, `licencias/${lic}`, { method: "PATCH", body: { fields: toFields({ status: "activo", name, sys: a.sys, updated: now, ...agLic(plan) }) } });
+  if (a.sys === "pulpito" || a.sys === "iglesia") linkRef = lic;
   return { externalId: id, linkRef, planName: plan.n ?? null, ...(guiaOut ? { guia: guiaOut } : {}) };
 }
 

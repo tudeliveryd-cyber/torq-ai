@@ -149,6 +149,11 @@ export function CreateAccessForm({ plans, defaultDue, today, direct = false, ram
                 <BillingStart today={today} amount={Number(amount) || 0} defaultDue={defaultDue} />
               </>
             )}
+            {(system === "pulpito" || system === "igreja") && (
+              <Field label="E-mail da conta no Meu Púlpito" className="sm:col-span-2" hint="O mesmo e-mail com que o cliente entra no app. É por ele que o bloqueio e a liberação do Painel chegam ao Meu Púlpito.">
+                <Input name="acct" type="email" required maxLength={160} autoComplete="off" placeholder="pastor@exemplo.com" data-testid="access-acct" />
+              </Field>
+            )}
             {system === "vitrix" && ramos.length > 0 && (
               <Field label="Ramo do catálogo" hint="O catálogo já nasce com categorias e produtos de exemplo desse ramo.">
                 <Select name="ramo" value={ramo} onChange={(e) => setRamo(e.target.value)} data-testid="access-ramo">
