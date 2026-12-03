@@ -61,13 +61,13 @@ export async function reportVisit(_: RepState, fd: FormData): Promise<RepState> 
   // Etapa del negocio (solo cuando la visita se hizo)
   const { parseStageInput, checkStage, applyStage, createFollowUp, parseInstall, markInstalled } = await import("@/lib/sales-deal");
   let stageInput = outcome === "done" && deal && !isInstall ? parseStageInput(fd) : null;
-  const install = stageInput?.stage === "won" ? parseInstall(fd, "es") : null;
+  const install = stageInput?.stage === "won" ? parseInstall(fd, fd.get("lg") === "pt" ? "pt" : "es") : null;
   if (install && "error" in install) return { error: install.error };
   if (stageInput) {
     // Con fecha de retorno y etapa "Visita realizada", el negocio pasa a "Retorno programado"
     if (wantFollow && stageInput.stage === "visited") stageInput = { ...stageInput, stage: "follow_up" };
     stageInput.hasFollowUp = wantFollow;
-    const err = checkStage(stageInput, "es");
+    const err = checkStage(stageInput, fd.get("lg") === "pt" ? "pt" : "es");
     if (err) return { error: err };
   }
 
@@ -198,7 +198,7 @@ export async function createRepExtra(_: RepState, fd: FormData): Promise<RepStat
   const admin = adminClient();
   if (!rep || !admin) return { error: BAD_LINK };
   const { insertExtraVisit } = await import("@/lib/sales-extra");
-  const r = await insertExtraVisit(admin, fd, rep.id, { kind: "rep", name: rep.name, lang: "es" });
+  const r = await insertExtraVisit(admin, fd, rep.id, { kind: "rep", name: rep.name, lang: fd.get("lg") === "pt" ? "pt" : "es" });
   if ("error" in r) return { error: r.error };
   refresh(token);
   return { ok: true, message: "Visita extra registrada.", newVisitId: r.id };

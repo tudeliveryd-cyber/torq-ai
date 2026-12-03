@@ -35,6 +35,9 @@ function testDiagnosis(input) {
   };
 }
 
+const bgJobs = new Map();
+let bgSeq = 0;
+
 http
   .createServer((req, res) => {
     let body = "";
@@ -76,6 +79,16 @@ http
         res.writeHead(200, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ id: "chatcmpl_test", object: "chat.completion", model: j.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "- Tipo de som: [TESTE] batida metálica ritmada\n- Ritmo: acompanha a rotação" } }], usage: { prompt_tokens: 10, completion_tokens: 10 } }));
       }
+      // Análise em segundo plano: a 1ª consulta ainda está rodando, a 2ª já vem pronta
+      if (req.method === "GET" && req.url.startsWith("/v1/responses/")) {
+        const id = decodeURIComponent(req.url.split("/").pop().split("?")[0]);
+        const job = bgJobs.get(id);
+        res.writeHead(job ? 200 : 404, { "Content-Type": "application/json" });
+        if (!job) return res.end(JSON.stringify({ error: { message: "not found" } }));
+        job.polls++;
+        if (job.polls < 2) return res.end(JSON.stringify({ id, object: "response", status: "in_progress", output: [] }));
+        return res.end(JSON.stringify({ id, object: "response", status: "completed", model: "test", output: [{ type: "message", id: "msg_bg", role: "assistant", status: "completed", content: [{ type: "output_text", text: job.text, annotations: [] }] }] }));
+      }
       if (req.url !== "/v1/responses") return res.writeHead(404).end();
       const json = JSON.parse(body);
       fs.appendFileSync(LOG, JSON.stringify({ auth: req.headers.authorization, ...json }) + "\n");
@@ -86,6 +99,59 @@ http
           usage: { input_tokens: 10, output_tokens: 1 },
           output: [{ type: "message", id: "msg_test", role: "assistant", status: "completed", content: [{ type: "output_text", text: "OK [TESTE]", annotations: [] }] }],
         }));
+      }
+
+      // Relatório de sistema personalizado (Painel Araújo Tech)
+      if (json.text?.format?.name === "custom_system_report") {
+        const parts = (json.input?.[0]?.content ?? []);
+        const pdf = parts.some((c) => c.type === "input_file" && String(c.file_data).startsWith("data:application/pdf;base64,"));
+        const docx = parts.some((c) => c.type === "input_text" && String(c.text).includes("Documento \"") && String(c.text).includes("DOCX-TESTE"));
+        const imgs = parts.filter((c) => c.type === "input_image").length;
+        const text = JSON.stringify({
+          project_name: "Plataforma de personalización [TESTE]",
+          system_type: "[TESTE] Plataforma web com configurador",
+          summary: `[TESTE] Sistema de turnos para taller${pdf ? " (leu o PDF)" : ""}${docx ? " (leu o Word)" : ""}${imgs ? ` (${imgs} foto(s))` : ""}.`,
+          intro_es: "[TESTE] Presentación del proyecto para el cliente.",
+          goal: "[TESTE] Organizar turnos e estoque.",
+          users: ["[TESTE] Dono", "[TESTE] Recepção"],
+          modules: [
+            { name: "[TESTE] Turnos", description: "Agenda con recordatorio por WhatsApp", complexity: "medium", features: [{ name: "Agenda", hours_min: 20, hours_rec: 30, hours_max: 40 }, { name: "Recordatorio WhatsApp", hours_min: 8, hours_rec: 10, hours_max: 16 }] },
+            { name: "[TESTE] Estoque", description: "Control de repuestos", complexity: "low", features: [{ name: "Alertas de mínimo", hours_min: 16, hours_rec: 24, hours_max: 32 }] },
+          ],
+          composition: [
+            { area: "design", hours_min: 8, hours_rec: 10, hours_max: 14, note: "telas" },
+            { area: "frontend", hours_min: 14, hours_rec: 20, hours_max: 28, note: "painel" },
+            { area: "backend", hours_min: 12, hours_rec: 18, hours_max: 24, note: "regras" },
+            { area: "database", hours_min: 4, hours_rec: 6, hours_max: 8, note: "tabelas" },
+            { area: "integrations", hours_min: 4, hours_rec: 6, hours_max: 10, note: "WhatsApp" },
+            { area: "ai", hours_min: 0, hours_rec: 0, hours_max: 0, note: "" },
+            { area: "infra", hours_min: 1, hours_rec: 2, hours_max: 2, note: "" },
+            { area: "tests", hours_min: 3, hours_rec: 4, hours_max: 6, note: "" },
+            { area: "deploy", hours_min: 1, hours_rec: 2, hours_max: 3, note: "" },
+            { area: "management", hours_min: 1, hours_rec: 2, hours_max: 3, note: "" },
+          ],
+          maintenance: { recommended: true, hours_month: 6, note: "[TESTE] ajustes e suporte" },
+          technologies: ["Next.js", "PostgreSQL"],
+          integrations: ["[TESTE] WhatsApp"],
+          screens: ["[TESTE] Agenda do dia"],
+          tech_spec_es: "• [TESTE] Sistema web responsivo\n• Panel de administración",
+          includes_es: "• Desarrollo del sistema\n• Capacitación",
+          excludes_es: "• Hosting del primer año\n• Hardware",
+          assumptions: ["[TESTE] Um local"],
+          risks: ["[TESTE] Integração com WhatsApp depende de aprovação"],
+          open_questions: ["[TESTE] Quantos usuários?"],
+          complexity: "medium",
+          days_min: 20, days_rec: 30, days_max: 45,
+          justification: "[TESTE] Escopo médio.",
+          sources: ["[TESTE] PDF página 1"],
+        });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        if (json.background) {
+          const id = `resp_bg_${++bgSeq}`;
+          bgJobs.set(id, { text, polls: 0 });
+          return res.end(JSON.stringify({ id, object: "response", status: "queued", model: json.model, background: true, output: [] }));
+        }
+        return res.end(JSON.stringify({ id: "resp_test", object: "response", status: "completed", model: json.model, output: [{ type: "message", id: "msg_test", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] }] }));
       }
 
       // Saída estruturada (diagnóstico)

@@ -101,6 +101,8 @@ async function asRole(req, fn) {
 
 // ---------- Storage (subconjunto da API do Supabase Storage) ----------
 const filePath = (bucket, name) => path.join(STORAGE_DIR, bucket, name);
+// Lista de objetos vai para coluna jsonb (como o PostgREST); lista simples continua como array do Postgres
+const jsonArr = (v) => (Array.isArray(v) && v.some((x) => x !== null && typeof x === "object") ? JSON.stringify(v) : v);
 const storageErr = (res, status, message) => send(res, status, { statusCode: String(status), error: message, message });
 
 async function storage(req, res, url) {
@@ -130,6 +132,27 @@ async function storage(req, res, url) {
       }));
     });
     return send(res, 200, out);
+  }
+  // Envio por URL assinada (createSignedUploadUrl / uploadToSignedUrl)
+  if (req.method === "POST" && rest.startsWith("object/upload/sign/")) {
+    const target = rest.replace("object/upload/sign/", "");
+    return send(res, 200, { url: `/object/upload/sign/${target}?token=${sign({ upload: target, exp: Math.floor(Date.now() / 1000) + 7200 })}` });
+  }
+  if (req.method === "PUT" && rest.startsWith("object/upload/sign/")) {
+    const target = rest.replace("object/upload/sign/", "");
+    const claims = verify(url.searchParams.get("token"));
+    if (!claims || claims.upload !== target) return storageErr(res, 400, "InvalidSignature");
+    const [bucket, ...name] = target.split("/");
+    const key = name.join("/");
+    const bytes = await readRaw(req);
+    try {
+      const row = (await pool.query("insert into storage.objects (bucket_id, name) values ($1, $2) returning id", [bucket, key])).rows[0];
+      fs.mkdirSync(path.dirname(filePath(bucket, key)), { recursive: true });
+      fs.writeFileSync(filePath(bucket, key), bytes);
+      return send(res, 200, { Id: row.id, Key: target });
+    } catch (e) {
+      return storageErr(res, e.code === "23505" ? 409 : 403, e.message);
+    }
   }
   // Assinatura individual
   if (req.method === "POST" && rest.startsWith("object/sign/")) {
@@ -271,6 +294,8 @@ const ident = (s) => {
   if (!/^[a-z_]+$/.test(s)) throw Object.assign(new Error(`identificador inválido: ${s}`), { code: "SHIM" });
   return `"${s}"`;
 };
+// Coluna ou caminho JSON simples (col->>chave), como o PostgREST aceita nos filtros
+const colRef = (s) => { const m = /^([a-z_]+)->>([a-z_]+)$/.exec(s); return m ? `"${m[1]}"->>'${m[2]}'` : ident(s); };
 const OPS = { eq: "=", gte: ">=", lte: "<=", gt: ">", lt: "<", neq: "<>" };
 
 /** Divide por vírgulas fora de parênteses. */
@@ -290,19 +315,19 @@ function splitTop(str) {
 function cond(col, op, val, params) {
   if (op === "in") {
     params.push(val.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, "")));
-    return `${ident(col)}::text = any($${params.length})`;
+    return `${colRef(col)}::text = any($${params.length})`;
   }
   if (op === "is") {
     if (!["null", "true", "false"].includes(val)) throw Object.assign(new Error(`is.${val}`), { code: "SHIM" });
-    return `${ident(col)} is ${val}`;
+    return `${colRef(col)} is ${val}`;
   }
   if (op === "ilike" || op === "like") {
     params.push(val.replace(/\*/g, "%"));
-    return `${ident(col)}::text ${op} $${params.length}`;
+    return `${colRef(col)}::text ${op} $${params.length}`;
   }
   if (!OPS[op]) throw Object.assign(new Error(`operador não suportado: ${op}`), { code: "SHIM" });
   params.push(val);
-  return `${ident(col)} ${OPS[op]} $${params.length}`;
+  return `${colRef(col)} ${OPS[op]} $${params.length}`;
 }
 
 /** Relação entre duas tabelas pelo catálogo de chaves estrangeiras (como o PostgREST faz). */
@@ -459,7 +484,7 @@ async function rest(req, res, url) {
       rows = [];
       for (const item of items) {
         const keys = Object.keys(item);
-        const vals = keys.map((k) => item[k]);
+        const vals = keys.map((k) => jsonArr(item[k]));
         const insert = `insert into public.${ident(table)} (${keys.map(ident).join(",")}) values (${keys.map((_, i) => `$${i + 1}`).join(",")})`;
         if (wantsRows) rows.push(...(await client.query(`with t as (${insert} returning *) select ${projection} from t`, vals)).rows);
         else rows.push(...(await client.query(`${insert} returning 1 as ok`, vals)).rows);
@@ -469,7 +494,7 @@ async function rest(req, res, url) {
       const keys = Object.keys(body);
       const sets = keys.map((k, i) => `${ident(k)} = $${params.length + i + 1}`).join(", ");
       const update = `update public.${ident(table)} t set ${sets}${whereSql}`;
-      const values = [...params, ...keys.map((k) => body[k])];
+      const values = [...params, ...keys.map((k) => jsonArr(body[k]))];
       rows = wantsRows
         ? (await client.query(`with t as (${update} returning *) select ${projection} from t`, values)).rows
         : (await client.query(`${update} returning 1 as ok`, values)).rows;

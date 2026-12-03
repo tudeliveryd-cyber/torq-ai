@@ -46,6 +46,8 @@ const nextConfig: NextConfig = {
     "/api/reports/[conversationId]": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**", "./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
     "/api/oficina/os/[id]/pdf": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**", "./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
     "/opengraph-image": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**"],
+    "/propuesta/[token]/pdf": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**", "./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
+    "/comercial/personalizados/[id]/pdf": ["./lib/pdf/fonts/**", "./lib/pdf/brand/**", "./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
   },
   serverExternalPackages: ["@react-pdf/renderer", "pdfkit"],
   images: { formats: ["image/avif", "image/webp"] },
