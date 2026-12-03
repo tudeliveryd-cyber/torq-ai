@@ -81,3 +81,32 @@ export function commissions(clients: SalesClient[], pays: PayRow[], month: strin
   }
   return [...out.values()].map((o) => ({ ...o, amount: Math.round(o.amount) }));
 }
+
+/**
+ * Comissão de cada mensalidade paga (mesma regra do Resumo): chave `${client_id}|${period}`.
+ * Só conta clientes com vendedor; cada mensalidade conta uma vez (o banco não deixa pagar o mesmo mês duas vezes).
+ */
+export function commissionByPayment(clients: Pick<SalesClient, "id" | "rep_id" | "demo" | "amount">[], pays: PayRow[], cfg: CommissionCfg, rules: RepRule[]) {
+  const byId = new Map(clients.map((c) => [c.id, c]));
+  const ruleOf = new Map(rules.map((r) => [r.rep_id, r]));
+  const firstPeriod = new Map<string, string>();
+  for (const p of pays) {
+    const per = String(p.period).slice(0, 10);
+    const cur = firstPeriod.get(p.client_id);
+    if (!cur || per < cur) firstPeriod.set(p.client_id, per);
+  }
+  const out = new Map<string, { rep_id: string; value: number; month: string }>();
+  for (const p of pays) {
+    const c = byId.get(p.client_id);
+    if (!c || c.demo || !c.rep_id) continue;
+    const rule = ruleOf.get(c.rep_id);
+    const pct = rule?.pct ?? cfg.pct;
+    const fixed = rule?.fixed ?? cfg.fixed;
+    const value = Number(p.amount) || Number(c.amount) || 0;
+    const per = String(p.period).slice(0, 10);
+    const isFirst = firstPeriod.get(p.client_id) === per;
+    const com = cfg.mode === "recurring" ? (value * pct) / 100 : cfg.mode === "first" ? (isFirst ? (value * pct) / 100 : 0) : isFirst ? fixed : 0;
+    out.set(`${p.client_id}|${per}`, { rep_id: c.rep_id, value: Math.round(com), month: monthOfInstant(p.paid_at) });
+  }
+  return out;
+}

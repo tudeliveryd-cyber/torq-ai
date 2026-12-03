@@ -39,7 +39,7 @@ export function newClientRow(f: FoundClient, productId: string | null, today: st
     business_name: f.name, product_id: productId, plan: f.plan, amount: f.amount ?? 0,
     start_date: reg <= firstDue ? reg : firstDue, due_day: dueDay, first_due: firstDue, status: "active",
     contact_name: f.contactName, contact_phone: f.phone, city: f.city,
-    source: f.connector, external_id: f.externalId, registered_at: f.registeredAt, needs_review: !f.trial,
+    source: f.connector, external_id: f.externalId, registered_at: f.registeredAt, needs_review: !f.trial, ...(f.linkRef ? { link_ref: f.linkRef } : {}),
     // em teste no sistema: entra como teste (fora da cobrança) até alguém terminar o teste
     ...(f.trial ? { trial_until: f.nextDue ?? today } : {}),
     ...(f.suspended ? { blocked_at: new Date().toISOString(), blocked_by: CONNECTOR_LABEL[f.connector], block_reason: "Já estava suspenso no sistema" } : {}),
@@ -80,14 +80,15 @@ export async function syncClients(db: Db, sources: Source[], opts: { force?: boo
     }
   }
   res.found = found.length;
-  if (!found.length) return res;
 
   // Sistemas do Comercial ligados a cada conector (liga pelo nome ou cria, oculto para os vendedores)
   const { data: prods } = await db.from("sales_products").select("id, name, connector");
   const products = (prods ?? []) as { id: string; name: string; connector: string | null }[];
   const productOf = new Map<string, string>();
   for (const p of products) if (p.connector) productOf.set(p.connector, p.id);
-  for (const c of [...new Set(found.map((f) => f.connector))]) {
+  // Sistemas principais sempre têm a sua aba em Clientes, mesmo antes do primeiro cliente
+  const MAIN: Connector[] = ["guia", "vitrix", "torq", "agenda", "pulpito", "caixa", "igreja"];
+  for (const c of [...new Set([...MAIN, ...found.map((f) => f.connector)])]) {
     if (productOf.has(c)) continue;
     const byName = products.find((p) => !p.connector && NAME_HINT[c].test(norm(p.name)));
     if (byName) {
@@ -98,13 +99,30 @@ export async function syncClients(db: Db, sources: Source[], opts: { force?: boo
     if (np) productOf.set(c, np.id);
   }
 
-  const { data: cur } = await db.from("sales_clients").select("id, business_name, product_id, source, external_id").limit(5000);
-  const existing = (cur ?? []) as { id: string; business_name: string; product_id: string | null; source: string | null; external_id: string | null }[];
+  if (!found.length) return res;
+  const { data: cur } = await db.from("sales_clients").select("id, business_name, product_id, source, external_id, link_ref").limit(5000);
+  const existing = (cur ?? []) as { id: string; business_name: string; product_id: string | null; source: string | null; external_id: string | null; link_ref?: string | null }[];
   const known = new Set(existing.filter((c) => c.source && c.external_id).map((c) => `${c.source}|${c.external_id}`));
   const today = todayAsuncion();
   for (const f of found) {
-    if (known.has(`${f.connector}|${f.externalId}`)) continue;
+    if (known.has(`${f.connector}|${f.externalId}`)) {
+      // Púlpito/Igrejas ligado à conta do app na Central: guarda a licença da conta no cliente
+      if ((f.connector === "pulpito" || f.connector === "igreja") && f.linkRef) {
+        const c = existing.find((x) => x.source === f.connector && x.external_id === f.externalId);
+        if (c && c.link_ref !== f.linkRef) await db.from("sales_clients").update({ link_ref: f.linkRef }).eq("id", c.id);
+      }
+      continue;
+    }
     const pid = productOf.get(f.connector) ?? null;
+    // Ficha da Guía que já veio do Registro rápido e agora tem cadastro de cobrança na Central: passa a usar o cadastro
+    if (f.connector === "guia" && !f.externalId.startsWith("gdir-")) {
+      const quick = existing.find((c) => c.source === "guia" && String(c.external_id ?? "").startsWith("gdir-") && norm(c.business_name) === norm(f.name));
+      if (quick) {
+        const { error } = await db.from("sales_clients").update({ external_id: f.externalId }).eq("id", quick.id);
+        if (!error) { quick.external_id = f.externalId; res.linked++; known.add(`${f.connector}|${f.externalId}`); }
+        continue;
+      }
+    }
     // Já cadastrado à mão no Comercial (mesmo sistema e mesmo nome): só liga ao sistema
     const manual = existing.find((c) => !c.source && norm(c.business_name) === norm(f.name) && (!c.product_id || c.product_id === pid));
     if (manual) {

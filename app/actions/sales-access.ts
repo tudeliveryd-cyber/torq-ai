@@ -80,7 +80,7 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
   const { data: newC, error: cErr } = await supabase.from("sales_clients").insert({
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null,
     product_id: prod?.id ?? null, plan: plan?.name ?? d.plan, amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)),
-    first_due: d.first_due, ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due), source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
+    first_due: d.first_due, ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due), ...repOf(fd), source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
     notes: `Acesso criado no Painel por ${who}`,
   }).select("id").single();
   if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
@@ -124,12 +124,14 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     ramo: z.string().regex(/^[a-z]{2,30}$/).optional(),
     plan_id: z.string().regex(/^[A-Za-z0-9_-]{1,60}$/).optional(),
     guia_cat: z.string().regex(/^[a-z][a-z0-9]{0,15}$/).optional(),
-  }).safeParse({ business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due"), ramo: fd.get("ramo") || undefined, guia_cat: fd.get("guia_cat") || undefined, plan_id: fd.get("plan_id") || undefined });
+    acct: z.string().trim().toLowerCase().email().max(160).optional(),
+  }).safeParse({ acct: fd.get("acct") || undefined, business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due"), ramo: fd.get("ramo") || undefined, guia_cat: fd.get("guia_cat") || undefined, plan_id: fd.get("plan_id") || undefined });
   if (!p.success) {
     const f = p.error.issues[0]?.path[0];
-    return fail(f === "business" ? "Informe o nome do cliente." : f === "first_due" ? "Informe o primeiro vencimento." : "Dados inválidos.");
+    return fail(f === "business" ? "Informe o nome do cliente." : f === "first_due" ? "Informe o primeiro vencimento." : f === "acct" ? "O e-mail da conta no Meu Púlpito não é válido." : "Dados inválidos.");
   }
   const d = p.data;
+  if ((system === "pulpito" || system === "igreja") && !d.acct) return fail("Informe o e-mail da conta do cliente no Meu Púlpito: é por ele que o bloqueio e a liberação chegam ao app.");
   const today = todayAsuncion();
   if (d.first_due < today) return fail("O primeiro vencimento não pode ser antes de hoje.");
   const { CONNECTOR_LABEL } = await import("@/lib/connectors/types");
@@ -138,7 +140,7 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
   const row = {
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null, product_id: productId,
     amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)), first_due: d.first_due, needs_review: false, status: "active",
-    ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due),
+    ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due), ...repOf(fd),
   };
 
   const paidNow = closingPaid(fd);
@@ -164,7 +166,7 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     try {
       made = await createCentralClient({
         sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, paidNow, ramo: d.ramo, guiaCat: d.guia_cat,
-        planId: d.plan_id ?? null, guia: system === "guia" ? guiaFromForm(fd) : null, vitrixOpts: system === "vitrix" ? vitrixFromForm(fd) : null,
+        planId: d.plan_id ?? null, guia: system === "guia" ? guiaFromForm(fd) : null, vitrixOpts: system === "vitrix" ? vitrixFromForm(fd) : null, acct: d.acct ?? null,
       });
     } catch (e) {
       return fail(`Não deu para criar na Central: ${e instanceof Error ? e.message : "erro desconhecido"}. Nada foi cobrado; tente de novo.`);
@@ -236,6 +238,11 @@ export async function uploadGuiaImage(kind: "lh" | "pc" | "gl", dataUrl: string)
 
 /** Valor cobrado no fechamento (modo "Cobrei hoje"), ou 0. */
 /** Em teste (sem cobrança) até o fim do teste: fica fora da cobrança até terminar o teste em Clientes (migração 33). */
+/** Vendedor que fechou (para a comissão). */
+function repOf(fd: FormData) {
+  const r = String(fd.get("rep_id") ?? "");
+  return /^[0-9a-f-]{36}$/i.test(r) ? { rep_id: r } : {};
+}
 function trialOf(fd: FormData, until: string) {
   return fd.get("bill_mode") === "trial" ? { trial_until: until, needs_review: false } : {};
 }

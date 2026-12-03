@@ -27,9 +27,9 @@ const guiaPkOf = (n: string) => { const t = n.normalize("NFD").replace(/[\u0300-
 const OTHER = [["vitrix", "Vitrix (catálogo)"], ["guia", "Guía de Santa Rita"], ["agenda", "Agenda"], ["caixa", "Caixa de Entregas"], ["pulpito", "Meu Púlpito"], ["igreja", "Igrejas"]] as const;
 
 /** Painel Araújo Tech › Criar acesso: escolhe o sistema e cria o cliente lá, já com valor e vencimento. */
-export function CreateAccessForm({ plans, defaultDue, today, direct = false, ramos = [], guiaCats = [], centralPlans = [] }: {
+export function CreateAccessForm({ plans, defaultDue, today, direct = false, ramos = [], guiaCats = [], centralPlans = [], reps = [] }: {
   plans: { id: string; name: string }[]; defaultDue: string; today: string; direct?: boolean; ramos?: { id: string; name: string }[];
-  guiaCats?: GuiaCatOpt[]; centralPlans?: { id: string; n: string; price: number; sys: string }[];
+  guiaCats?: GuiaCatOpt[]; centralPlans?: { id: string; n: string; price: number; sys: string }[]; reps?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [system, setSystem] = useState("torq");
@@ -100,6 +100,14 @@ export function CreateAccessForm({ plans, defaultDue, today, direct = false, ram
   return (
     <div className="space-y-4">
       <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2" data-testid="access-form">
+        {reps.length > 0 && (
+          <Field label="Vendedor" className="sm:col-span-2" hint="Quem vendeu: a comissão dele sai das mensalidades pagas deste cliente.">
+            <Select name="rep_id" defaultValue="" data-testid="access-rep">
+              <option value="">Venda direta da empresa (sem vendedor)</option>
+              {reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
+          </Field>
+        )}
         <Field label="Sistema" className="sm:col-span-2">
           <Select name="system" value={system} onChange={(e) => pickSystem(e.target.value)} data-testid="access-system">
             <option value="torq">TORQ AI</option>
@@ -140,6 +148,11 @@ export function CreateAccessForm({ plans, defaultDue, today, direct = false, ram
                 <Field label="Valor por mês (Gs.)" hint={sysPlans.length || guiaPick ? "Já vem o preço do plano. Pode mudar." : undefined}><Input name="amount" inputMode="numeric" pattern="[0-9]*" placeholder="150000" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} data-testid="access-amount" /></Field>
                 <BillingStart today={today} amount={Number(amount) || 0} defaultDue={defaultDue} />
               </>
+            )}
+            {(system === "pulpito" || system === "igreja") && (
+              <Field label="E-mail da conta no Meu Púlpito" className="sm:col-span-2" hint="O mesmo e-mail com que o cliente entra no app. É por ele que o bloqueio e a liberação do Painel chegam ao Meu Púlpito.">
+                <Input name="acct" type="email" required maxLength={160} autoComplete="off" placeholder="pastor@exemplo.com" data-testid="access-acct" />
+              </Field>
             )}
             {system === "vitrix" && ramos.length > 0 && (
               <Field label="Ramo do catálogo" hint="O catálogo já nasce com categorias e produtos de exemplo desse ramo.">
