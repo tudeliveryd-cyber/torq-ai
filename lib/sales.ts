@@ -52,6 +52,8 @@ export interface SalesClient {
   source?: string | null; registered_at?: string | null; first_due?: string | null; needs_review?: boolean | null; first_extra?: number | null;
   // Migração 33: em teste até essa data (fora da cobrança até terminar o teste).
   trial_until?: string | null;
+  /** Migração 39: instalação própria (sem mensalidade, cobrança, comissão nem bloqueio automático). */
+  own_install?: boolean | null;
   // Migração 28: resultado do último bloqueio/liberação no sistema do cliente.
   link_ref?: string | null; sync_state?: "ok" | "error" | null; sync_error?: string | null; sync_at?: string | null;
 }
@@ -106,16 +108,18 @@ export { amountFor } from "@/lib/closing";
 import { amountFor as closingAmount } from "@/lib/closing";
 
 export const DEFAULT_GRACE = 5;
-export type ChargeStage = "ok" | "soon" | "grace" | "to_block" | "blocked" | "inactive" | "trial";
+export type ChargeStage = "ok" | "soon" | "grace" | "to_block" | "blocked" | "inactive" | "trial" | "own";
 /**
  * Situação de cobrança: em dia (mais de 7 dias), vence em breve (até 7 dias), em tolerância
  * (venceu há no máximo `grace_days` dias), para bloquear (passou da tolerância) ou bloqueado.
  */
-export function chargeStage(c: Pick<SalesClient, "status" | "grace_days" | "blocked_at"> & { trial_until?: string | null }, days: number): { stage: ChargeStage; late: number; grace: number } {
+export function chargeStage(c: Pick<SalesClient, "status" | "grace_days" | "blocked_at"> & { trial_until?: string | null; own_install?: boolean | null }, days: number): { stage: ChargeStage; late: number; grace: number } {
   const grace = Math.max(0, Math.min(30, Number(c.grace_days ?? DEFAULT_GRACE)));
   const late = Math.max(0, -days);
   if (c.status !== "active") return { stage: "inactive", late, grace };
   if (c.blocked_at) return { stage: "blocked", late, grace };
+  // instalação própria: sempre ativa, fora da cobrança, dos lembretes e do bloqueio automático
+  if (c.own_install) return { stage: "own", late: 0, grace };
   // em teste: não entra na cobrança, nos lembretes nem no bloqueio automático
   if (c.trial_until) return { stage: "trial", late: 0, grace };
   if (days > 7) return { stage: "ok", late, grace };
@@ -167,7 +171,7 @@ export type LedgerRow = { period: string; due: string; amount: number; paidAt: s
  * Histórico de mensalidades de um cliente: cada mês desde o 1º vencimento até o mês em aberto
  * (e os pagos antes dele, como a mensalidade cobrada no fechamento), com vencimento, valor e situação.
  */
-export function monthlyLedger(c0: Pick<SalesClient, "start_date" | "due_day" | "amount"> & { first_due?: string | null; first_extra?: number | null; trial_until?: string | null },
+export function monthlyLedger(c0: Pick<SalesClient, "start_date" | "due_day" | "amount"> & { first_due?: string | null; first_extra?: number | null; trial_until?: string | null; own_install?: boolean | null },
   pays: { period: string; amount: number | string; paid_at: string; note?: string | null }[], today: string): LedgerRow[] {
   const c = { ...c0, start_date: String(c0.start_date).slice(0, 10) };
   const byPer = new Map(pays.map((p) => [String(p.period).slice(0, 10), p]));
@@ -176,7 +180,7 @@ export function monthlyLedger(c0: Pick<SalesClient, "start_date" | "due_day" | "
   if (!firstDue && dueDateOf(first, c.due_day) < c.start_date) first = addMonth(first, 1);
   const dueOf = (p: string) => (firstDue && p === first ? firstDue : p < first ? c.start_date : dueDateOf(p, c.due_day));
   const periods = new Set<string>([...byPer.keys()]);
-  if (!c0.trial_until) {
+  if (!c0.trial_until && !c0.own_install) {
     // todos os meses já vencidos; o próximo vencimento só aparece quando nada está atrasado
     let late = false;
     for (let p = first, i = 0; i < 120; p = addMonth(p, 1), i++) {

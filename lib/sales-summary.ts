@@ -21,7 +21,7 @@ export function monthSummary(clients: SalesClient[], pays: PayRow[], today: stri
   const rows = new Map<string, Row>();
   const row = (sys: string) => rows.get(sys) ?? rows.set(sys, { sys, active: 0, mrr: 0, overdue: 0, overdueCount: 0, blocked: 0, received: 0, newCount: 0 }).get(sys)!;
   for (const c of clients) {
-    if (c.demo) continue;
+    if (c.demo || c.own_install) continue;
     const r = row(sysOf(c));
     if (String(c.start_date).slice(0, 7) === month || String(c.registered_at ?? "").slice(0, 7) === month) r.newCount++;
     if (c.status !== "active" || c.trial_until) continue;
@@ -38,7 +38,7 @@ export function monthSummary(clients: SalesClient[], pays: PayRow[], today: stri
   }
   for (const p of pays) {
     const c = byId.get(p.client_id);
-    if (!c || c.demo || monthOfInstant(p.paid_at) !== month) continue;
+    if (!c || c.demo || c.own_install || monthOfInstant(p.paid_at) !== month) continue;
     row(sysOf(c)).received += Number(p.amount) || Number(c.amount) || 0;
   }
   const list = [...rows.values()].filter((r) => r.active || r.received || r.newCount).sort((a, b) => b.mrr - a.mrr || a.sys.localeCompare(b.sys));
@@ -66,7 +66,7 @@ export function commissions(clients: SalesClient[], pays: PayRow[], month: strin
   const out = new Map<string, { rep_id: string; base: number; payments: number; newClients: number; amount: number; pct: number; fixed: number }>();
   for (const p of pays) {
     const c = byId.get(p.client_id);
-    if (!c || c.demo || !c.rep_id || monthOfInstant(p.paid_at) !== month) continue;
+    if (!c || c.demo || c.own_install || !c.rep_id || monthOfInstant(p.paid_at) !== month) continue;
     const rule = ruleOf.get(c.rep_id);
     const pct = rule?.pct ?? cfg.pct;
     const fixed = rule?.fixed ?? cfg.fixed;
@@ -86,7 +86,7 @@ export function commissions(clients: SalesClient[], pays: PayRow[], month: strin
  * Comissão de cada mensalidade paga (mesma regra do Resumo): chave `${client_id}|${period}`.
  * Só conta clientes com vendedor; cada mensalidade conta uma vez (o banco não deixa pagar o mesmo mês duas vezes).
  */
-export function commissionByPayment(clients: Pick<SalesClient, "id" | "rep_id" | "demo" | "amount">[], pays: PayRow[], cfg: CommissionCfg, rules: RepRule[]) {
+export function commissionByPayment(clients: Pick<SalesClient, "id" | "rep_id" | "demo" | "amount" | "own_install">[], pays: PayRow[], cfg: CommissionCfg, rules: RepRule[]) {
   const byId = new Map(clients.map((c) => [c.id, c]));
   const ruleOf = new Map(rules.map((r) => [r.rep_id, r]));
   const firstPeriod = new Map<string, string>();
@@ -98,7 +98,7 @@ export function commissionByPayment(clients: Pick<SalesClient, "id" | "rep_id" |
   const out = new Map<string, { rep_id: string; value: number; month: string }>();
   for (const p of pays) {
     const c = byId.get(p.client_id);
-    if (!c || c.demo || !c.rep_id) continue;
+    if (!c || c.demo || c.own_install || !c.rep_id) continue;
     const rule = ruleOf.get(c.rep_id);
     const pct = rule?.pct ?? cfg.pct;
     const fixed = rule?.fixed ?? cfg.fixed;

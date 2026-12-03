@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 const monthLabel = (period: string) => new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${period}T12:00:00Z`)).replace(".", "");
 
-function ClientFields({ c, products, reps, today }: { c?: SalesClient; products: SalesProduct[]; reps: { id: string; name: string }[]; today: string }) {
+function ClientFields({ c, products, reps, today, isAdmin }: { c?: SalesClient; products: SalesProduct[]; reps: { id: string; name: string }[]; today: string; isAdmin?: boolean }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {c && <input type="hidden" name="id" value={c.id} />}
@@ -44,6 +44,14 @@ function ClientFields({ c, products, reps, today }: { c?: SalesClient; products:
         <Field label="A mais no 1º vencimento (Gs.)" hint="Dias usados antes do 1º vencimento, cobrados junto. Negativo para descontar."><Input name="first_extra" inputMode="numeric" defaultValue={c?.first_extra ? String(c.first_extra) : ""} maxLength={14} placeholder="0" /></Field>
       </div>
       <Field label="ID no sistema" hint="Preenchido sozinho quando o cliente vem de um sistema"><Input name="external_id" defaultValue={c?.external_id ?? ""} maxLength={160} /></Field>
+      {isAdmin && (
+        <Field label="Instalação própria" hint="Sistema da própria empresa: sempre ativo, sem mensalidade, cobrança, comissão ou teste">
+          <Select name="own_install" defaultValue={c?.own_install ? "1" : "0"} data-testid="client-own">
+            <option value="0">Não</option>
+            <option value="1">Sim</option>
+          </Select>
+        </Field>
+      )}
       <Field label="Situação">
         <Select name="status" defaultValue={c?.status ?? "active"}>
           <option value="active">Ativo</option>
@@ -65,9 +73,9 @@ function ClientFields({ c, products, reps, today }: { c?: SalesClient; products:
   );
 }
 
-const FILTERS: [string, string][] = [["todos", "Ativos"], ["bloquear", "Para bloquear"], ["tolerancia", "Em tolerância"], ["vencendo", "Vencem em 7 dias"], ["teste", "Em teste"], ["bloqueados", "Bloqueados"], ["emdia", "Em dia"], ["inativos", "Pausados/cancelados"]];
-const BY_FILTER: Record<string, ChargeStage[]> = { bloquear: ["to_block"], tolerancia: ["grace"], vencendo: ["soon"], teste: ["trial"], bloqueados: ["blocked"], emdia: ["ok"], inativos: ["inactive"] };
-const ORDER: Record<ChargeStage, number> = { to_block: 0, grace: 1, soon: 2, blocked: 3, ok: 4, trial: 5, inactive: 6 };
+const FILTERS: [string, string][] = [["todos", "Ativos"], ["bloquear", "Para bloquear"], ["tolerancia", "Em tolerância"], ["vencendo", "Vencem em 7 dias"], ["teste", "Em teste"], ["propria", "Instalações próprias"], ["bloqueados", "Bloqueados"], ["emdia", "Em dia"], ["inativos", "Pausados/cancelados"]];
+const BY_FILTER: Record<string, ChargeStage[]> = { bloquear: ["to_block"], tolerancia: ["grace"], vencendo: ["soon"], teste: ["trial"], propria: ["own"], bloqueados: ["blocked"], emdia: ["ok"], inativos: ["inactive"] };
+const ORDER: Record<ChargeStage, number> = { to_block: 0, grace: 1, soon: 2, blocked: 3, ok: 4, trial: 5, own: 6, inactive: 7 };
 const LOG_LABEL: Record<SalesClientLog["action"], string> = { blocked: "Bloqueado", unblocked: "Desbloqueado", paid: "Pago", unpaid: "Pagamento desfeito", system_blocked: "No sistema", system_unblocked: "No sistema", system_error: "Erro no sistema" };
 
 /** Lembrete por WhatsApp (clientes no Paraguai: mensagem em espanhol). */
@@ -286,7 +294,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
 
       <details className="rounded-xl border border-mist-200 bg-white p-4">
         <summary className="cursor-pointer text-sm font-semibold" data-testid="client-new">Cadastrar cliente (ex.: quem já anuncia na Guía)</summary>
-        <div className="mt-4"><AdminForm action={saveClient} submitLabel="Cadastrar cliente"><ClientFields products={products} reps={(reps ?? []) as { id: string; name: string }[]} today={today} /></AdminForm></div>
+        <div className="mt-4"><AdminForm action={saveClient} submitLabel="Cadastrar cliente"><ClientFields products={products} reps={(reps ?? []) as { id: string; name: string }[]} today={today} isAdmin={isAdmin} /></AdminForm></div>
       </details>
 
       <div className="space-y-2.5" data-testid="client-list">
@@ -307,6 +315,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                     : ch.stage === "blocked" ? <Badge tone="bad">Bloqueado</Badge>
                     : ch.stage === "to_block" ? <Badge tone="bad">Para bloquear · {ch.late} dia(s) de atraso</Badge>
                     : ch.stage === "grace" ? <Badge tone="warn">Em tolerância · dia {ch.late} de {ch.grace}</Badge>
+                    : ch.stage === "own" ? <Badge tone="brand">Instalação própria</Badge>
                     : ch.stage === "trial" ? <Badge tone={String(c.trial_until) < today ? "warn" : "brand"}>{String(c.trial_until) < today ? "Teste acabou · falta cobrar" : String(c.trial_until) === today ? "Teste termina hoje" : `Em teste até ${fmtDateShort(`${String(c.trial_until).slice(0, 10)}T12:00:00-03:00`, "pt")}`}</Badge>
                     : ch.stage === "soon" ? <Badge tone="warn">{st.days === 0 ? "Vence hoje" : `Vence em ${st.days} dia(s)`}</Badge>
                     : <Badge tone="ok">Em dia</Badge>}
@@ -314,11 +323,14 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   {c.demo && <Badge>Exemplo</Badge>}
                 </div>
               </div>
+              {ch.stage === "own" && (
+                <p className="mt-2 text-sm text-graphite-600" data-testid="client-own-info">Instalação própria: sempre ativa, sem mensalidade, cobrança nem comissão.</p>
+              )}
               {ch.stage === "trial" ? (
                 <p className="mt-2 text-sm" data-testid="client-trial">
                   Em teste até <b>{fmtDateShort(`${String(c.trial_until).slice(0, 10)}T12:00:00-03:00`, "pt")}</b>. Não entra na cobrança nem no bloqueio. Quando terminar o teste, coloque o valor: a 1ª mensalidade é cobrada no dia e a 2ª vence 30 dias depois.
                 </p>
-              ) : (
+              ) : ch.stage === "own" || (ch.stage === "blocked" && c.own_install) ? null : (
               <p className="mt-2 text-sm" data-testid="client-due">
                 Vence todo dia {c.due_day} · próximo em aberto: <b>{fmtDateShort(`${st.due}T12:00:00-03:00`, "pt")}</b> ({monthLabel(st.period)}) · tolerância de {ch.grace} dia(s)
                 {st.openMonths > 1 && <span className="text-red-700"> · {st.openMonths} meses em aberto</span>}
@@ -367,7 +379,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   <QuickAction tone="ghost" label="Tentar de novo" action={retryClientSystem.bind(null, c.id)} testId="client-sync-retry" />
                 </div>
               )}
-              {c.status === "active" && ch.stage === "blocked" && c.trial_until && (
+              {c.status === "active" && ch.stage === "blocked" && (c.trial_until || c.own_install) && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <QuickAction tone="ghost" label="Desbloquear" action={unblockClient.bind(null, c.id)} testId="client-unblock" />
                 </div>
@@ -381,7 +393,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   </div>
                 </details>
               )}
-              {c.status === "active" && ch.stage !== "trial" && !(ch.stage === "blocked" && c.trial_until) && (
+              {c.status === "active" && ch.stage !== "trial" && ch.stage !== "own" && !(ch.stage === "blocked" && (c.trial_until || c.own_install)) && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <QuickAction label={`Marcar pago ${monthLabel(st.period)}`} action={markClientPaid.bind(null, c.id, st.period)} testId="client-pay" />
                   {ch.stage === "to_block" && <QuickAction label="Bloquear" action={blockClient.bind(null, c.id)} testId="client-block" />}
@@ -401,7 +413,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               )}
               <details className="mt-2">
                 <summary className="cursor-pointer text-sm text-graphite-600">Editar e histórico</summary>
-                <div className="mt-3"><AdminForm action={saveClient} submitLabel="Salvar"><ClientFields c={c} products={products} reps={(reps ?? []) as { id: string; name: string }[]} today={today} /></AdminForm></div>
+                <div className="mt-3"><AdminForm action={saveClient} submitLabel="Salvar"><ClientFields c={c} products={products} reps={(reps ?? []) as { id: string; name: string }[]} today={today} isAdmin={isAdmin} /></AdminForm></div>
                 {c.deal_id && <Link href={`/comercial/negocio/${c.deal_id}`} className="mt-2 inline-block text-sm text-brand underline">Ver negócio e histórico de vendas</Link>}
                 {(() => {
                   const led = monthlyLedger(c, payRows.get(c.id) ?? [], today);
