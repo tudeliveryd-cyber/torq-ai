@@ -228,29 +228,55 @@ export async function setGuiaOnlyBlocked(linkRef: string | null, name: string, b
   return { linkRef: await setGuiaListing(sa, token, name, blocked, linkRef, new Date().toISOString()) };
 }
 
-/** Tira (ou devolve) a ficha do negócio da Guía. Acha a ficha pelo id guardado ou pelo nome. */
-async function setGuiaListing(sa: ServiceAccount, token: string, name: string, blocked: boolean, linkRef: string | null, now: string) {
-  const site = await fsRaw(sa, token, "platform/sitio", { readMask: ["gdir"] });
-  const list = ((site?.fields?.gdir as { arrayValue?: { values?: { mapValue?: Raw }[] } } | undefined)?.arrayValue?.values) ?? [];
-  const idOf = (e: { mapValue?: Raw }) => String((e.mapValue?.fields?.id as { stringValue?: string } | undefined)?.stringValue ?? "");
-  const nameOf = (e: { mapValue?: Raw }) => String((e.mapValue?.fields?.n as { stringValue?: string } | undefined)?.stringValue ?? "");
-  let idx = linkRef ? list.findIndex((e) => idOf(e) === linkRef) : -1;
-  if (idx < 0) {
-    const hits = list.map((e, i) => [i, e] as const).filter(([, e]) => normName(nameOf(e)) === normName(name));
-    if (hits.length !== 1) throw new Error(hits.length ? "Achei mais de uma ficha com esse nome na Guía" : "Não achei a ficha desse negócio na Guía (o nome precisa ser igual)");
-    idx = hits[0][0];
+/** Tira (ou devolve) a ficha do negócio da Guía. Acha a ficha pelo id guardado ou pelo nome. Exportado para teste. */
+export async function setGuiaListing(sa: ServiceAccount, token: string, name: string, blocked: boolean, linkRef: string | null, now: string): Promise<string> {
+  for (let tries = 0; ; tries++) {
+    const site = await fsRaw(sa, token, "platform/sitio", { readMask: ["gdir", "gads"] });
+    const list = ((site?.fields?.gdir as { arrayValue?: { values?: { mapValue?: Raw }[] } } | undefined)?.arrayValue?.values) ?? [];
+    const ads = ((site?.fields?.gads as { arrayValue?: { values?: { mapValue?: Raw }[] } } | undefined)?.arrayValue?.values) ?? [];
+    const sv = (e: { mapValue?: Raw }, k: string) => String((e.mapValue?.fields?.[k] as { stringValue?: string } | undefined)?.stringValue ?? "");
+    const bv = (e: { mapValue?: Raw }, k: string) => (e.mapValue?.fields?.[k] as { booleanValue?: boolean } | undefined)?.booleanValue;
+    let idx = linkRef ? list.findIndex((e) => sv(e, "id") === linkRef) : -1;
+    if (idx < 0) {
+      const hits = list.map((e, i) => [i, e] as const).filter(([, e]) => normName(sv(e, "n")) === normName(name));
+      if (hits.length !== 1) throw new Error(hits.length ? "Achei mais de uma ficha com esse nome na Guía" : "Não achei a ficha desse negócio na Guía (o nome precisa ser igual)");
+      idx = hits[0][0];
+    }
+    const entryId = sv(list[idx], "id");
+    const entryName = sv(list[idx], "n") || name;
+    let changed = false;
+    const f = (list[idx].mapValue ??= {}).fields ??= {};
+    if (blocked) {
+      // já estava fora por outro motivo: a ficha não mexe (o banner ainda sai)
+      if (!(bv(list[idx], "on") === false && !bv(list[idx], "cmOff"))) { f.on = { booleanValue: false }; f.cmOff = { booleanValue: true }; f.cmAt = str(now); changed = true; }
+    } else if (bv(list[idx], "cmOff")) {
+      f.on = { booleanValue: true }; f.cmOff = { booleanValue: false }; f.cmAt = str(now); changed = true;
+    }
+    // Banners da Capa (slider) do mesmo negócio: saem junto e voltam ao liberar (só os que o Comercial tirou)
+    for (const a of ads) {
+      if (!adOfBusiness({ t: sv(a, "t"), s: sv(a, "s"), u: sv(a, "u") }, entryName, entryId)) continue;
+      const af = (a.mapValue ??= {}).fields ??= {};
+      if (blocked && bv(a, "on") !== false) { af.on = { booleanValue: false }; af.cmOff = { booleanValue: true }; af.cmAt = str(now); changed = true; }
+      else if (!blocked && bv(a, "cmOff")) { af.on = { booleanValue: true }; af.cmOff = { booleanValue: false }; af.cmAt = str(now); changed = true; }
+    }
+    if (!changed) return entryId;
+    try {
+      await fsRaw(sa, token, "platform/sitio", { method: "PATCH", mask: ["gdir", "gads"], updateTime: site?.updateTime, body: { fields: { gdir: { arrayValue: { values: list } }, gads: { arrayValue: { values: ads } } } } });
+      return entryId;
+    } catch (e) {
+      const st = (e as { status?: number }).status;
+      if ((st !== 400 && st !== 409 && st !== 412) || tries >= 2) throw e;
+    }
   }
-  const f = (list[idx].mapValue ??= {}).fields ??= {};
-  if (blocked) {
-    if ((f.on as { booleanValue?: boolean } | undefined)?.booleanValue === false && !(f.cmOff as { booleanValue?: boolean } | undefined)?.booleanValue) return idOf(list[idx]); // já estava fora por outro motivo
-    f.on = { booleanValue: false };
-    f.cmOff = { booleanValue: true };
-  } else {
-    if (!(f.cmOff as { booleanValue?: boolean } | undefined)?.booleanValue) return idOf(list[idx]); // não foi o Comercial que tirou: não mexe
-    f.on = { booleanValue: true };
-    f.cmOff = { booleanValue: false };
-  }
-  f.cmAt = str(now);
-  await fsRaw(sa, token, "platform/sitio", { method: "PATCH", mask: ["gdir"], body: { fields: { gdir: { arrayValue: { values: list } } } } });
-  return idOf(list[idx]);
+}
+
+/** Banner da Capa que é deste negócio: título com o nome, ou link para a ficha (id) ou para a página da bio. Exportado para teste. */
+export function adOfBusiness(a: { t: string; s?: string; u: string }, name: string, entryId: string) {
+  const n = normName(name);
+  if (!n) return false;
+  const t = normName(a.t);
+  if (t && (t === n || (n.length >= 4 && ` ${t} `.includes(` ${n} `)))) return true;
+  const u = String(a.u || "").toLowerCase();
+  const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return !!u && ((entryId.length >= 4 && u.includes(entryId.toLowerCase())) || (slug.length >= 3 && new RegExp(`/l/${slug}(-[a-z0-9]{1,5})?([/?#]|$)`).test(u)));
 }

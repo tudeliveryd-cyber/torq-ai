@@ -80,14 +80,15 @@ export async function syncClients(db: Db, sources: Source[], opts: { force?: boo
     }
   }
   res.found = found.length;
-  if (!found.length) return res;
 
   // Sistemas do Comercial ligados a cada conector (liga pelo nome ou cria, oculto para os vendedores)
   const { data: prods } = await db.from("sales_products").select("id, name, connector");
   const products = (prods ?? []) as { id: string; name: string; connector: string | null }[];
   const productOf = new Map<string, string>();
   for (const p of products) if (p.connector) productOf.set(p.connector, p.id);
-  for (const c of [...new Set(found.map((f) => f.connector))]) {
+  // Sistemas principais sempre têm a sua aba em Clientes, mesmo antes do primeiro cliente
+  const MAIN: Connector[] = ["guia", "vitrix", "torq", "agenda", "pulpito"];
+  for (const c of [...new Set([...MAIN, ...found.map((f) => f.connector)])]) {
     if (productOf.has(c)) continue;
     const byName = products.find((p) => !p.connector && NAME_HINT[c].test(norm(p.name)));
     if (byName) {
@@ -98,6 +99,7 @@ export async function syncClients(db: Db, sources: Source[], opts: { force?: boo
     if (np) productOf.set(c, np.id);
   }
 
+  if (!found.length) return res;
   const { data: cur } = await db.from("sales_clients").select("id, business_name, product_id, source, external_id").limit(5000);
   const existing = (cur ?? []) as { id: string; business_name: string; product_id: string | null; source: string | null; external_id: string | null }[];
   const known = new Set(existing.filter((c) => c.source && c.external_id).map((c) => `${c.source}|${c.external_id}`));

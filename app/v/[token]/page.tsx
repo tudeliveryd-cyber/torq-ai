@@ -6,7 +6,7 @@ import Link from "next/link";
 import { RepVisitCard } from "@/components/sales/rep-visit-card";
 import { RepInvalid } from "@/components/sales/rep-invalid";
 import { repFromToken, todayAsuncion, asuncionParts } from "@/lib/sales";
-import { chainDates, chainOf, repData } from "@/lib/sales-data";
+import { chainDates, chainOf, repData, repSales } from "@/lib/sales-data";
 import { STAGE, fmtDateShort, fmtDateTime, fmtDayLong, fmtGs, stageTone } from "@/lib/sales-labels";
 import { STAGES } from "@/lib/sales";
 import { repLang, tr } from "@/lib/rep-lang";
@@ -18,6 +18,7 @@ const TABS = [
   ["proximas", "Próximas", "Próximas", CalendarClock],
   ["negocios", "Negocios", "Negócios", Briefcase],
   ["historial", "Historial", "Histórico", History],
+  ["ventas", "Ventas", "Vendas", Briefcase],
 ] as const;
 
 export default async function RepAgenda({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ tab?: string }> }) {
@@ -43,7 +44,8 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
     const { last } = chainDates(chainOf(v, visits));
     return last ? fmtDateShort(last, lang) : null;
   };
-  const counts = { hoy: todayList.length + overdue.filter((v) => asuncionParts(v.scheduled_at).date < today).length, proximas: upcoming.length, historial: history.length, negocios: data.deals.filter((d) => d.stage !== "won" && d.stage !== "lost").length };
+  const sales = tab === "ventas" ? await repSales(rep.id, today) : null;
+  const counts = { ventas: sales ? sales.clients.filter((c) => c.status === "active").length : "", hoy: todayList.length + overdue.filter((v) => asuncionParts(v.scheduled_at).date < today).length, proximas: upcoming.length, historial: history.length, negocios: data.deals.filter((d) => d.stage !== "won" && d.stage !== "lost").length };
 
   // Agrupa as próximas por dia
   const byDay = new Map<string, typeof upcoming>();
@@ -103,12 +105,12 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
         ) : null;
       })()}
 
-      <nav className="grid grid-cols-4 gap-1 rounded-xl bg-mist-200/70 p-1" aria-label="Agenda">
+      <nav className="grid grid-cols-5 gap-1 rounded-xl bg-mist-200/70 p-1" aria-label="Agenda">
         {TABS.map(([k, es, pt]) => (
           <Link
             key={k}
             href={`/v/${token}?tab=${k}`}
-            className={clsx("flex min-h-[44px] items-center justify-center gap-1 rounded-lg text-[13px] font-semibold", tab === k ? "bg-white text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)]" : "text-graphite-600")}
+            className={clsx("flex min-h-[44px] flex-col items-center justify-center rounded-lg text-[12px] font-semibold leading-tight sm:flex-row sm:gap-1 sm:text-[13px]", tab === k ? "bg-white text-graphite shadow-[0_1px_2px_rgba(16,24,40,.08)]" : "text-graphite-600")}
             data-testid={`rep-tab-${k}`}
           >
             {t(es, pt)}
@@ -167,6 +169,43 @@ export default async function RepAgenda({ params, searchParams }: { params: Prom
             );
           })}
           {!data.deals.length && <Empty text={t("Todavía no tiene negocios asignados.", "Ainda não tem negócios atribuídos.")} />}
+        </section>
+      )}
+      {tab === "ventas" && (
+        <section className="space-y-3" data-testid="rep-sales">
+          {!sales ? <Empty text={t("No se pudo cargar.", "Não deu para carregar.")} /> : (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                {sales.byMonth.map((m) => (
+                  <div key={m.month} className="rounded-xl border border-mist-200 bg-white p-3" data-testid="rep-com-month">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-graphite-500">{m.month.slice(5, 7)}/{m.month.slice(0, 4)}</p>
+                    <p className="mt-1 text-[15px] font-semibold tabular-nums">{fmtGs(m.amount)}</p>
+                    <p className="text-[11px] text-graphite-600">{m.pct}% · {t("de", "de")} {fmtGs(m.base)}</p>
+                    {m.amount > 0 && <p className={clsx("mt-1 text-[11px] font-semibold", m.paid ? "text-[#1F8F4E]" : "text-amber-700")}>{m.paid ? t("Pagada", "Paga") : t("A cobrar", "A receber")}</p>}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-2" data-testid="rep-com-totals">
+                {([[t("Generada", "Gerada"), sales.totals.gen, "rep-com-gen"], [t("Pendiente", "Pendente"), sales.totals.pending, "rep-com-pending"], [t("Pagada", "Paga"), sales.totals.paid, "rep-com-paid"]] as const).map(([l, v, id]) => (
+                  <div key={id} className="rounded-xl bg-[#0B0414] p-3 text-white" data-testid={id}>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/70">{l}</p>
+                    <p className="mt-1 text-[15px] font-semibold tabular-nums">{fmtGs(v)}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[13px] text-graphite-600">{t("Total acumulado", "Total acumulado")}: <b>{fmtGs(sales.totals.gen)}</b>. {t("Comisión sobre cada mensualidad pagada por sus clientes.", "Comissão sobre cada mensalidade paga pelos seus clientes.")}</p>
+              <h2 className="pt-1 font-semibold">{t("Mis clientes", "Meus clientes")} ({sales.clients.length})</h2>
+              {sales.clients.map((c) => (
+                <div key={c.id} className="rounded-xl border border-mist-200 bg-white p-3" data-testid="rep-sale-row">
+                  <p className="font-semibold">{c.business_name}</p>
+                  <p className="text-[13px] text-graphite-600">{[c.system, c.plan, Number(c.amount) > 0 ? `${fmtGs(Number(c.amount))}/${t("mes", "mês")}` : null, c.status !== "active" ? t("Inactivo", "Inativo") : c.blocked_at ? t("Bloqueado", "Bloqueado") : null].filter(Boolean).join(" · ")}</p>
+                  <p className="text-[12px] text-graphite-500">{t("Cliente desde", "Cliente desde")} {fmtDateShort(`${String(c.start_date).slice(0, 10)}T12:00:00-03:00`, lang)}</p>
+                  <p className="text-[12px] text-graphite-600" data-testid="rep-sale-com">{t("Comisión", "Comissão")}: {fmtGs(c.comGen)}{c.comGen > c.comPaid ? ` · ${t("pendiente", "pendente")} ${fmtGs(c.comGen - c.comPaid)}` : c.comGen ? ` · ${t("pagada", "paga")}` : ""}</p>
+                </div>
+              ))}
+              {!sales.clients.length && <Empty text={t("Todavía no tiene clientes cerrados.", "Ainda não tem clientes fechados.")} />}
+            </>
+          )}
         </section>
       )}
       {tab === "historial" && (

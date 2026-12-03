@@ -26,7 +26,7 @@ with sync_playwright() as p:
     pg.goto(BASE+"/comercial/clientes",wait_until="networkidle")
     rows=sql("select business_name||'|'||coalesce(source,'')||'|'||needs_review from sales_clients order by business_name")
     record("Só a oficina paga entra (sem admin, grátis e demo); o manual é ligado", rows=="Joao Manual|torq|false\nTaller Carlos|torq|true", rows)
-    record("Produto TORQ AI ligado ao conector (sem duplicar)", sql("select count(*)||'|'||max(connector) from sales_products")=="1|torq")
+    record("Produto TORQ AI ligado ao conector (sem duplicar) e os sistemas principais com a sua aba", sql("select count(*) from sales_products where connector='torq'")=="1" and sql("select string_agg(connector,',' order by connector) from sales_products")=="agenda,guia,pulpito,torq,vitrix", sql("select string_agg(name||':'||coalesce(connector,''),',') from sales_products"))
     t=sql("select first_due||'|'||due_day||'|'||coalesce(contact_phone,'')||'|'||coalesce(plan,'') from sales_clients where business_name='Taller Carlos'")
     record("Vencimento vem da assinatura do TORQ", t.startswith("2026-12-10|10|0982 555 666|"), t)
     rv=pg.locator("[data-testid=client-review-row]")

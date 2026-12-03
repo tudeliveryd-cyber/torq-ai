@@ -103,6 +103,7 @@ export function billingStatus(c0: Pick<SalesClient, "start_date" | "due_day"> & 
 }
 
 export { amountFor } from "@/lib/closing";
+import { amountFor as closingAmount } from "@/lib/closing";
 
 export const DEFAULT_GRACE = 5;
 export type ChargeStage = "ok" | "soon" | "grace" | "to_block" | "blocked" | "inactive" | "trial";
@@ -159,4 +160,37 @@ export function mapsLink(v: Pick<SalesVisit, "maps_url" | "address" | "city" | "
   if (v.maps_url) return v.maps_url;
   const q = [v.address, v.city].filter(Boolean).join(", ");
   return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : null;
+}
+
+export type LedgerRow = { period: string; due: string; amount: number; paidAt: string | null; paidAmount: number | null; note: string | null; status: "paid" | "pending" | "late" };
+/**
+ * Histórico de mensalidades de um cliente: cada mês desde o 1º vencimento até o mês em aberto
+ * (e os pagos antes dele, como a mensalidade cobrada no fechamento), com vencimento, valor e situação.
+ */
+export function monthlyLedger(c0: Pick<SalesClient, "start_date" | "due_day" | "amount"> & { first_due?: string | null; first_extra?: number | null; trial_until?: string | null },
+  pays: { period: string; amount: number | string; paid_at: string; note?: string | null }[], today: string): LedgerRow[] {
+  const c = { ...c0, start_date: String(c0.start_date).slice(0, 10) };
+  const byPer = new Map(pays.map((p) => [String(p.period).slice(0, 10), p]));
+  const firstDue = c0.first_due && /^\d{4}-\d{2}-\d{2}/.test(String(c0.first_due)) ? String(c0.first_due).slice(0, 10) : null;
+  let first = firstDue ? `${firstDue.slice(0, 7)}-01` : `${c.start_date.slice(0, 7)}-01`;
+  if (!firstDue && dueDateOf(first, c.due_day) < c.start_date) first = addMonth(first, 1);
+  const dueOf = (p: string) => (firstDue && p === first ? firstDue : p < first ? c.start_date : dueDateOf(p, c.due_day));
+  const periods = new Set<string>([...byPer.keys()]);
+  if (!c0.trial_until) {
+    // todos os meses já vencidos; o próximo vencimento só aparece quando nada está atrasado
+    let late = false;
+    for (let p = first, i = 0; i < 120; p = addMonth(p, 1), i++) {
+      if (dueOf(p) > today) { if (!late) periods.add(p); break; }
+      periods.add(p);
+      if (!byPer.has(p) && dueOf(p) < today) late = true;
+    }
+  }
+  return [...periods].sort().reverse().map((period) => {
+    const p = byPer.get(period);
+    const due = dueOf(period);
+    return {
+      period, due, amount: p ? Number(p.amount) || closingAmount(c0, period) : closingAmount(c0, period), paidAt: p ? p.paid_at : null, paidAmount: p ? Number(p.amount) : null, note: p?.note ?? null,
+      status: p ? "paid" : due < today ? "late" : "pending",
+    };
+  });
 }

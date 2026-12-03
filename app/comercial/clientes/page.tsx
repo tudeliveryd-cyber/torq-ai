@@ -12,8 +12,9 @@ import { blockClient, confirmClient, endClientTrial, retryClientSystem, markClie
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { centralPlans, guiaCategoriesFull, VITRIX_RAMOS } from "@/lib/connectors/central-create";
-import { amountFor, billingStatus, chargeStage, DEFAULT_GRACE, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
+import { amountFor, billingStatus, chargeStage, DEFAULT_GRACE, monthlyLedger, todayAsuncion, type ChargeStage, type SalesClient, type SalesClientLog, type SalesProduct } from "@/lib/sales";
 import { fmtDateShort, fmtDateTime, fmtGs } from "@/lib/sales-labels";
+import { commissionByPayment } from "@/lib/sales-summary";
 
 export const metadata = { title: "Clientes e vencimentos" };
 export const dynamic = "force-dynamic";
@@ -98,9 +99,9 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const f = FILTERS.some(([k]) => k === sp.f) ? sp.f! : "todos";
   const [{ data: cs }, { data: pays }, { data: prods }, { data: reps }, { data: logs }, { data: syncs }] = await Promise.all([
     supabase.from("sales_clients").select("*").order("business_name").limit(2000),
-    supabase.from("sales_client_payments").select("client_id, period, paid_at").order("period").limit(20000),
+    supabase.from("sales_client_payments").select("client_id, period, paid_at, amount, note").order("period").limit(20000),
     supabase.from("sales_products").select("*").order("sort").order("name"),
-    supabase.from("sales_reps").select("id, name").order("name"),
+    supabase.from("sales_reps").select("id, name, active").order("name"),
     // Migração 26: se ainda não foi rodada, vem vazio
     supabase.from("sales_client_log").select("*").order("created_at", { ascending: false }).limit(3000),
     supabase.from("sales_sync").select("*"),
@@ -120,14 +121,38 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   const products = (prods ?? []) as SalesProduct[];
   const prodName = new Map(products.map((p) => [p.id, p.name]));
   const paid = new Map<string, string[]>();
-  for (const p of (pays ?? []) as { client_id: string; period: string }[]) paid.set(p.client_id, [...(paid.get(p.client_id) ?? []), p.period]);
+  const payRows = new Map<string, { period: string; paid_at: string; amount: number; note: string | null }[]>();
+  for (const p of (pays ?? []) as { client_id: string; period: string; paid_at: string; amount: number; note: string | null }[]) {
+    paid.set(p.client_id, [...(paid.get(p.client_id) ?? []), p.period]);
+    payRows.set(p.client_id, [...(payRows.get(p.client_id) ?? []), p]);
+  }
+  const { data: ruleRows } = await supabase.from("sales_commission_rules").select("rep_id, pct, fixed");
+  const ruleOf = new Map(((ruleRows ?? []) as { rep_id: string; pct: number | null; fixed: number | null }[]).map((r) => [r.rep_id, r]));
+  const cfgCom = cfgRow as { commission_mode?: string; commission_pct?: number; commission_fixed?: number } | null;
+  const comText = (c: SalesClient) => {
+    if (!c.rep_id || !cfgCom?.commission_mode) return null;
+    const r = ruleOf.get(c.rep_id);
+    if (cfgCom.commission_mode === "fixed") return `Comissão do vendedor: ${fmtGs(Number(r?.fixed ?? cfgCom.commission_fixed ?? 0))} pelo cliente novo`;
+    const pct = Number(r?.pct ?? cfgCom.commission_pct ?? 0);
+    return `Comissão do vendedor: ${pct}% ${cfgCom.commission_mode === "first" ? "do 1º mês pago" : "de cada mensalidade paga"} (${fmtGs(Math.round((Number(c.amount) * pct) / 100))} por mês)`;
+  };
+  const comCfg = { mode: (cfgCom?.commission_mode ?? "recurring") as "recurring" | "first" | "fixed", pct: Number(cfgCom?.commission_pct ?? 10), fixed: Number(cfgCom?.commission_fixed ?? 0) };
+  const comByPay = commissionByPayment((cs ?? []) as SalesClient[], (pays ?? []) as { client_id: string; period: string; amount: number; paid_at: string }[], comCfg, (ruleRows ?? []) as { rep_id: string; pct: number | null; fixed: number | null }[]);
+  const expectedCom = (c: SalesClient, value: number) => {
+    if (!c.rep_id || comCfg.mode !== "recurring") return 0;
+    return Math.round((value * Number(ruleOf.get(c.rep_id)?.pct ?? comCfg.pct)) / 100);
+  };
+  const repName = new Map(((reps ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
   const logOf = new Map<string, SalesClientLog[]>();
   for (const l of (logs ?? []) as SalesClientLog[]) logOf.set(l.client_id, [...(logOf.get(l.client_id) ?? []), l]);
   // Abas por sistema: Todos e cada sistema com clientes ativos (Guía, Vitrix, TORQ...)
   const allClients = (cs ?? []) as SalesClient[];
   const sysCount = new Map<string, number>();
   for (const x of allClients) if (x.product_id && x.status === "active") sysCount.set(x.product_id, (sysCount.get(x.product_id) ?? 0) + 1);
-  const sysTabs = products.filter((p) => sysCount.has(p.id) || p.id === sp.sys).sort((a, b) => (sysCount.get(b.id) ?? 0) - (sysCount.get(a.id) ?? 0));
+  // Sistemas principais sempre aparecem (mesmo sem clientes), na ordem; os outros entram quando têm clientes
+  const MAIN = ["guia", "vitrix", "torq", "agenda", "pulpito", "caixa", "igreja"];
+  const rank = (p: SalesProduct) => { const i = MAIN.indexOf(String((p as SalesProduct & { connector?: string | null }).connector ?? "")); return i < 0 ? 99 : i; };
+  const sysTabs = products.filter((p) => rank(p) < 5 || sysCount.has(p.id) || p.id === sp.sys).sort((a, b) => rank(a) - rank(b) || (sysCount.get(b.id) ?? 0) - (sysCount.get(a.id) ?? 0));
   const all = ((cs ?? []) as SalesClient[]).filter((c) => !sp.sys || c.product_id === sp.sys).map((c) => {
     const list = paid.get(c.id) ?? [];
     const st = billingStatus(c, new Set(list), today);
@@ -255,7 +280,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         <details className="rounded-xl border border-brand/30 bg-white p-4" data-testid="access-box">
           <summary className="cursor-pointer text-sm font-semibold" data-testid="access-open">Criar acesso em um sistema</summary>
           <p className="mt-1 text-sm text-graphite-600">Cria o cliente no sistema e já deixa o valor e o vencimento aqui no painel.</p>
-          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} today={today} direct={centralState() === "ok"} ramos={VITRIX_RAMOS} guiaCats={guiaCats} centralPlans={cPlans} /></div>
+          <div className="mt-4"><CreateAccessForm plans={plans} defaultDue={addDaysIso(today, 7)} today={today} direct={centralState() === "ok"} ramos={VITRIX_RAMOS} guiaCats={guiaCats} centralPlans={cPlans} reps={((reps ?? []) as { id: string; name: string; active?: boolean }[]).filter((r) => r.active !== false)} /></div>
         </details>
       )}
 
@@ -275,6 +300,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                 <div className="min-w-0">
                   <p className="font-semibold">{c.business_name}</p>
                   <p className="text-sm text-graphite-600">{[prodName.get(c.product_id ?? ""), c.plan, c.amount ? `${fmtGs(Number(c.amount))}/mês` : null].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-graphite-500" data-testid="client-since">Cliente desde {fmtDateShort(`${String(c.start_date).slice(0, 10)}T12:00:00-03:00`, "pt")}{c.rep_id ? ` · vendedor: ${repName.get(c.rep_id) ?? "—"}` : " · venda da empresa"}</p>
                 </div>
                 <div className="flex flex-wrap gap-1" data-testid="client-badge">
                   {ch.stage === "inactive" ? <Badge>{c.status === "paused" ? "Pausado" : "Cancelado"}</Badge>
@@ -349,6 +375,39 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                 <summary className="cursor-pointer text-sm text-graphite-600">Editar e histórico</summary>
                 <div className="mt-3"><AdminForm action={saveClient} submitLabel="Salvar"><ClientFields c={c} products={products} reps={(reps ?? []) as { id: string; name: string }[]} today={today} /></AdminForm></div>
                 {c.deal_id && <Link href={`/comercial/negocio/${c.deal_id}`} className="mt-2 inline-block text-sm text-brand underline">Ver negócio e histórico de vendas</Link>}
+                {(() => {
+                  const led = monthlyLedger(c, payRows.get(c.id) ?? [], today);
+                  if (!led.length) return null;
+                  const ST = { paid: ["Pago", "text-[#1F8F4E]"], pending: ["Pendente", "text-graphite-600"], late: ["Atrasado", "text-red-700"] } as const;
+                  return (
+                    <div className="mt-3" data-testid="client-ledger">
+                      <p className="text-sm font-semibold">Histórico de mensalidades</p>
+                      <p className="text-xs text-graphite-600">Vendedor: {c.rep_id ? repName.get(c.rep_id) ?? "—" : "venda direta da empresa"}{comText(c) ? ` · ${comText(c)}` : ""}</p>
+                      <div className="mt-1 overflow-x-auto">
+                        <table className="w-full min-w-[520px] text-left text-sm">
+                          <thead className="text-xs text-graphite-500"><tr><th className="py-1 pr-2 font-medium">Mês</th><th className="pr-2 font-medium">Vencimento</th><th className="pr-2 font-medium">Valor</th><th className="pr-2 font-medium">Pago em</th><th className="pr-2 font-medium">Situação</th><th className="font-medium">Comissão</th></tr></thead>
+                          <tbody className="divide-y divide-mist-200">
+                            {led.slice(0, 36).map((r) => {
+                              const com = comByPay.get(`${c.id}|${r.period}`);
+                              const exp = c.rep_id && r.status !== "paid" ? expectedCom(c, r.amount) : 0;
+                              return (
+                                <tr key={r.period} data-testid="ledger-row" data-status={r.status}>
+                                  <td className="py-1 pr-2">{monthLabel(r.period)}{r.note ? <span className="block text-xs text-graphite-500">{r.note}</span> : null}</td>
+                                  <td className="pr-2 tabular-nums">{fmtDateShort(`${r.due}T12:00:00-03:00`, "pt")}</td>
+                                  <td className="pr-2 tabular-nums">{fmtGs(r.paidAmount ?? r.amount)}</td>
+                                  <td className="pr-2 tabular-nums">{r.paidAt ? fmtDateShort(r.paidAt, "pt") : "—"}</td>
+                                  <td className={clsx("pr-2 font-medium", ST[r.status][1])}>{ST[r.status][0]}</td>
+                                  <td className="tabular-nums">{com ? fmtGs(com.value) : exp ? <span className="text-graphite-500">{fmtGs(exp)} (a gerar)</span> : "—"}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="mt-1 text-xs text-graphite-500">Total recebido: {fmtGs((payRows.get(c.id) ?? []).reduce((s2, p) => s2 + Number(p.amount), 0))}{st.openMonths > 0 && st.days < 0 ? ` · em atraso: ${st.openMonths} mês(es), ${-st.days} dia(s)` : ""}</p>
+                    </div>
+                  );
+                })()}
                 {hist.length > 0 && (
                   <ul className="mt-3 space-y-1 text-sm text-graphite-600" data-testid="client-history">
                     {hist.slice(0, 12).map((l) => (

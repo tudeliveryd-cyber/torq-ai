@@ -80,7 +80,7 @@ export async function createAccess(_: AccessState, fd: FormData): Promise<Access
   const { data: newC, error: cErr } = await supabase.from("sales_clients").insert({
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null,
     product_id: prod?.id ?? null, plan: plan?.name ?? d.plan, amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)),
-    first_due: d.first_due, ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due), source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
+    first_due: d.first_due, ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due), ...repOf(fd), source: "torq", external_id: res.userId, registered_at: new Date().toISOString(), needs_review: false, status: "active",
     notes: `Acesso criado no Painel por ${who}`,
   }).select("id").single();
   if (newC && paidNow) await recordClosingPayment(supabase, newC.id, d.first_due, paidNow, who);
@@ -138,7 +138,7 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
   const row = {
     business_name: d.business, contact_name: d.owner || null, contact_phone: d.phone || null, city: d.city || null, product_id: productId,
     amount: d.amount, start_date: today, due_day: Number(d.first_due.slice(8, 10)), first_due: d.first_due, needs_review: false, status: "active",
-    ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due),
+    ...(closingExtra(fd) ? { first_extra: closingExtra(fd) } : {}), ...trialOf(fd, d.first_due), ...repOf(fd),
   };
 
   const paidNow = closingPaid(fd);
@@ -236,6 +236,11 @@ export async function uploadGuiaImage(kind: "lh" | "pc" | "gl", dataUrl: string)
 
 /** Valor cobrado no fechamento (modo "Cobrei hoje"), ou 0. */
 /** Em teste (sem cobrança) até o fim do teste: fica fora da cobrança até terminar o teste em Clientes (migração 33). */
+/** Vendedor que fechou (para a comissão). */
+function repOf(fd: FormData) {
+  const r = String(fd.get("rep_id") ?? "");
+  return /^[0-9a-f-]{36}$/i.test(r) ? { rep_id: r } : {};
+}
 function trialOf(fd: FormData, until: string) {
   return fd.get("bill_mode") === "trial" ? { trial_until: until, needs_review: false } : {};
 }
