@@ -10,7 +10,7 @@ import { keepForm } from "@/lib/use-keep-form";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
-  addCustomPhoto, attachCustomFile, convertProposal, saveCustomRequest, createCustomShareLink, generateCustomReport, pollCustomReport, renewProposalLink, saveProposalDefaults,
+  addCustomPhoto, attachCustomFile, setCustomLogo, convertProposal, saveCustomRequest, createCustomShareLink, generateCustomReport, pollCustomReport, renewProposalLink, saveProposalDefaults,
   scheduleProposalFollowUp, updateCustomQuote, type CustomState, type ShareResult,
 } from "@/app/actions/sales-custom";
 import { shrinkPhoto } from "@/components/sales/custom-request-form";
@@ -317,6 +317,79 @@ export function ProposalEditor(p: {
   );
 }
 
+/** Reduz o logo mantendo o fundo transparente (PNG, até 800 px). */
+async function shrinkLogo(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = url; });
+    for (const max of [800, 600, 400]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
+      if (blob && blob.size <= 1500 * 1024) return blob;
+    }
+    throw new Error("too_big");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Logo do cliente: aparece no link e no PDF da proposta (a partir da próxima versão enviada). */
+export function CustomLogo({ id, url }: { id: string; url: string | null }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async (fd: FormData) => {
+    setBusy(true);
+    setError(null);
+    try {
+      fd.append("request_id", id);
+      const r = await setCustomLogo(fd);
+      if (r.error) setError(r.error);
+    } catch {
+      setError("Não foi possível enviar o logo.");
+    } finally {
+      setBusy(false);
+      router.refresh();
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-mist-200 p-3" data-testid="custom-logo">
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-mist-200 bg-white">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {url ? <img src={url} alt="Logo do cliente" className="max-h-full max-w-full object-contain" data-testid="custom-logo-img" /> : <ImagePlus className="h-5 w-5 text-graphite-500" strokeWidth={1.75} aria-hidden="true" />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">Logo do cliente</p>
+        <p className="text-xs text-graphite-500">Aparece no link e no PDF da proposta. PNG com fundo transparente fica melhor.</p>
+        {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+      </div>
+      <div className="flex gap-2">
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 text-sm font-medium" data-testid="custom-logo-btn">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+          {busy ? "Enviando…" : url ? "Trocar" : "Enviar logo"}
+        </button>
+        {url && <button type="button" disabled={busy} onClick={() => { const fd = new FormData(); fd.append("remove", "1"); void send(fd); }} className="inline-flex h-9 items-center rounded-lg border border-mist-200 px-3 text-sm font-medium text-graphite-600" data-testid="custom-logo-remove">Tirar</button>}
+      </div>
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" data-testid="custom-logo-input"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          const blob = await shrinkLogo(file).catch(() => null);
+          if (!blob) { setError("O logo não pôde ser lido. Use uma imagem PNG ou JPG."); return; }
+          const fd = new FormData();
+          fd.append("logo", new File([blob], "logo.png", { type: "image/png" }));
+          await send(fd);
+        }} />
+    </div>
+  );
+}
+
 /** Adicionar mais fotos a um pedido que já existe. */
 export function CustomAddPhotos({ id }: { id: string }) {
   const router = useRouter();
@@ -474,6 +547,9 @@ export function ProposalShare({ id, sentVersion, canShare, dirty }: { id: string
     if (r.ok) router.refresh();
     return r;
   }, {});
+  const [msgLang, setMsgLang] = useState<"es" | "pt">("es");
+  const text = msgLang === "pt" && state.waTextPt ? state.waTextPt : state.waText ?? "";
+  const shown = state.link ? (msgLang === "pt" ? `${state.link}?lang=pt` : state.link) : "";
   return (
     <div className="space-y-2.5" data-testid="custom-share-box">
       <div className="flex flex-wrap gap-2">
@@ -502,12 +578,23 @@ export function ProposalShare({ id, sentVersion, canShare, dirty }: { id: string
       {state.link && state.waText && (
         <div className="space-y-2 rounded-lg border border-mist-200 bg-mist/40 p-3" data-testid="custom-share-result">
           <p className="text-xs font-medium text-graphite-600">{state.message} Este link aparece só agora. Mande para o cliente:</p>
-          <p className="break-all rounded-md bg-white px-3 py-2 text-xs" data-testid="custom-share-link">{state.link}</p>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-graphite-600">O cliente abre em:</span>
+            <div className="flex rounded-lg border border-mist-200 bg-white p-0.5 font-semibold" role="group" aria-label="Idioma da mensagem">
+              {(["es", "pt"] as const).map((l) => (
+                <button key={l} type="button" onClick={() => setMsgLang(l)} aria-pressed={msgLang === l} className={msgLang === l ? "h-7 rounded-md bg-[#0B0414] px-2.5 text-white" : "h-7 rounded-md px-2.5 text-graphite-600"} data-testid={`custom-share-lang-${l}`}>
+                  {l === "es" ? "Espanhol" : "Português"}
+                </button>
+              ))}
+            </div>
+          </div>
+          {state.translated === false && <p className="text-xs text-amber-800">A tradução automática não respondeu desta vez: o texto da proposta fica no idioma em que foi escrito (os títulos e botões mudam).</p>}
+          <p className="break-all rounded-md bg-white px-3 py-2 text-xs" data-testid="custom-share-link">{shown}</p>
           <div className="flex flex-wrap gap-2">
-            <a href={waLink(state.waText, state.phone ?? undefined, "PY")} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1F8F4E] px-3.5 text-sm font-medium text-white">
+            <a href={waLink(text, state.phone ?? undefined, "PY")} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1F8F4E] px-3.5 text-sm font-medium text-white">
               <MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Enviar por WhatsApp
             </a>
-            <CopyText text={state.link} label="Copiar link" testId="custom-share-copy" />
+            <CopyText text={shown} label="Copiar link" testId="custom-share-copy" />
           </div>
         </div>
       )}

@@ -133,6 +133,16 @@ async function storage(req, res, url) {
     });
     return send(res, 200, out);
   }
+  // Listagem de uma pasta (list)
+  if (req.method === "POST" && /^object\/list\/[^/]+$/.test(rest)) {
+    const bucket = rest.split("/")[2];
+    const body = await readBody(req);
+    const prefix = String(body.prefix ?? "").replace(/\/$/, "");
+    const like = `${prefix ? prefix + "/" : ""}${body.search ?? ""}%`;
+    const desc = body.sortBy?.order === "desc";
+    const rows = await asRole(req, async (c) => (await c.query(`select id, name from storage.objects where bucket_id=$1 and name like $2 order by name ${desc ? "desc" : "asc"} limit $3`, [bucket, like, body.limit ?? 100])).rows);
+    return send(res, 200, rows.map((r) => ({ id: r.id, name: r.name.slice(prefix ? prefix.length + 1 : 0) })).filter((r) => !r.name.includes("/")));
+  }
   // Envio por URL assinada (createSignedUploadUrl / uploadToSignedUrl)
   if (req.method === "POST" && rest.startsWith("object/upload/sign/")) {
     const target = rest.replace("object/upload/sign/", "");

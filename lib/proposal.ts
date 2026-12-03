@@ -77,6 +77,60 @@ export interface ProposalSnapshot {
   valid_until?: string | null;
   currency?: Currency;
   photos?: string[];
+  /** Logo do cliente (caminho no armazenamento), mostrado no link e no PDF. */
+  client_logo?: string | null;
+  /** Textos do cliente em espanhol e português (traduzidos ao enviar). */
+  i18n?: Partial<Record<PLang, ProposalText>>;
+}
+
+export type PLang = "es" | "pt";
+/** Só os textos que o cliente lê (sem valores). */
+export interface ProposalText {
+  project_name?: string | null;
+  intro?: string | null;
+  tech_spec?: string | null;
+  technologies?: string | null;
+  modules?: ModuleInfo[];
+  items?: { title: string; description: string }[];
+  extras?: { title: string; description: string }[];
+  payment_terms?: string | null;
+  includes?: string | null;
+  excludes?: string | null;
+  notes?: string | null;
+}
+
+export function proposalText(p: ProposalSnapshot): ProposalText {
+  return {
+    project_name: p.project_name ?? null, intro: p.intro || p.description || null, tech_spec: p.tech_spec ?? null, technologies: p.technologies ?? null,
+    modules: (p.modules ?? []).map((m) => ({ name: m.name, description: m.description, features: m.features ?? [] })),
+    items: p.items.map((i) => ({ title: i.title, description: i.description })),
+    extras: (p.extras ?? []).map((e) => ({ title: e.title, description: e.description })),
+    payment_terms: p.payment_terms ?? null, includes: p.includes ?? null, excludes: p.excludes ?? null, notes: p.notes ?? null,
+  };
+}
+
+/** A proposta no idioma pedido. Valores e quantidades nunca mudam: só os textos. Sem tradução, fica o original. */
+export function localize(p: ProposalSnapshot, lang: PLang): ProposalSnapshot {
+  const t = p.i18n?.[lang];
+  if (!t) return p;
+  const str = (a: string | null | undefined, b: string | null | undefined) => (b && b.trim() ? b : a ?? null);
+  const sameLen = <T,>(orig: T[] | undefined, tr: T[] | undefined) => !!tr && !!orig && tr.length === orig.length;
+  const mods = p.modules ?? [];
+  const extras = p.extras ?? [];
+  return {
+    ...p,
+    project_name: str(p.project_name, t.project_name),
+    intro: str(p.intro || p.description, t.intro),
+    tech_spec: str(p.tech_spec, t.tech_spec),
+    technologies: str(p.technologies, t.technologies),
+    modules: sameLen(mods, t.modules) ? mods.map((m, i) => ({ name: str(m.name, t.modules![i].name) ?? m.name, description: str(m.description, t.modules![i].description) ?? "", features: (t.modules![i].features?.length ? t.modules![i].features : m.features) ?? [] })) : mods,
+    items: sameLen(p.items, t.items) ? p.items.map((it, i) => ({ ...it, title: str(it.title, t.items![i].title) ?? it.title, description: str(it.description, t.items![i].description) ?? "" })) : p.items,
+    extras: sameLen(extras, t.extras) ? extras.map((e, i) => ({ ...e, title: str(e.title, t.extras![i].title) ?? e.title, description: str(e.description, t.extras![i].description) ?? "" })) : extras,
+    payment_terms: str(p.payment_terms, t.payment_terms),
+    includes: str(p.includes, t.includes),
+    excludes: str(p.excludes, t.excludes),
+    notes: str(p.notes, t.notes),
+  };
 }
 
 /** Monta o conteúdo que o cliente vê a partir do rascunho (sem custos internos nem horas). */

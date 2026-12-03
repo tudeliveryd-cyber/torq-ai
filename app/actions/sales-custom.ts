@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSales } from "@/lib/sales-auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, roundMoney, saleHourRate, type Currency, type ExtraItem, type ModuleInfo, type QuoteItem } from "@/lib/proposal";
+import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, proposalText, roundMoney, saleHourRate, type Currency, type ExtraItem, type ModuleInfo, type QuoteItem } from "@/lib/proposal";
 
 /* Propostas Inteligentes (evolução dos pedidos de sistema personalizado, migrações 35, 37 e 38).
    Equipe do Painel: login (RLS da equipe). Vendedor: link /v (o servidor confere o link e grava com a chave do servidor).
@@ -112,6 +112,20 @@ export async function addCustomPhoto(fd: FormData): Promise<CustomState> {
   }
   refresh();
   return { ok: true };
+}
+
+export async function setCustomLogo(fd: FormData): Promise<CustomState> {
+  const { supabase } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("request_id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const remove = fd.get("remove") === "1";
+  const p = remove ? null : await photoBytes(fd.get("logo"));
+  if (!remove && (!p || (p.mime !== "image/png" && p.mime !== "image/jpeg"))) return { error: "O logo não pôde ser lido. Use uma imagem PNG ou JPG." };
+  const path = `${id}/logo-${Date.now()}.${remove ? "none" : p!.ext}`;
+  const { error } = await supabase.storage.from(CUSTOM_BUCKET).upload(path, remove ? new Uint8Array([0]) : p!.bytes, { contentType: remove ? "text/plain" : p!.mime, upsert: false });
+  if (error) return { error: remove ? "Não foi possível tirar o logo." : "Não foi possível enviar o logo." };
+  refresh();
+  return { ok: true, message: remove ? "Logo removido." : "Logo salvo." };
 }
 
 export async function removeCustomPhoto(fd: FormData) {
@@ -416,11 +430,11 @@ export async function deleteCustomRequest(fd: FormData) {
 
 /* ---------- Envio ao cliente: versões congeladas e link ---------- */
 
-export type ShareResult = CustomState & { link?: string; waText?: string; phone?: string | null; version?: number };
+export type ShareResult = CustomState & { link?: string; waText?: string; waTextPt?: string; translated?: boolean; phone?: string | null; version?: number };
 
 /** “Gerar link da proposta”: congela o rascunho como nova versão e gera o link exclusivo dela. */
 export async function createCustomShareLink(_: ShareResult, fd: FormData): Promise<ShareResult> {
-  const { supabase, name } = await requireSales("/comercial/personalizados");
+  const { supabase, name, user } = await requireSales("/comercial/personalizados");
   const id = String(fd.get("id") ?? "");
   if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
   const { data: r } = await supabase.from("sales_custom_requests").select("*").eq("id", id).maybeSingle();
@@ -433,6 +447,12 @@ export async function createCustomShareLink(_: ShareResult, fd: FormData): Promi
   const validDays = Number(r.valid_days) || 15;
   const expires = new Date(Date.now() + validDays * 864e5).toISOString();
   const snapshot = buildSnapshot(r, version, ((photoRows ?? []) as { storage_path: string }[]).map((p) => p.storage_path), expires);
+  const { currentLogo } = await import("@/lib/proposal-server");
+  snapshot.client_logo = await currentLogo(supabase, id);
+  // O cliente pode ler em espanhol ou português (botão ES/PT no link e no PDF). Se a tradução falhar, segue no original.
+  const { translateProposal } = await import("@/lib/ai/proposal-translate");
+  const i18n = await translateProposal(proposalText(snapshot), user.id);
+  if (i18n) snapshot.i18n = i18n;
   const { randomBytes } = await import("node:crypto");
   const { hashShare } = await import("@/lib/proposal-server");
   const raw = randomBytes(24).toString("base64url");
@@ -456,8 +476,13 @@ export async function createCustomShareLink(_: ShareResult, fd: FormData): Promi
   const waText = version > 1
     ? `Hola${first}, le enviamos la versión ${version} de la propuesta de ${what}, con los ajustes conversados.\n\nPuede verla y aprobarla aquí:\n${link}\n\nAraújo Tech Sistemas.`
     : `Hola${first}, le enviamos la propuesta de ${what}.\n\nPuede verla, descargar el PDF y aprobarla aquí:\n${link}\n\nCualquier duda, estamos a disposición. Araújo Tech Sistemas.`;
+  const ptName = snapshot.i18n?.pt?.project_name || r.project_name;
+  const whatPt = ptName ? `«${ptName}»` : `o sistema para ${r.business_name}`;
+  const waTextPt = version > 1
+    ? `Olá${first}, enviamos a versão ${version} da proposta de ${whatPt}, com os ajustes conversados.\n\nVocê pode ver e aprovar aqui:\n${link}?lang=pt\n\nAraújo Tech Sistemas.`
+    : `Olá${first}, enviamos a proposta de ${whatPt}.\n\nVocê pode ver, baixar o PDF e aprovar aqui:\n${link}?lang=pt\n\nQualquer dúvida, estamos à disposição. Araújo Tech Sistemas.`;
   refresh();
-  return { ok: true, link, waText, phone: r.contact_phone, version, message: `Versão ${version} enviada. O link vale ${validDays} dias.` };
+  return { ok: true, link, waText, waTextPt, translated: !!snapshot.i18n, phone: r.contact_phone, version, message: `Versão ${version} enviada. O link vale ${validDays} dias.` };
 }
 
 /** Gera um novo link para a versão atual (o anterior para de funcionar). Não muda o conteúdo. */
@@ -479,7 +504,7 @@ export async function renewProposalLink(_: ShareResult, fd: FormData): Promise<S
   const link = `${await publicOrigin()}/propuesta/${raw}`;
   const first = r.contact_name ? ` ${String(r.contact_name).split(/\s+/)[0]}` : "";
   refresh();
-  return { ok: true, link, phone: r.contact_phone, version: r.current_version, waText: `Hola${first}, le reenviamos el enlace de la propuesta${r.project_name ? ` «${r.project_name}»` : ""}:\n${link}\n\nAraújo Tech Sistemas.`, message: "Novo link gerado. O anterior parou de funcionar." };
+  return { ok: true, link, phone: r.contact_phone, version: r.current_version, waText: `Hola${first}, le reenviamos el enlace de la propuesta${r.project_name ? ` «${r.project_name}»` : ""}:\n${link}\n\nAraújo Tech Sistemas.`, waTextPt: `Olá${first}, reenviamos o link da proposta${r.project_name ? ` «${r.project_name}»` : ""}:\n${link}?lang=pt\n\nAraújo Tech Sistemas.`, message: "Novo link gerado. O anterior parou de funcionar." };
 }
 
 /* ---------- Depois da resposta: retorno na agenda e conversão em projeto ---------- */
@@ -646,22 +671,24 @@ export async function clientDecideQuote(_: CustomState, fd: FormData): Promise<C
   const { adminClient } = await import("@/lib/supabase/admin");
   const { versionByToken, hashShare } = await import("@/lib/proposal-server");
   const admin = adminClient();
+  const pt = fd.get("lang") === "pt";
+  const t = (es: string, ptx: string) => (pt ? ptx : es);
   const token = String(fd.get("token") ?? "");
   const v = await versionByToken(token);
-  if (!admin || !v || v.deleted) return { error: "El enlace no es válido." };
-  if (v.expired) return { error: "Esta propuesta venció. Pida una nueva a Araújo Tech Sistemas." };
-  if (v.version !== v.latest) return { error: "Hay una versión más nueva de esta propuesta. Pida el enlace actualizado." };
-  if (v.decision) return { error: "Esta propuesta ya fue respondida." };
+  if (!admin || !v || v.deleted) return { error: t("El enlace no es válido.", "O link não é válido.") };
+  if (v.expired) return { error: t("Esta propuesta venció. Pida una nueva a Araújo Tech Sistemas.", "Esta proposta venceu. Peça uma nova à Araújo Tech Sistemas.") };
+  if (v.version !== v.latest) return { error: t("Hay una versión más nueva de esta propuesta. Pida el enlace actualizado.", "Existe uma versão mais nova desta proposta. Peça o link atualizado.") };
+  if (v.decision) return { error: t("Esta propuesta ya fue respondida.", "Esta proposta já foi respondida.") };
   const decision = ["approved", "rejected", "changes"].includes(String(fd.get("decision"))) ? String(fd.get("decision")) : "approved";
   const name = String(fd.get("client_name") ?? "").trim().slice(0, 120);
   const doc = String(fd.get("client_doc") ?? "").trim().slice(0, 40);
   const comment = opt(fd, "client_comment", 2000);
   if (decision === "approved") {
-    if (name.length < 3) return { error: "Escriba su nombre completo para aprobar." };
-    if (doc.replace(/\D/g, "").length < 5) return { error: "Escriba su número de documento (CI o RUC)." };
-    if (fd.get("accept") !== "on") return { error: "Marque que leyó y acepta las condiciones." };
+    if (name.length < 3) return { error: t("Escriba su nombre completo para aprobar.", "Escreva seu nome completo para aprovar.") };
+    if (doc.replace(/\D/g, "").length < 5) return { error: t("Escriba su número de documento (CI o RUC).", "Escreva o número do seu documento.") };
+    if (fd.get("accept") !== "on") return { error: t("Marque que leyó y acepta las condiciones.", "Marque que leu e aceita as condições.") };
   }
-  if (decision === "changes" && (!comment || comment.length < 5)) return { error: "Cuéntenos qué le gustaría cambiar." };
+  if (decision === "changes" && (!comment || comment.length < 5)) return { error: t("Cuéntenos qué le gustaría cambiar.", "Conte o que gostaria de mudar.") };
   const { headers } = await import("next/headers");
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim();
@@ -672,7 +699,7 @@ export async function clientDecideQuote(_: CustomState, fd: FormData): Promise<C
     decision, decided_at: now, decided_name: name || null, decided_doc: doc || null, decided_role: role, decided_email: email,
     decided_comment: comment, decided_ip_hash: ip ? hashShare(`ip:${ip}`).slice(0, 32) : null, decided_agent: (h.get("user-agent") ?? "").slice(0, 300) || null,
   }).eq("id", v.id).is("decision", null).select("id").maybeSingle();
-  if (error || !done) return { error: "No se pudo guardar. Intente de nuevo." };
+  if (error || !done) return { error: t("No se pudo guardar. Intente de nuevo.", "Não foi possível salvar. Tente de novo.") };
   const status = decision === "approved" ? "approved" : decision === "rejected" ? "rejected" : "changes";
   await admin.from("sales_custom_requests").update({
     status, client_decision: decision, client_decided_at: now, client_name: name || null, client_comment: comment,

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock, Download, Eye, FileText, History, MessageSquareWarning, Sparkles, Trash2, XCircle } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Badge } from "@/components/admin/ui";
-import { CustomAddPhotos, CustomFileUpload, CustomReportButton, ProposalConvert, ProposalDataForm, ProposalEditor, ProposalFollowUp, ProposalShare } from "@/components/admin/sales-custom";
+import { CustomAddPhotos, CustomFileUpload, CustomLogo, CustomReportButton, ProposalConvert, ProposalDataForm, ProposalEditor, ProposalFollowUp, ProposalShare } from "@/components/admin/sales-custom";
 import { requireSales } from "@/lib/sales-auth";
 import { CUSTOM_STATUS, STAGE, customTone, fmtDateTime } from "@/lib/sales-labels";
 import { deleteCustomRequest, removeCustomFile, removeCustomPhoto } from "@/app/actions/sales-custom";
@@ -42,6 +42,9 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const paths = [...fl.map((f) => f.storage_path), ...ph.map((p) => p.storage_path)];
   const { data: signed } = paths.length ? await supabase.storage.from("sales-custom").createSignedUrls(paths, 3600) : { data: [] };
   const url = new Map((signed ?? []).filter((s) => s.signedUrl && s.path).map((s) => [s.path!, s.signedUrl]));
+  const { currentLogo } = await import("@/lib/proposal-server");
+  const logoPath = await currentLogo(supabase, id).catch(() => null);
+  const { data: logoSigned } = logoPath ? await supabase.storage.from("sales-custom").createSignedUrl(logoPath, 3600) : { data: null };
   const cur = (r.currency as Currency) ?? "PYG";
   const raw = (r.ai_report ?? null) as CustomReport | null;
   const rep = raw?.summary ? raw : null;
@@ -89,6 +92,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
         <div className="mt-3 flex flex-wrap gap-2">
           <a href={`/comercial/personalizados/${id}/pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 text-sm font-semibold" data-testid="proposal-pdf-draft"><Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> PDF (prévia do rascunho)</a>
           {latest && <a href={`/comercial/personalizados/${id}/pdf?v=${latest.version}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 text-sm font-semibold" data-testid="proposal-pdf-sent"><FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> PDF enviado (v{latest.version})</a>}
+          {latest && <a href={`/comercial/personalizados/${id}/pdf?v=${latest.version}&lang=pt`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 text-sm font-semibold" data-testid="proposal-pdf-sent-pt"><FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> PDF em português</a>}
         </div>
       </section>
 
@@ -151,6 +155,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
       <section className="space-y-3 rounded-2xl border border-mist-200 bg-white p-4 sm:p-5">
         <h2 className="font-semibold">2. Proposta: valores, condições e textos</h2>
         {locked && <p className="rounded-lg bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900" data-testid="custom-locked">A v{r.accepted_version ?? r.current_version} foi aprovada pelo cliente. Os valores ficam travados para não mudar o que ele aceitou.</p>}
+        {!locked && <CustomLogo id={id} url={logoSigned?.signedUrl ?? null} />}
         <fieldset disabled={locked} className="min-w-0 disabled:opacity-80">
         <ProposalEditor
           id={id} status={r.status} currency={cur} costHour={Number(r.cost_hour) || 0} marginPct={Number(r.margin_pct ?? 40)} otherCosts={Number(r.other_costs) || 0}
