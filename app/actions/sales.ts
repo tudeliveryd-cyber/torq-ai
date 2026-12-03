@@ -241,7 +241,7 @@ export async function saveExtraVisit(_: AdminState, fd: FormData): Promise<Admin
 
 /* ---------- Clientes fechados e vencimentos ---------- */
 export async function saveClient(_: AdminState, fd: FormData): Promise<AdminState & { clientId?: string }> {
-  const { supabase, name: who } = await requireSales();
+  const { supabase, name: who, isAdmin } = await requireSales();
   const id = String(fd.get("id") ?? "");
   const business = String(fd.get("business_name") ?? "").trim();
   if (business.length < 2) return fail("Informe o nome do cliente.");
@@ -280,6 +280,26 @@ export async function saveClient(_: AdminState, fd: FormData): Promise<AdminStat
     const fx = Number(String(fd.get("first_extra") ?? "").replace(/[^\d-]/g, "") || 0);
     if (!Number.isFinite(fx) || Math.abs(fx) > 1e9) return fail("Valor a mais no 1º vencimento inválido.");
     extra.first_extra = Math.round(fx);
+  }
+  // Migração 39: instalação própria (só o dono marca). Sem mensalidade, cobrança, comissão nem vendedor.
+  let own: boolean | null = null;
+  if (fd.has("own_install")) {
+    if (!isAdmin) return fail("Só o dono marca instalação própria.");
+    own = fd.get("own_install") === "1";
+    if (own) { row.amount = 0; row.rep_id = null; extra.trial_until = null; extra.first_extra = 0; extra.needs_review = false; }
+  }
+  if (own !== null) {
+    const ownRow = { ...row, ...extra, own_install: own };
+    const r = id
+      ? (uuid.safeParse(id).success ? await supabase.from("sales_clients").update(ownRow).eq("id", id).select("id").single() : { data: null, error: { code: "uuid" } })
+      : await supabase.from("sales_clients").insert({ ...ownRow, deal_id: uuid.safeParse(deal).success ? deal : null }).select("id").single();
+    const noCol = r.error?.code === "42703" || r.error?.code === "PGRST204";
+    // sem a migração 39, "Não" salva como antes; "Sim" avisa que falta a migração
+    if (!(noCol && !own)) {
+      if (r.error || !r.data) return fail(noCol ? "Falta rodar a migração 39 no Supabase." : r.error?.code === "uuid" ? "Cliente inválido." : "Não foi possível salvar.");
+      refresh();
+      return { ok: true, message: id ? "Cliente salvo." : "Cliente cadastrado.", clientId: r.data.id };
+    }
   }
   if (id) {
     if (!uuid.safeParse(id).success) return fail("Cliente inválido.");
@@ -329,6 +349,7 @@ export async function markClientPaid(clientId: string, period: string): Promise<
   const { data: c } = await supabase.from("sales_clients").select("*").eq("id", clientId).maybeSingle();
   if (!c) return fail("Cliente não encontrado.");
   if ((c as SalesClient).trial_until) return fail("Este cliente está em teste: use Terminar teste.");
+  if ((c as SalesClient).own_install) return fail("Instalação própria: não tem mensalidade.");
   const due = amountFor(c as SalesClient, period);
   const { error } = await supabase.from("sales_client_payments").insert({ client_id: clientId, period, amount: due });
   if (error && error.code !== "23505") return fail("Não foi possível marcar.");
