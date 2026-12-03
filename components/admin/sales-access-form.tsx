@@ -27,9 +27,9 @@ const guiaPkOf = (n: string) => { const t = n.normalize("NFD").replace(/[\u0300-
 const OTHER = [["vitrix", "Vitrix (catálogo)"], ["guia", "Guía de Santa Rita"], ["agenda", "Agenda"], ["caixa", "Caixa de Entregas"], ["pulpito", "Meu Púlpito"], ["igreja", "Igrejas"]] as const;
 
 /** Painel Araújo Tech › Criar acesso: escolhe o sistema e cria o cliente lá, já com valor e vencimento. */
-export function CreateAccessForm({ plans, defaultDue, today, direct = false, ramos = [], guiaCats = [], centralPlans = [] }: {
+export function CreateAccessForm({ plans, defaultDue, today, direct = false, ramos = [], guiaCats = [], centralPlans = [], reps = [] }: {
   plans: { id: string; name: string }[]; defaultDue: string; today: string; direct?: boolean; ramos?: { id: string; name: string }[];
-  guiaCats?: GuiaCatOpt[]; centralPlans?: { id: string; n: string; price: number; sys: string }[];
+  guiaCats?: GuiaCatOpt[]; centralPlans?: { id: string; n: string; price: number; sys: string }[]; reps?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [system, setSystem] = useState("torq");
@@ -100,6 +100,14 @@ export function CreateAccessForm({ plans, defaultDue, today, direct = false, ram
   return (
     <div className="space-y-4">
       <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2" data-testid="access-form">
+        {reps.length > 0 && (
+          <Field label="Vendedor" className="sm:col-span-2" hint="Quem vendeu: a comissão dele sai das mensalidades pagas deste cliente.">
+            <Select name="rep_id" defaultValue="" data-testid="access-rep">
+              <option value="">Venda direta da empresa (sem vendedor)</option>
+              {reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
+          </Field>
+        )}
         <Field label="Sistema" className="sm:col-span-2">
           <Select name="system" value={system} onChange={(e) => pickSystem(e.target.value)} data-testid="access-system">
             <option value="torq">TORQ AI</option>

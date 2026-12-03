@@ -44,7 +44,7 @@ let r = await setCentralBlocked("guia-bom-corte", true, null);
 check("Guía: achou a ficha pelo nome (sem acento/espaço)", r.linkRef, "d1");
 check("Guía: ficha some (on false, cmOff)", [gdir()[0].on, gdir()[0].cmOff], [b(false), b(true)]);
 check("Guía: outras fichas intactas, com imagem", [gdir()[1].on, gdir()[1].lg, gdir()[2].on], [b(true), s("data:image/png;base64,AAAA"), b(false)]);
-check("Guía: só o campo gdir é gravado", calls.find((c) => c.path === "platform/sitio" && c.method === "PATCH")?.mask, ["gdir"]);
+check("Guía: só gdir e gads (banners da Capa) são gravados", calls.find((c) => c.path === "platform/sitio" && c.method === "PATCH")?.mask, ["gdir", "gads"]);
 check("Cadastro na Central fica suspenso, marcado pelo Comercial", [db["billing/guia-bom-corte"].fields.status, db["billing/guia-bom-corte"].fields.stSrc], [s("suspenso"), s("comercial")]);
 check("Senha do cadastro não é tocada", db["billing/guia-bom-corte"].fields.pass, s("segredo"));
 check("Licença da Guía suspensa", (db[`licencias/${licKeyOf({ id: "guia-bom-corte", name: "Bom Corte" })}`]?.fields.status), s("suspenso"));
