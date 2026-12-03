@@ -8,7 +8,7 @@ import { pagoparKeys } from "@/lib/pagopar";
 import { Field, Input, Select } from "@/components/ui/field";
 import Link from "@/components/app/app-link";
 import { requireSales } from "@/lib/sales-auth";
-import { blockClient, confirmClient, endClientTrial, linkPulpitoClient, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
+import { blockClient, blockClientNow, confirmClient, endClientTrial, linkPulpitoClient, retryClientSystem, markClientPaid, saveClient, setAutoBlock, syncClientsNow, unblockClient, unmarkClientPaid } from "@/app/actions/sales";
 import { centralState, syncAll } from "@/lib/connectors";
 import { CONNECTOR_LABEL, isConnector } from "@/lib/connectors/types";
 import { centralPlans, guiaCategoriesFull, VITRIX_RAMOS } from "@/lib/connectors/central-create";
@@ -367,7 +367,21 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   <QuickAction tone="ghost" label="Tentar de novo" action={retryClientSystem.bind(null, c.id)} testId="client-sync-retry" />
                 </div>
               )}
-              {c.status === "active" && ch.stage !== "trial" && (
+              {c.status === "active" && ch.stage === "blocked" && c.trial_until && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <QuickAction tone="ghost" label="Desbloquear" action={unblockClient.bind(null, c.id)} testId="client-unblock" />
+                </div>
+              )}
+              {isAdmin && c.status === "active" && !c.blocked_at && ch.stage !== "to_block" && (
+                <details className="mt-2 text-sm" data-testid="client-block-now-box">
+                  <summary className="cursor-pointer text-graphite-500">Bloquear agora</summary>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-red-50 p-2">
+                    <span className="text-red-800">Bloqueia já{c.source ? ", também no sistema," : ""} mesmo sem atraso. Desbloquear devolve o acesso.</span>
+                    <QuickAction label="Confirmar bloqueio" action={blockClientNow.bind(null, c.id)} testId="client-block-now" />
+                  </div>
+                </details>
+              )}
+              {c.status === "active" && ch.stage !== "trial" && !(ch.stage === "blocked" && c.trial_until) && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <QuickAction label={`Marcar pago ${monthLabel(st.period)}`} action={markClientPaid.bind(null, c.id, st.period)} testId="client-pay" />
                   {ch.stage === "to_block" && <QuickAction label="Bloquear" action={blockClient.bind(null, c.id)} testId="client-block" />}
