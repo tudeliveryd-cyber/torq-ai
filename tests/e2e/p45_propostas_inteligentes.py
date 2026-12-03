@@ -56,15 +56,24 @@ with sync_playwright() as p:
     pg.reload(wait_until="networkidle")
     record("Documentos aparecem na proposta", pg.locator("[data-testid=custom-files] a").count()==2)
     # 3. IA
-    pg.locator("[data-testid=custom-report-btn]").click(); pg.wait_for_timeout(9000); pg.reload(wait_until="networkidle")
+    pg.locator("[data-testid=custom-report-btn]").click(); pg.wait_for_timeout(2500)
+    record("Análise roda em segundo plano e a tela mostra que está analisando", pg.locator("[data-testid=custom-report-pending]").count()==1 and sql(f"select (ai_report->>'_job') is not null from sales_custom_requests where id='{rid}'")=="t")
+    pg.reload(wait_until="networkidle")
+    record("Recarregar a página continua mostrando a análise em andamento", pg.locator("[data-testid=custom-report-pending]").count()==1)
+    for _ in range(30):
+        if sql(f"select (ai_report->>'_job') is null and (ai_report->>'summary') is not null from sales_custom_requests where id='{rid}'")=="t": break
+        pg.wait_for_timeout(1000)
+    pg.wait_for_timeout(2000); pg.reload(wait_until="networkidle")
+    record("Análise termina sozinha e aparece", pg.locator("[data-testid=custom-report-pending]").count()==0 and pg.locator("[data-testid=custom-report-modules]").count()==1)
     summ=sql(f"select ai_report->>'summary' from sales_custom_requests where id='{rid}'")
     record("IA leu o PDF inteiro e o Word", "leu o PDF" in summ and "leu o Word" in summ, summ)
     record("IA preenche textos da proposta e passa para Aguardando revisão", sql(f"select status||'|'||(intro is not null)::text||'|'||(tech_spec is not null)::text||'|'||coalesce(project_name,'') from sales_custom_requests where id='{rid}'")=="review|true|true|Plataforma TU KEPI")
     rep_txt=pg.locator("[data-testid=custom-report-modules]").inner_text()
     record("Mostra módulos com horas mín/rec/máx", "Turnos" in rep_txt and "Agenda" in rep_txt, rep_txt)
-    record("Composição por área com 3 cenários em horas e valores", "64 h" in pg.locator("[data-testid=custom-total-rec]").inner_text() and "6.400.000" in pg.locator("[data-testid=custom-total-rec]").inner_text() and "44 h" in pg.locator("[data-testid=custom-total-min]").inner_text(), pg.locator("[data-testid=custom-composition]").inner_text())
+    record("Composição por área com 3 cenários em horas e valores", "64 h" in pg.locator("[data-testid=custom-total-rec]").inner_text() and "6,4 mi" in pg.locator("[data-testid=custom-total-rec]").inner_text() and "44 h" in pg.locator("[data-testid=custom-total-min]").inner_text(), pg.locator("[data-testid=custom-composition]").inner_text())
     # 4. Cenário e preço
     q=pg.locator("[data-testid=custom-quote]")
+    record("Itens já vêm montados com o cenário recomendado depois da análise", q.locator("[data-testid=custom-item]").count()==2 and sql(f"select quote_amount::bigint||'|'||scenario from sales_custom_requests where id='{rid}'")=="6400000|rec", sql(f"select quote_amount, scenario from sales_custom_requests where id='{rid}'"))
     record("Valor da hora de venda = custo ÷ (1 − margem)", "100.000" in q.locator("[data-testid=custom-rate-value]").inner_text())
     q.locator("[data-testid=custom-scenario-rec]").click()
     am=q.locator("[data-testid=custom-item-amount]")

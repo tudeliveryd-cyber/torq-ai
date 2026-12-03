@@ -1,11 +1,12 @@
 "use server";
 
+import type { CustomReport } from "@/lib/ai/custom-report";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSales } from "@/lib/sales-auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, type Currency, type ExtraItem, type ModuleInfo, type QuoteItem } from "@/lib/proposal";
+import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, roundMoney, saleHourRate, type Currency, type ExtraItem, type ModuleInfo, type QuoteItem } from "@/lib/proposal";
 
 /* Propostas Inteligentes (evolução dos pedidos de sistema personalizado, migrações 35, 37 e 38).
    Equipe do Painel: login (RLS da equipe). Vendedor: link /v (o servidor confere o link e grava com a chave do servidor).
@@ -286,19 +287,22 @@ export async function removeCustomFile(fd: FormData) {
 }
 
 /** Botão “Analisar projeto com IA”. */
-export async function generateCustomReport(_: CustomState, fd: FormData): Promise<CustomState> {
+export async function generateCustomReport(_: CustomState, fd: FormData): Promise<CustomState & { pending?: boolean }> {
   const id = String(fd.get("request_id") ?? "");
   if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
-  const r = await makeReport(id);
-  return r.error ? { error: r.error } : { ok: true, message: "Análise pronta. Revise os itens e os valores." };
+  const r = await startAnalysis(id);
+  return r.error ? { error: r.error } : { ok: true, pending: true, message: "Análise começou." };
 }
 
-async function makeReport(id: string): Promise<{ error?: string }> {
-  const { supabase, user, name } = await requireSales("/comercial/personalizados");
+/** Junta documentos e fotos e manda para a IA em segundo plano. Guarda o código do trabalho em ai_report._job. */
+async function startAnalysis(id: string): Promise<{ error?: string }> {
+  const { supabase, user } = await requireSales("/comercial/personalizados");
   const { isOpenAIConfigured } = await import("@/lib/ai/openai");
   if (!isOpenAIConfigured()) return { error: "A IA não está configurada (falta a chave da OpenAI)." };
   const { data: r } = await supabase.from("sales_custom_requests").select("*").eq("id", id).maybeSingle();
   if (!r) return { error: "Pedido não encontrado." };
+  const cur = (r.ai_report ?? null) as CustomReport | null;
+  if (cur?._job && cur._started && Date.now() - new Date(cur._started).getTime() < 15 * 60e3) return {};
   const { data: fileRows } = await supabase.from("sales_custom_request_files").select("storage_path, name, mime").eq("request_id", id).order("created_at");
   const { data: photoRows } = await supabase.from("sales_custom_request_photos").select("storage_path").eq("request_id", id).order("created_at").limit(6);
   const docs = (fileRows ?? []) as { storage_path: string; name: string | null; mime: string | null }[];
@@ -325,8 +329,41 @@ async function makeReport(id: string): Promise<{ error?: string }> {
     images.push({ mime: ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg", base64: Buffer.from(await blob.arrayBuffer()).toString("base64") });
   }
   try {
-    const { customReport, scenarioHours } = await import("@/lib/ai/custom-report");
-    const report = await customReport({ business: r.business_name, description: r.description, files, images, userId: user.id });
+    const { startReport } = await import("@/lib/ai/custom-report");
+    const job = await startReport({ business: r.business_name, description: r.description, files, images, userId: user.id });
+    const prev = cur && !cur._job ? cur : cur ? (({ _job, _started, ...rest }) => (void _job, void _started, rest))(cur) : {};
+    const { error } = await supabase.from("sales_custom_requests").update({ ai_report: { ...prev, _job: job, _started: new Date().toISOString() } }).eq("id", id);
+    if (error) return { error: "Não foi possível começar a análise." };
+    return {};
+  } catch (e) {
+    console.error("[proposta] análise (início)", e);
+    return { error: "A IA não conseguiu começar a análise agora. Tente de novo em alguns minutos." };
+  }
+}
+
+/** Consulta a análise em segundo plano. Quando fica pronta, guarda e preenche a proposta onde estiver vazio. */
+export async function pollCustomReport(id: string): Promise<CustomState & { pending?: boolean }> {
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const { supabase, name } = await requireSales("/comercial/personalizados");
+  const { data: r } = await supabase.from("sales_custom_requests").select("*").eq("id", id).maybeSingle();
+  if (!r) return { error: "Pedido não encontrado." };
+  const cur = (r.ai_report ?? null) as CustomReport | null;
+  if (!cur?._job) return { ok: true };
+  const { _job: job, _started: started, ...prev } = cur;
+  const clear = async () => { await supabase.from("sales_custom_requests").update({ ai_report: (prev as CustomReport).summary ? prev : null }).eq("id", id); };
+  try {
+    const { fetchReport, scenarioHours } = await import("@/lib/ai/custom-report");
+    const res = await fetchReport(job);
+    if (res.status === "pending") {
+      if (started && Date.now() - new Date(started).getTime() > 20 * 60e3) { await clear(); refresh(); return { error: "A análise demorou demais. Tente de novo." }; }
+      return { pending: true };
+    }
+    if (res.status === "failed") {
+      console.error("[proposta] análise falhou", res.reason);
+      await clear(); refresh();
+      return { error: "A IA não conseguiu terminar a análise. Tente de novo em alguns minutos." };
+    }
+    const report = res.report;
     // Preenche a proposta só onde ainda está vazio (não apaga o que a equipe já escreveu)
     const fill: Record<string, unknown> = { ai_report: report, ai_report_at: new Date().toISOString(), updated_at: new Date().toISOString() };
     if ("project_name" in r) {
@@ -339,16 +376,32 @@ async function makeReport(id: string): Promise<{ error?: string }> {
       if (!r.quote_days && report.days_rec) fill.quote_days = Math.min(730, report.days_rec);
       if (!(Array.isArray(r.modules) && r.modules.length) && report.modules?.length)
         fill.modules = report.modules.slice(0, 30).map((m) => ({ name: m.name.slice(0, 160), description: m.description.slice(0, 1000), features: (m.features ?? []).map((f) => f.name.slice(0, 200)).slice(0, 40) }));
+      // Itens ainda vazios: já monta o cenário recomendado (horas × valor da hora), a equipe só revisa
+      const hasItems = Array.isArray(r.quote_items) && r.quote_items.length > 0;
+      const rate = saleHourRate(Number(r.cost_hour) || 0, Number(r.margin_pct ?? 40), (r.currency as Currency) ?? "PYG");
+      if (!hasItems && rate && report.quote_items?.length) {
+        const items = report.quote_items.filter((i) => i.hours).slice(0, 40).map((i) => ({ title: i.title.slice(0, 160), description: (i.description ?? "").slice(0, 1500), hours: i.hours, amount: roundMoney((i.hours ?? 0) * rate, (r.currency as Currency) ?? "PYG") }));
+        if (items.length) {
+          fill.quote_items = items;
+          fill.scenario = "rec";
+          fill.quote_amount = computeTotals(items, Array.isArray(r.extras) ? r.extras as ExtraItem[] : [], r.discount_type, r.discount_value).total || null;
+        }
+      }
       if (r.status === "draft") fill.status = "review";
     }
-    const { error } = await supabase.from("sales_custom_requests").update(fill).eq("id", id);
+    // Só grava se ninguém começou outra análise no meio tempo
+    const { data: ok, error } = await supabase.from("sales_custom_requests").update(fill).eq("id", id).eq("ai_report->>_job", job).select("id").maybeSingle();
     if (error) return { error: "Não foi possível guardar a análise." };
-    await log(supabase, id, "ai", name, `${files.length} documento(s), ${images.length} foto(s) · cerca de ${scenarioHours(report, "rec")} h no cenário recomendado`);
+    if (ok) {
+      const { count: docs } = await supabase.from("sales_custom_request_files").select("id", { count: "exact", head: true }).eq("request_id", id);
+      await log(supabase, id, "ai", name, `${docs ?? 0} documento(s) · cerca de ${scenarioHours(report, "rec")} h no cenário recomendado`);
+    }
     refresh();
-    return {};
+    return { ok: true, message: "Análise pronta. Revise os itens e os valores." };
   } catch (e) {
-    console.error("[proposta] análise", e);
-    return { error: "A IA não conseguiu analisar agora. Tente de novo em alguns minutos." };
+    console.error("[proposta] análise (consulta)", e);
+    if (started && Date.now() - new Date(started).getTime() > 20 * 60e3) { await clear(); refresh(); return { error: "A análise não respondeu. Tente de novo." }; }
+    return { pending: true };
   }
 }
 

@@ -16,6 +16,9 @@ export const AREA_LABEL: Record<Area, string> = {
 export interface ReportFeature { name: string; hours_min: number; hours_rec: number; hours_max: number }
 export interface ReportModule { name: string; description: string; complexity: "low" | "medium" | "high"; features: ReportFeature[] }
 export interface CustomReport {
+  // análise rodando em segundo plano (código do trabalho na OpenAI)
+  _job?: string;
+  _started?: string;
   // v2 (Propostas Inteligentes)
   project_name?: string;
   system_type?: string;
@@ -85,7 +88,8 @@ export interface ReportInput {
   userId: string;
 }
 
-export async function customReport({ business, description, files, images, userId }: ReportInput): Promise<CustomReport> {
+/** Monta o pedido à OpenAI (documentos, fotos, instruções e o formato da resposta). */
+function reportRequest({ business, description, files, images, userId }: ReportInput) {
   const content: Record<string, unknown>[] = [];
   for (const f of files) {
     if (f.kind === "pdf" && f.base64) content.push({ type: "input_file", filename: f.name || "documento.pdf", file_data: `data:application/pdf;base64,${f.base64}` });
@@ -96,12 +100,11 @@ export async function customReport({ business, description, files, images, userI
     type: "input_text",
     text: `Cliente: ${business}\n\nDescrição do pedido (escrita pela equipe):\n${description}${files.length ? `\n\nDocumentos anexos: ${files.map((f) => f.name).join(", ")}.` : ""}${images.length ? `\nFotos/desenhos anexos: ${Math.min(images.length, 6)}.` : ""}`,
   });
-  const response = await getOpenAI().responses.create({
+  return {
     model: OPENAI_MODEL,
     reasoning: { effort: "medium" },
-    store: false,
     safety_identifier: safetyId(userId),
-    max_output_tokens: 16000,
+    max_output_tokens: 32000,
     instructions: `Você é o analista técnico e orçamentista da Araújo Tech Sistemas (Paraguai), empresa que DESENVOLVE SOFTWARE sob medida.
 Você recebe o levantamento de requisitos de um cliente (PDF inteiro com textos, tabelas, desenhos e wireframes; Word; textos; fotos) e prepara a base de uma proposta comercial.
 
@@ -136,11 +139,38 @@ Campos:
 - justification (português): por que as horas ficaram nesse tamanho.
 - sources (português): de onde tirou as informações (ex.: "Seção 5 do PDF: alerta de 70%", "Wireframe da página 6").`,
     input: [{ role: "user", content }] as never,
-    text: { format: { type: "json_schema", name: "custom_system_report", strict: true, schema } },
-  });
-  if (response.status !== "completed" || !response.output_text) throw new Error(`Análise não concluída (${response.status})`);
-  return normalizeReport(JSON.parse(response.output_text) as CustomReport);
+    text: { format: { type: "json_schema" as const, name: "custom_system_report", strict: true, schema } },
+  };
 }
+
+/* A análise de um PDF grande pode levar vários minutos: roda em segundo plano na OpenAI ("background")
+   e o Painel consulta até ficar pronta. Assim o servidor nunca estoura o tempo máximo da página. */
+
+/** Começa a análise e devolve o código do trabalho na OpenAI. */
+export async function startReport(input: ReportInput): Promise<string> {
+  const req = reportRequest(input);
+  const r = await getOpenAI().responses.create({ ...req, store: true, background: true } as never) as unknown as { id: string };
+  if (!r?.id) throw new Error("A OpenAI não devolveu o código da análise");
+  return r.id;
+}
+
+export type ReportPoll = { status: "pending" } | { status: "done"; report: CustomReport } | { status: "failed"; reason: string };
+
+/** Consulta a análise: ainda rodando, pronta (já normalizada) ou falhou. */
+export async function fetchReport(jobId: string): Promise<ReportPoll> {
+  const r = await getOpenAI().responses.retrieve(jobId) as unknown as {
+    status: string; output_text?: string; incomplete_details?: { reason?: string } | null; error?: { message?: string } | null;
+    output?: { type: string; content?: { type: string; text?: string }[] }[];
+  };
+  // Algumas versões do SDK não montam output_text na consulta: junta o texto das mensagens
+  if (!r.output_text && r.output?.length) r.output_text = r.output.filter((o) => o.type === "message").flatMap((o) => o.content ?? []).filter((c) => c.type === "output_text").map((c) => c.text ?? "").join("");
+  if (r.status === "queued" || r.status === "in_progress") return { status: "pending" };
+  if (r.status === "completed" && r.output_text) {
+    try { return { status: "done", report: normalizeReport(JSON.parse(r.output_text) as CustomReport) }; } catch { return { status: "failed", reason: "resposta inválida" }; }
+  }
+  return { status: "failed", reason: r.error?.message || r.incomplete_details?.reason || r.status };
+}
+
 
 /** Coerência: horas positivas e em ordem; composição com o mesmo total das funcionalidades; itens sugeridos por módulo. */
 export function normalizeReport(r: CustomReport): CustomReport {

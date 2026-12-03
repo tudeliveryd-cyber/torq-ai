@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, FileText, ImagePlus, Link2, Loader2, MessageCircle, Plus, Rocket, Send, Sparkles, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -10,7 +10,7 @@ import { keepForm } from "@/lib/use-keep-form";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
-  addCustomPhoto, attachCustomFile, convertProposal, saveCustomRequest, createCustomShareLink, generateCustomReport, renewProposalLink, saveProposalDefaults,
+  addCustomPhoto, attachCustomFile, convertProposal, saveCustomRequest, createCustomShareLink, generateCustomReport, pollCustomReport, renewProposalLink, saveProposalDefaults,
   scheduleProposalFollowUp, updateCustomQuote, type CustomState, type ShareResult,
 } from "@/app/actions/sales-custom";
 import { shrinkPhoto } from "@/components/sales/custom-request-form";
@@ -406,23 +406,63 @@ export function CustomFileUpload({ id }: { id: string }) {
 }
 
 /** “Analisar projeto com IA”. */
-export function CustomReportButton({ id, has }: { id: string; has: boolean }) {
+export function CustomReportButton({ id, has, pending: startPending = false }: { id: string; has: boolean; pending?: boolean }) {
   const router = useRouter();
-  const [state, action, busy] = useActionState<CustomState, FormData>(async (prev, fd) => {
-    const r = await generateCustomReport(prev, fd);
-    if (r.ok) router.refresh();
-    return r;
-  }, {});
+  const [pending, setPending] = useState(startPending);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [secs, setSecs] = useState(0);
+  // Enquanto a análise roda em segundo plano, consulta a cada 5 segundos
+  useEffect(() => {
+    if (!pending) return;
+    let stop = false;
+    const t0 = Date.now();
+    const tick = setInterval(() => setSecs(Math.round((Date.now() - t0) / 1000)), 1000);
+    const loop = async () => {
+      while (!stop) {
+        await new Promise((r) => setTimeout(r, 5000));
+        if (stop) break;
+        try {
+          const r = await pollCustomReport(id);
+          if (r.pending) continue;
+          if (r.error) setError(r.error);
+          setPending(false);
+          router.refresh();
+          break;
+        } catch { /* rede instável: tenta de novo */ }
+      }
+    };
+    loop();
+    return () => { stop = true; clearInterval(tick); };
+  }, [pending, id, router]);
+  const start = async () => {
+    setBusy(true); setError("");
+    try {
+      const fd = new FormData();
+      fd.set("request_id", id);
+      const r = await generateCustomReport({}, fd);
+      if (r.error) setError(r.error);
+      else setPending(true);
+    } catch {
+      setError("Não foi possível começar a análise. Verifique a internet e tente de novo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const working = busy || pending;
   return (
-    <form onSubmit={keepForm(action)} className="space-y-2">
-      <input type="hidden" name="request_id" value={id} />
-      <button disabled={busy} className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-sm disabled:opacity-60" data-testid="custom-report-btn">
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
-        {busy ? "Lendo os documentos e montando a análise…" : has ? "Analisar de novo com IA" : "Analisar projeto com IA"}
+    <div className="space-y-2" data-testid="custom-report-box">
+      <button type="button" onClick={start} disabled={working} className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-sm disabled:opacity-60" data-testid="custom-report-btn">
+        {working ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+        {working ? "Analisando os documentos…" : has ? "Analisar de novo com IA" : "Analisar projeto com IA"}
       </button>
-      {busy && <p className="text-xs text-graphite-500">Pode levar até 1 minuto com PDFs grandes.</p>}
-      {state.error && <Alert>{state.error}</Alert>}
-    </form>
+      {pending && (
+        <p className="text-xs text-graphite-600" data-testid="custom-report-pending">
+          A IA está lendo os documentos{secs ? ` (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")})` : ""}. Com PDFs grandes pode levar de 2 a 5 minutos. Pode sair desta tela: a análise continua e aparece aqui quando ficar pronta.
+        </p>
+      )}
+      {error && <Alert>{error}</Alert>}
+    </div>
   );
 }
 
