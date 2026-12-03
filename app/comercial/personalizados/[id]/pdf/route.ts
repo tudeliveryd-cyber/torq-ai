@@ -22,11 +22,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   } else {
     const { data: r } = await supabase.from("sales_custom_requests").select("*").eq("id", id).maybeSingle();
-    if (r) snap = buildSnapshot(r, Number(r.current_version ?? 0) + 1, [], new Date(Date.now() + (Number(r.valid_days) || 15) * 864e5).toISOString());
+    if (r) {
+      snap = buildSnapshot(r, Number(r.current_version ?? 0) + 1, [], new Date(Date.now() + (Number(r.valid_days) || 15) * 864e5).toISOString());
+      const { currentLogo } = await import("@/lib/proposal-server");
+      snap.client_logo = await currentLogo(supabase, id).catch(() => null);
+    }
   }
   if (!snap) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const { renderProposal } = await import("@/lib/pdf/proposal-document");
-  const buf = await renderProposal(snap, { draft: !(v > 0), decided });
-  const name = `Propuesta-${proposalCode(snap.no, snap.created_at)}-v${snap.version}${v > 0 ? "" : "-borrador"}.pdf`;
+  const lang = req.nextUrl.searchParams.get("lang") === "pt" ? "pt" : "es";
+  const { logoForPdf } = await import("@/lib/proposal-server");
+  const logo = await logoForPdf(supabase, snap.client_logo).catch(() => null);
+  const buf = await renderProposal(snap, { draft: !(v > 0), decided, lang, logo });
+  const name = `${lang === "pt" ? "Proposta" : "Propuesta"}-${proposalCode(snap.no, snap.created_at)}-v${snap.version}${v > 0 ? "" : "-borrador"}.pdf`;
   return new NextResponse(new Uint8Array(buf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${name}"`, "Cache-Control": "private, no-store" } });
 }

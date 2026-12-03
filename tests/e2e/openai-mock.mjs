@@ -101,6 +101,23 @@ http
         }));
       }
 
+      // Tradução da proposta (ES/PT): "es" igual ao original e "pt" com prefixo [PT]
+      if (json.text?.format?.name === "proposal_translation") {
+        const src = JSON.parse(String(json.input));
+        const pt = (v) => (typeof v === "string" && v ? `[PT] ${v}` : v);
+        const tr = {
+          ...src,
+          project_name: pt(src.project_name), intro: pt(src.intro), tech_spec: pt(src.tech_spec), technologies: src.technologies,
+          modules: (src.modules ?? []).map((m) => ({ name: pt(m.name), description: pt(m.description), features: (m.features ?? []).map(pt) })),
+          items: (src.items ?? []).map((i) => ({ title: pt(i.title), description: i.description ? pt(i.description) : "" })),
+          extras: (src.extras ?? []).map((i) => ({ title: pt(i.title), description: i.description ? pt(i.description) : "" })),
+          payment_terms: pt(src.payment_terms), includes: pt(src.includes), excludes: pt(src.excludes), notes: pt(src.notes),
+        };
+        const text = JSON.stringify({ es: src, pt: tr });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ id: "resp_tr", object: "response", status: "completed", model: json.model, output: [{ type: "message", id: "msg_tr", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] }] }));
+      }
+
       // Relatório de sistema personalizado (Painel Araújo Tech)
       if (json.text?.format?.name === "custom_system_report") {
         const parts = (json.input?.[0]?.content ?? []);
