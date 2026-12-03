@@ -56,6 +56,23 @@ with sync_playwright() as p:
     snap=json.loads(sql(f"select snapshot from sales_proposal_versions where request_id='{rid}' and version=1"))
     record("Depois do envio, a tradução ES/PT fica pronta e a versão guarda o logo", tr.get("pt",{}).get("project_name")=="[PT] Plataforma TU KEPI" and tr["es"]["project_name"]=="Plataforma TU KEPI" and (snap.get("client_logo") or "").startswith(rid+"/logo-"), [json.dumps(tr)[:300], snap.get("client_logo")])
     record("Tradução não leva valores nem custos", tr and not any(x in json.dumps(tr) for x in ["4000000","60000","cost","margin","hours"]))
+    pg.reload(wait_until="networkidle")
+    record("Equipe vê que a versão em português está pronta", pg.locator("[data-testid=proposal-translation]").get_attribute("data-status")=="ready")
+    sql(f"delete from storage.objects where bucket_id='sales-custom' and name like '{rid}/i18n-v1%'")
+    pg.reload(wait_until="networkidle")
+    record("Sem tradução: aparece o aviso e o botão Traduzir de novo", pg.locator("[data-testid=proposal-translation]").get_attribute("data-status")=="none" and pg.locator("[data-testid=proposal-translate-retry]").count()==1)
+    pg.locator("[data-testid=proposal-translate-retry]").click()
+    for _ in range(40):
+        if sql(f"select count(*) from storage.objects where bucket_id='sales-custom' and name='{rid}/i18n-v1.json'")=="1": break
+        pg.wait_for_timeout(1000)
+    pg.wait_for_timeout(500); pg.reload(wait_until="networkidle")
+    record("Traduzir de novo funciona", pg.locator("[data-testid=proposal-translation]").get_attribute("data-status")=="ready")
+    pg.locator("[data-testid=custom-share]").scroll_into_view_if_needed()
+    pg.locator("[data-testid=custom-share]").click(); pg.locator("[data-testid=custom-share-link]").wait_for(timeout=15000)
+    link=pg.locator("[data-testid=custom-share-link]").inner_text().strip(); tok=link.split("/propuesta/")[1]
+    for _ in range(40):
+        if sql(f"select count(*) from storage.objects where bucket_id='sales-custom' and name='{rid}/i18n-v2.json'")=="1": break
+        pg.wait_for_timeout(1000)
     pg.locator("[data-testid=custom-share-lang-pt]").click()
     record("Vendedor escolhe mandar em português: link com ?lang=pt", pg.locator("[data-testid=custom-share-link]").inner_text().strip().endswith("?lang=pt"))
     wa=pg.locator("a",has_text="Enviar por WhatsApp").get_attribute("href")

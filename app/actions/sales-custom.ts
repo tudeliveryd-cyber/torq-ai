@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSales } from "@/lib/sales-auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, roundMoney, saleHourRate, type Currency, type ExtraItem, type ModuleInfo, type QuoteItem } from "@/lib/proposal";
+import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, roundMoney, saleHourRate, type Currency, type ExtraItem, type ModuleInfo, type ProposalSnapshot, type QuoteItem } from "@/lib/proposal";
 
 /* Propostas Inteligentes (evolução dos pedidos de sistema personalizado, migrações 35, 37 e 38).
    Equipe do Painel: login (RLS da equipe). Vendedor: link /v (o servidor confere o link e grava com a chave do servidor).
@@ -485,6 +485,28 @@ export async function createCustomShareLink(_: ShareResult, fd: FormData): Promi
     : `Olá${first}, enviamos a proposta de ${whatPt}.\n\nVocê pode ver, baixar o PDF e aprovar aqui:\n${link}?lang=pt\n\nQualquer dúvida, estamos à disposição. Araújo Tech Sistemas.`;
   refresh();
   return { ok: true, link, waText, waTextPt, phone: r.contact_phone, version, message: `Versão ${version} enviada. O link vale ${validDays} dias.` };
+}
+
+/** Traduz de novo a versão enviada (quando a tradução falhou ou não começou). */
+export async function retryProposalTranslation(fd: FormData): Promise<CustomState> {
+  const { supabase, user } = await requireSales("/comercial/personalizados");
+  const id = String(fd.get("id") ?? "");
+  if (!uuid.safeParse(id).success) return { error: "Pedido inválido." };
+  const { data: r } = await supabase.from("sales_custom_requests").select("current_version").eq("id", id).maybeSingle();
+  if (!r?.current_version) return { error: "Ainda não há versão enviada." };
+  const { data: v } = await supabase.from("sales_proposal_versions").select("snapshot").eq("request_id", id).eq("version", r.current_version).maybeSingle();
+  if (!v) return { error: "Versão não encontrada." };
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const adm = adminClient();
+  if (!adm) return { error: "Não foi possível traduzir agora." };
+  if (!process.env.OPENAI_API_KEY) return { error: "A chave da OpenAI não está configurada neste ambiente." };
+  const { resetTranslation, translateVersion } = await import("@/lib/proposal-server");
+  await resetTranslation(adm, id, r.current_version);
+  const { after } = await import("next/server");
+  const version = Number(r.current_version);
+  after(() => translateVersion(adm, id, version, v.snapshot as ProposalSnapshot, user.id).catch((e) => console.error("[proposal-translate]", e)));
+  refresh();
+  return { ok: true, message: "Traduzindo. Fica pronto em 1 a 2 minutos." };
 }
 
 /** Gera um novo link para a versão atual (o anterior para de funcionar). Não muda o conteúdo. */
