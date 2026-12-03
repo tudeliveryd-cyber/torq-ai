@@ -615,3 +615,24 @@ export async function endClientTrial(_: AdminState, fd: FormData): Promise<Admin
   refresh();
   return { ok: true, message: `Teste terminado. ${paid > 0 ? `1ª mensalidade registrada hoje; a 2ª vence em ${fmt}` : "A 1ª mensalidade já está em aberto hoje"}.${warn}` };
 }
+
+/** Liga um cliente do Meu Púlpito / Igrejas à conta dele no app (e-mail de login): o bloqueio e a liberação passam a chegar ao app. */
+export async function linkPulpitoClient(_: AdminState, fd: FormData): Promise<AdminState> {
+  const { supabase, isAdmin, name: who } = await requireSales();
+  if (!isAdmin) return fail("Só o administrador liga a conta do cliente.");
+  const p = z.object({ id: uuid, email: z.string().trim().toLowerCase().email().max(160) }).safeParse({ id: fd.get("id"), email: fd.get("acct") });
+  if (!p.success) return fail(p.error.issues[0]?.path[0] === "email" ? "Informe o e-mail com que o cliente entra no Meu Púlpito." : "Dados inválidos.");
+  const { data: c } = await supabase.from("sales_clients").select("id, source, external_id, business_name").eq("id", p.data.id).maybeSingle();
+  if (!c) return fail("Cliente não encontrado.");
+  if ((c.source !== "pulpito" && c.source !== "igreja") || !c.external_id) return fail("Esse cliente não está ligado ao Meu Púlpito na Central. Toque em Buscar agora e tente de novo.");
+  try {
+    const { linkPulpitoAccount } = await import("@/lib/connectors/central");
+    const { key } = await linkPulpitoAccount(String(c.external_id), p.data.email);
+    await supabase.from("sales_clients").update({ link_ref: key, updated_at: new Date().toISOString() }).eq("id", c.id);
+    await clientLog(supabase, c.id, who, "system_unblocked", "Conta do Meu Púlpito ligada: o bloqueio e a liberação chegam ao app");
+  } catch (e) {
+    return fail(`Não deu para ligar: ${e instanceof Error ? e.message : "erro desconhecido"}.`);
+  }
+  revalidatePath("/comercial/clientes");
+  return { ok: true, message: "Conta ligada. Bloquear e liberar este cliente agora suspende e devolve o acesso no Meu Púlpito." };
+}

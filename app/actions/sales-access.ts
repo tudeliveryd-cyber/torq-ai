@@ -124,12 +124,14 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     ramo: z.string().regex(/^[a-z]{2,30}$/).optional(),
     plan_id: z.string().regex(/^[A-Za-z0-9_-]{1,60}$/).optional(),
     guia_cat: z.string().regex(/^[a-z][a-z0-9]{0,15}$/).optional(),
-  }).safeParse({ business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due"), ramo: fd.get("ramo") || undefined, guia_cat: fd.get("guia_cat") || undefined, plan_id: fd.get("plan_id") || undefined });
+    acct: z.string().trim().toLowerCase().email().max(160).optional(),
+  }).safeParse({ acct: fd.get("acct") || undefined, business: fd.get("business"), owner: fd.get("owner") || undefined, phone: fd.get("phone") || undefined, city: fd.get("city") || undefined, amount: fd.get("amount") || 0, first_due: fd.get("first_due"), ramo: fd.get("ramo") || undefined, guia_cat: fd.get("guia_cat") || undefined, plan_id: fd.get("plan_id") || undefined });
   if (!p.success) {
     const f = p.error.issues[0]?.path[0];
-    return fail(f === "business" ? "Informe o nome do cliente." : f === "first_due" ? "Informe o primeiro vencimento." : "Dados inválidos.");
+    return fail(f === "business" ? "Informe o nome do cliente." : f === "first_due" ? "Informe o primeiro vencimento." : f === "acct" ? "O e-mail da conta no Meu Púlpito não é válido." : "Dados inválidos.");
   }
   const d = p.data;
+  if ((system === "pulpito" || system === "igreja") && !d.acct) return fail("Informe o e-mail da conta do cliente no Meu Púlpito: é por ele que o bloqueio e a liberação chegam ao app.");
   const today = todayAsuncion();
   if (d.first_due < today) return fail("O primeiro vencimento não pode ser antes de hoje.");
   const { CONNECTOR_LABEL } = await import("@/lib/connectors/types");
@@ -164,7 +166,7 @@ async function centralAccess(supabase: Sb, who: string, system: keyof typeof CEN
     try {
       made = await createCentralClient({
         sys: CENTRAL_SYS[system], name: d.business, contact: d.owner || null, phone: d.phone || null, city: d.city || null, amount: d.amount, firstDue: d.first_due, today, paidNow, ramo: d.ramo, guiaCat: d.guia_cat,
-        planId: d.plan_id ?? null, guia: system === "guia" ? guiaFromForm(fd) : null, vitrixOpts: system === "vitrix" ? vitrixFromForm(fd) : null,
+        planId: d.plan_id ?? null, guia: system === "guia" ? guiaFromForm(fd) : null, vitrixOpts: system === "vitrix" ? vitrixFromForm(fd) : null, acct: d.acct ?? null,
       });
     } catch (e) {
       return fail(`Não deu para criar na Central: ${e instanceof Error ? e.message : "erro desconhecido"}. Nada foi cobrado; tente de novo.`);

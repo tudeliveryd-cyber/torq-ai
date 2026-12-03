@@ -106,7 +106,7 @@ def login(pg, e):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium-1243/chrome-linux64/chrome", args=["--no-sandbox"])
     pg = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
-    errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    errs = []; pg.on("pageerror", lambda e: errs.append(pg.url + " " + str(e)[:80]))
     login(pg, "adm@p39.test")
     pg.goto(BASE + "/comercial/clientes"); pg.click("[data-testid=access-open]")
 
