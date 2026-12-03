@@ -18,6 +18,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { data } = await supabase.from("sales_proposal_versions").select("snapshot, decision, decided_name, decided_doc, decided_at").eq("request_id", id).eq("version", v).maybeSingle();
     if (data) {
       snap = data.snapshot as ProposalSnapshot;
+      if (req.nextUrl.searchParams.get("lang") === "pt") {
+        const { versionI18n } = await import("@/lib/proposal-server");
+        const { adminClient } = await import("@/lib/supabase/admin");
+        const i18n = await versionI18n(adminClient(), id, v, snap).catch(() => null);
+        if (i18n) snap = { ...snap, i18n };
+      }
       if (data.decision === "approved") decided = { name: data.decided_name, doc: data.decided_doc, at: data.decided_at };
     }
   } else {

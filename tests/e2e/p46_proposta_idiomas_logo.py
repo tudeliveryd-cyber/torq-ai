@@ -45,11 +45,17 @@ with sync_playwright() as p:
     r=pg.request.get(f"{BASE}/comercial/personalizados/{rid}/pdf?lang=pt"); t,_=pdf(r.body())
     record("PDF de prévia em português", "RASCUNHO" in t and "Investimento" in t and "Proposta comercial" in t, t[:300])
     # Envio com tradução
-    pg.locator("[data-testid=custom-share]").click(); pg.wait_for_timeout(5000)
+    import time; t0=time.time()
+    pg.locator("[data-testid=custom-share]").click(); pg.locator("[data-testid=custom-share-link]").wait_for(timeout=15000)
+    record("Envio sai na hora (não espera a tradução)", time.time()-t0 < 8, time.time()-t0)
+    for _ in range(40):
+        if sql(f"select count(*) from storage.objects where bucket_id='sales-custom' and name='{rid}/i18n-v1.json'")=="1": break
+        pg.wait_for_timeout(1000)
+    pg.wait_for_timeout(500); tr=json.loads(open(f"/tmp/torq-storage/sales-custom/{rid}/i18n-v1.json").read()) if os.path.exists(f"/tmp/torq-storage/sales-custom/{rid}/i18n-v1.json") else {}
     link=pg.locator("[data-testid=custom-share-link]").inner_text().strip(); tok=link.split("/propuesta/")[1]
     snap=json.loads(sql(f"select snapshot from sales_proposal_versions where request_id='{rid}' and version=1"))
-    record("Ao enviar, a proposta é guardada em espanhol e português, com o logo", snap.get("i18n",{}).get("pt",{}).get("project_name")=="[PT] Plataforma TU KEPI" and snap["i18n"]["es"]["project_name"]=="Plataforma TU KEPI" and (snap.get("client_logo") or "").startswith(rid+"/logo-"), json.dumps(snap)[:400])
-    record("Tradução não leva valores nem custos", not any(x in json.dumps(snap.get("i18n")) for x in ["4000000","60000","cost","margin","hours"]))
+    record("Depois do envio, a tradução ES/PT fica pronta e a versão guarda o logo", tr.get("pt",{}).get("project_name")=="[PT] Plataforma TU KEPI" and tr["es"]["project_name"]=="Plataforma TU KEPI" and (snap.get("client_logo") or "").startswith(rid+"/logo-"), [json.dumps(tr)[:300], snap.get("client_logo")])
+    record("Tradução não leva valores nem custos", tr and not any(x in json.dumps(tr) for x in ["4000000","60000","cost","margin","hours"]))
     pg.locator("[data-testid=custom-share-lang-pt]").click()
     record("Vendedor escolhe mandar em português: link com ?lang=pt", pg.locator("[data-testid=custom-share-link]").inner_text().strip().endswith("?lang=pt"))
     wa=pg.locator("a",has_text="Enviar por WhatsApp").get_attribute("href")

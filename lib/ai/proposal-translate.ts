@@ -20,16 +20,15 @@ const textSchema = {
   },
 };
 
-export async function translateProposal(text: ProposalText, userId: string, timeoutMs = 50_000): Promise<Partial<Record<PLang, ProposalText>> | null> {
-  if (!process.env.OPENAI_API_KEY) return null;
-  try {
-    const res = await getOpenAI().responses.create(
-      {
-        model: OPENAI_MODEL,
-        reasoning: { effort: "low" },
-        safety_identifier: safetyId(userId),
-        max_output_tokens: 24000,
-        instructions: `Você traduz propostas comerciais de software da Araújo Tech Sistemas (Paraguai).
+type Pair = Partial<Record<PLang, ProposalText>>;
+
+function request(text: ProposalText, userId: string) {
+  return {
+    model: OPENAI_MODEL,
+    reasoning: { effort: "low" as const },
+    safety_identifier: safetyId(userId),
+    max_output_tokens: 32000,
+    instructions: `Você traduz propostas comerciais de software da Araújo Tech Sistemas (Paraguai).
 Recebe um JSON com os textos de uma proposta (pode estar em espanhol, em português ou misturado).
 Devolva o MESMO conteúdo duas vezes: "es" em espanhol do Paraguai (formal, trate o cliente por "usted") e "pt" em português do Brasil (formal).
 Regras:
@@ -37,16 +36,36 @@ Regras:
 - Mantenha as quebras de linha e os marcadores ("• ", "- ") exatamente como estão.
 - As listas (modules, features, items, extras) devem ter a MESMA quantidade e a MESMA ordem do original.
 - Campo nulo continua nulo.`,
-        input: JSON.stringify(text),
-        text: { format: { type: "json_schema", name: "proposal_translation", strict: true, schema: { type: "object", additionalProperties: false, required: ["es", "pt"], properties: { es: textSchema, pt: textSchema } } } },
-      },
-      { timeout: timeoutMs, maxRetries: 0 },
-    );
-    const out = JSON.parse(res.output_text || "null") as { es?: ProposalText; pt?: ProposalText } | null;
-    if (!out?.es || !out?.pt) return null;
-    return { es: out.es, pt: out.pt };
+    input: JSON.stringify(text),
+    text: { format: { type: "json_schema" as const, name: "proposal_translation", strict: true, schema: { type: "object", additionalProperties: false, required: ["es", "pt"], properties: { es: textSchema, pt: textSchema } } } },
+  };
+}
+
+/** Começa a tradução em segundo plano na OpenAI (o envio da proposta não espera). Devolve o código do trabalho. */
+export async function startTranslation(text: ProposalText, userId: string): Promise<string | null> {
+  if (!process.env.OPENAI_API_KEY) return null;
+  try {
+    const res = await getOpenAI().responses.create({ ...request(text, userId), store: true, background: true }, { timeout: 20_000, maxRetries: 1 });
+    return res.id ?? null;
   } catch (e) {
-    console.error("[proposal-translate]", e instanceof Error ? e.message : e);
+    console.error("[proposal-translate:start]", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+/** Confere o trabalho: pronto devolve ES e PT; "failed" se a OpenAI desistiu; null se ainda está rodando. */
+export async function fetchTranslation(job: string): Promise<Pair | "failed" | null> {
+  try {
+    const res = (await getOpenAI().responses.retrieve(job, undefined, { timeout: 10_000, maxRetries: 0 })) as unknown as {
+      status: string; output_text?: string; output?: { type: string; content?: { type: string; text?: string }[] }[];
+    };
+    if (res.status === "queued" || res.status === "in_progress") return null;
+    if (res.status !== "completed") return "failed";
+    const txt = res.output_text || (res.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []).filter((c) => c.type === "output_text").map((c) => c.text ?? "").join("");
+    const out = JSON.parse(txt || "null") as { es?: ProposalText; pt?: ProposalText } | null;
+    return out?.es && out?.pt ? { es: out.es, pt: out.pt } : "failed";
+  } catch (e) {
+    console.error("[proposal-translate:fetch]", e instanceof Error ? e.message : e);
     return null;
   }
 }
