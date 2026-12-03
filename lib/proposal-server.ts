@@ -109,3 +109,18 @@ export async function versionI18n(db: SupabaseClient | null, rid: string, n: num
   await writeJson(db, i18nPath(rid, n), out);
   return out;
 }
+
+/** Situação da tradução para a equipe: pronta, traduzindo, falhou ou sem tradução. */
+export async function translationStatus(db: SupabaseClient | null, rid: string, n: number, snap: ProposalSnapshot): Promise<"ready" | "pending" | "failed" | "none"> {
+  if (!db) return "none";
+  if (await versionI18n(db, rid, n, snap).catch(() => null)) return "ready";
+  const j = await readJson<{ job: string }>(db, i18nPath(rid, n, true));
+  if (!j?.job) return "none";
+  const { fetchTranslation } = await import("@/lib/ai/proposal-translate");
+  return (await fetchTranslation(j.job)) === "failed" ? "failed" : "pending";
+}
+
+/** Apaga o trabalho antigo para poder traduzir de novo. */
+export async function resetTranslation(db: SupabaseClient, rid: string, n: number) {
+  await db.storage.from("sales-custom").remove([i18nPath(rid, n, true), i18nPath(rid, n)]);
+}
