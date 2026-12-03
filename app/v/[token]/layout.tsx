@@ -16,6 +16,11 @@ export const metadata: Metadata = {
   },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
+  // Ícone e nome da Araújo Tech ao salvar na tela de início (não o do TORQ AI)
+  applicationName: "Agenda Araújo Tech",
+  appleWebApp: { capable: true, title: "Agenda Araújo", statusBarStyle: "black-translucent" },
+  manifest: "/icons/araujo/agenda.webmanifest",
+  icons: { icon: "/icons/araujo/icon-192.png", apple: "/icons/araujo/apple-touch-icon.png" },
 };
 
 export default async function RepLayout({ children }: { children: React.ReactNode }) {
