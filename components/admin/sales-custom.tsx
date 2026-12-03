@@ -588,7 +588,7 @@ export function ProposalShare({ id, sentVersion, canShare, dirty }: { id: string
               ))}
             </div>
           </div>
-          {state.translated === false && <p className="text-xs text-amber-800">A tradução automática não respondeu desta vez: o texto da proposta fica no idioma em que foi escrito (os títulos e botões mudam).</p>}
+          {msgLang === "pt" && <p className="text-xs text-graphite-500">A tradução do texto fica pronta em 1 a 2 minutos depois do envio.</p>}
           <p className="break-all rounded-md bg-white px-3 py-2 text-xs" data-testid="custom-share-link">{shown}</p>
           <div className="flex flex-wrap gap-2">
             <a href={waLink(text, state.phone ?? undefined, "PY")} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1F8F4E] px-3.5 text-sm font-medium text-white">
