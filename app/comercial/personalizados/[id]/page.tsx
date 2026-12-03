@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock, Download, Eye, FileText, History, MessageSquareWarning, Sparkles, Trash2, XCircle } from "lucide-react";
 import Link from "@/components/app/app-link";
 import { AdminPage, Badge } from "@/components/admin/ui";
-import { CustomAddPhotos, CustomFileUpload, CustomLogo, CustomReportButton, ProposalConvert, ProposalDataForm, ProposalEditor, ProposalFollowUp, ProposalShare } from "@/components/admin/sales-custom";
+import { CustomAddPhotos, CustomFileUpload, CustomLogo, ProposalTranslation, CustomReportButton, ProposalConvert, ProposalDataForm, ProposalEditor, ProposalFollowUp, ProposalShare } from "@/components/admin/sales-custom";
 import { requireSales } from "@/lib/sales-auth";
 import { CUSTOM_STATUS, STAGE, customTone, fmtDateTime } from "@/lib/sales-labels";
 import { deleteCustomRequest, removeCustomFile, removeCustomPhoto } from "@/app/actions/sales-custom";
@@ -45,6 +45,15 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const { currentLogo } = await import("@/lib/proposal-server");
   const logoPath = await currentLogo(supabase, id).catch(() => null);
   const { data: logoSigned } = logoPath ? await supabase.storage.from("sales-custom").createSignedUrl(logoPath, 3600) : { data: null };
+  let trStatus: "ready" | "pending" | "failed" | "none" = "none";
+  if (r.current_version) {
+    const { data: lv } = await supabase.from("sales_proposal_versions").select("snapshot").eq("request_id", id).eq("version", r.current_version).maybeSingle();
+    if (lv) {
+      const { translationStatus } = await import("@/lib/proposal-server");
+      const { adminClient } = await import("@/lib/supabase/admin");
+      trStatus = await translationStatus(adminClient(), id, r.current_version, lv.snapshot).catch(() => "none" as const);
+    }
+  }
   const cur = (r.currency as Currency) ?? "PYG";
   const raw = (r.ai_report ?? null) as CustomReport | null;
   const rep = raw?.summary ? raw : null;
@@ -93,6 +102,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
           <a href={`/comercial/personalizados/${id}/pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 text-sm font-semibold" data-testid="proposal-pdf-draft"><Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> PDF (prévia do rascunho)</a>
           {latest && <a href={`/comercial/personalizados/${id}/pdf?v=${latest.version}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 text-sm font-semibold" data-testid="proposal-pdf-sent"><FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> PDF enviado (v{latest.version})</a>}
           {latest && <a href={`/comercial/personalizados/${id}/pdf?v=${latest.version}&lang=pt`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-mist-200 bg-white px-3 text-sm font-semibold" data-testid="proposal-pdf-sent-pt"><FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> PDF em português</a>}
+          {latest && <div className="w-full"><ProposalTranslation id={id} status={trStatus} /></div>}
         </div>
       </section>
 

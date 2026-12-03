@@ -10,7 +10,7 @@ import { keepForm } from "@/lib/use-keep-form";
 import { Alert, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
-  addCustomPhoto, attachCustomFile, setCustomLogo, convertProposal, saveCustomRequest, createCustomShareLink, generateCustomReport, pollCustomReport, renewProposalLink, saveProposalDefaults,
+  addCustomPhoto, attachCustomFile, setCustomLogo, retryProposalTranslation, convertProposal, saveCustomRequest, createCustomShareLink, generateCustomReport, pollCustomReport, renewProposalLink, saveProposalDefaults,
   scheduleProposalFollowUp, updateCustomQuote, type CustomState, type ShareResult,
 } from "@/app/actions/sales-custom";
 import { shrinkPhoto } from "@/components/sales/custom-request-form";
@@ -386,6 +386,39 @@ export function CustomLogo({ id, url }: { id: string; url: string | null }) {
           fd.append("logo", new File([blob], "logo.png", { type: "image/png" }));
           await send(fd);
         }} />
+    </div>
+  );
+}
+
+/** Situação da versão em português (link e PDF), com "Traduzir de novo" quando falhou. */
+export function ProposalTranslation({ id, status }: { id: string; status: "ready" | "pending" | "failed" | "none" }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (status !== "pending") return;
+    const t = setTimeout(() => router.refresh(), 15000);
+    return () => clearTimeout(t);
+  }, [status, router]);
+  const label = { ready: "Versão em português pronta", pending: "Traduzindo para o português…", failed: "A tradução para o português falhou", none: "Sem versão em português" }[status];
+  return (
+    <div className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs ${status === "ready" ? "bg-emerald-50 text-emerald-900" : status === "pending" ? "bg-mist text-graphite-600" : "bg-amber-50 text-amber-900"}`} data-testid="proposal-translation" data-status={status}>
+      {status === "pending" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+      <span className="flex-1">{msg?.text ?? label}</span>
+      {(status === "failed" || status === "none") && !msg?.ok && (
+        <button type="button" disabled={busy} className="inline-flex h-8 items-center rounded-md border border-current/20 bg-white px-2.5 font-semibold" data-testid="proposal-translate-retry"
+          onClick={async () => {
+            setBusy(true);
+            const fd = new FormData();
+            fd.append("id", id);
+            const r = await retryProposalTranslation(fd).catch(() => ({ error: "Não foi possível traduzir agora." }) as const);
+            setMsg(r && "ok" in r && r.ok ? { ok: true, text: r.message ?? "Traduzindo…" } : { ok: false, text: (r as { error?: string }).error ?? "Não foi possível traduzir agora." });
+            setBusy(false);
+            router.refresh();
+          }}>
+          {busy ? "…" : "Traduzir de novo"}
+        </button>
+      )}
     </div>
   );
 }
