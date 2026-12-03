@@ -241,6 +241,26 @@ with sync_playwright() as p:
         record(f"{label}: bloquear mostra a tela de suspenso com o logo do sistema", ok_b, [on0, st, lic_b, on1, txt1[:120], img1])
         record(f"{label}: pagar libera e a tela some", ok_l, [lic_l, on2])
         TABLE.append((label, ok_b, ok_l, img1))
+    # ---- Falha de comunicação ----
+    key = mpkey("pastor.novo@exemplo.com")
+    make_late("Pastor Novo")
+    srv.shutdown(); srv.server_close()  # Central fora do ar
+    pg.goto(BASE + "/comercial/clientes", wait_until="networkidle")
+    crow(pg, "Pastor Novo").locator("[data-testid=client-block]").click(); pg.wait_for_timeout(4000)
+    st = sql("select (blocked_at is not null)::text||'|'||coalesce(sync_state,'') from sales_clients where business_name='Pastor Novo'")
+    record("Central fora do ar: o Painel bloqueia e marca que não chegou ao sistema", st == "true|error" and (doc(f"licencias/{key}") or {}).get("status") == "activo", st)
+    srv = HTTPServer(("localhost", 54600), FB); threading.Thread(target=srv.serve_forever, daemon=True).start()  # voltou
+    req = urllib.request.Request(BASE + "/api/cron/comercial", headers={"authorization": "Bearer test-cron-secret"})
+    with urllib.request.urlopen(req) as r: cr = json.loads(r.read())
+    st = sql("select coalesce(sync_state,'') from sales_clients where business_name='Pastor Novo'")
+    record("Rotina diária tenta de novo e o bloqueio chega ao Púlpito", (cr.get("retried") or {}).get("fixed", 0) >= 1 and st == "ok" and (doc(f"licencias/{key}") or {}).get("status") == "suspenso", [cr.get("retried"), st])
+    on, _, _ = app_state("https://meupulpito.test/conta-novo")
+    record("Púlpito mostra a tela depois da nova tentativa", on)
+    # app sem internet: continua com a última situação que viu
+    v = ctx.new_page(); v.route("https://firestore.googleapis.com/**", lambda r: r.abort()); v.goto("https://meupulpito.test/conta-novo", wait_until="load")
+    try: v.wait_for_selector("#atlic", timeout=5000)
+    except Exception: pass
+    record("Sem comunicação com a Central, o app mantém a última situação (bloqueado)", v.locator("#atlic").count() == 1); v.close()
     b.close()
 print("\nSistema | Bloqueio | Liberação | Logo")
 for l, ob, ol, im in TABLE: print(f"{l} | {'ok' if ob else 'FALHOU'} | {'ok' if ol else 'FALHOU'} | {im}")

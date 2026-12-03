@@ -61,3 +61,28 @@ export async function checkPendingCharges(db: SupabaseClient, limit = 50) {
   }
   return { checked: (data ?? []).length, paid };
 }
+
+/**
+ * Rotina diária: tenta de novo levar ao sistema (Central, Guía, Púlpito, TORQ...) o bloqueio ou a liberação que falhou
+ * por falta de comunicação. Usa a situação atual do cliente no Painel (bloqueado ou não), então nunca desfaz uma decisão.
+ */
+export async function retrySystemErrors(db: SupabaseClient, limit = 50) {
+  const { data } = await db.from("sales_clients").select("*").eq("sync_state", "error").not("source", "is", null).limit(limit);
+  const out = { tried: 0, fixed: 0, failed: 0 };
+  const { setBlockedInSystem } = await import("@/lib/connectors/block");
+  for (const c of (data ?? []) as SalesClient[]) {
+    out.tried++;
+    const blocked = !!c.blocked_at;
+    const r = await setBlockedInSystem(c, blocked).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "erro" }));
+    const at = new Date().toISOString();
+    if (r?.ok) {
+      out.fixed++;
+      await db.from("sales_clients").update({ sync_state: "ok", sync_error: null, sync_at: at, ...(r.linkRef ? { link_ref: r.linkRef } : {}) }).eq("id", c.id);
+      await db.from("sales_client_log").insert({ client_id: c.id, actor_name: "Rotina diária", action: blocked ? "system_blocked" : "system_unblocked", detail: `${blocked ? "Bloqueado" : "Liberado"} no ${r.label} (nova tentativa)` });
+    } else if (r && !r.ok) {
+      out.failed++;
+      await db.from("sales_clients").update({ sync_error: r.error.slice(0, 300), sync_at: at }).eq("id", c.id);
+    }
+  }
+  return out;
+}
