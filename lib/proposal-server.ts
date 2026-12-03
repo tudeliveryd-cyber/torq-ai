@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import type { ProposalSnapshot } from "@/lib/proposal";
 
@@ -47,4 +48,20 @@ export async function recordView(v: PublicVersion) {
   if (req.status === "sent" && v.version === req.current_version) patch.status = "viewed";
   await admin.from("sales_custom_requests").update(patch).eq("id", v.request_id);
   if (!recent) await admin.from("sales_proposal_events").insert({ request_id: v.request_id, version: v.version, kind: "viewed", actor: "Cliente", detail: cur.first_viewed_at ? "Abriu de novo" : "Primeira visualização" });
+}
+
+/** Logo do cliente: arquivos "logo-<data>.png" na pasta do pedido; o mais novo vale ("logo-<data>.none" = sem logo).
+   Os antigos ficam guardados porque versões já enviadas podem usar. */
+export async function currentLogo(db: SupabaseClient, id: string): Promise<string | null> {
+  const { data } = await db.storage.from("sales-custom").list(id, { search: "logo-", limit: 50, sortBy: { column: "name", order: "desc" } });
+  const last = (data ?? []).map((f) => f.name).filter((n) => /^logo-\d+\.(png|jpg|none)$/.test(n)).sort().reverse()[0];
+  return last && !last.endsWith(".none") ? `${id}/${last}` : null;
+}
+
+/** Bytes do logo do cliente para o PDF (PNG ou JPG). */
+export async function logoForPdf(db: SupabaseClient | null, path?: string | null): Promise<{ data: Buffer; format: "png" | "jpg" } | null> {
+  if (!db || !path) return null;
+  const { data } = await db.storage.from("sales-custom").download(path);
+  if (!data) return null;
+  return { data: Buffer.from(await data.arrayBuffer()), format: path.endsWith(".png") ? "png" : "jpg" };
 }
