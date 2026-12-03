@@ -80,7 +80,7 @@ async function fsGet(sa: ServiceAccount, token: string, path: string) {
   return res.json() as Promise<{ name?: string; fields?: Record<string, FsValue>; documents?: { name: string; fields?: Record<string, FsValue> }[]; nextPageToken?: string }>;
 }
 
-interface Plan { id?: string; n?: string; price?: number; per?: string }
+interface Plan { id?: string; n?: string; price?: number; per?: string; sys?: string }
 interface BillingDoc { id: string; sys?: string; name?: string; plan?: string; contact?: string; wa?: string; city?: string; created?: string; due?: string; status?: string; lockPrice?: number; ex?: boolean; trial?: number }
 
 /** Converte um cliente da Central (sem nunca levar usuário ou senha). Exportado para teste. */
@@ -103,6 +103,33 @@ export function mapCentral(d: BillingDoc, plans: Plan[]): FoundClient | null {
   };
 }
 
+type GdirEntry = { id?: string; n?: string; pr?: boolean; rc?: boolean; po?: boolean; td?: boolean; tel?: string; wa?: string; cmAt?: string };
+const normN = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Id no Painel de uma ficha paga da Guía que não tem cadastro de cobrança na Central (feita pelo Registro rápido). */
+export const GDIR_PREFIX = "gdir-";
+
+/**
+ * Fichas pagas da Guía (Presença, Recomendado, Capa) feitas pelo Registro rápido, que não criam cadastro
+ * de cobrança na Central. Sem as que já têm cadastro (mesmo nome). Exportado para teste.
+ */
+export function mapGdirPaid(dir: GdirEntry[], plans: Plan[], billingNames: string[]): FoundClient[] {
+  const have = new Set(billingNames.map(normN));
+  const gp = plans.filter((p) => p.sys === "guia");
+  const priceOf = (re: RegExp) => Number(gp.find((p) => re.test(normN(String(p.n ?? ""))))?.price) || 0;
+  const out: FoundClient[] = [];
+  for (const e of dir) {
+    if (!e || !e.pr || !e.id || !e.n || have.has(normN(String(e.n)))) continue;
+    const [plan, re] = e.po ? ["Capa", /portad|capa/] : e.rc ? ["Recomendado", /recom/] : ["Presença", /presen/];
+    const price = priceOf(re as RegExp);
+    out.push({
+      connector: "guia", externalId: `${GDIR_PREFIX}${String(e.id).slice(0, 60)}`, name: String(e.n).slice(0, 160), plan: plan as string,
+      amount: price > 0 ? price : null, registeredAt: e.cmAt && !Number.isNaN(Date.parse(e.cmAt)) ? new Date(e.cmAt).toISOString() : null, nextDue: null,
+      contactName: null, phone: String(e.wa || e.tel || "").replace(/[^\d+ ]/g, "").slice(0, 30) || null, city: null, suspended: false, linkRef: String(e.id),
+    });
+  }
+  return out;
+}
+
 export async function listCentralClients(): Promise<FoundClient[]> {
   const sa = serviceAccount();
   if (!sa) throw new Error("Falta a chave do Firebase (FIREBASE_SERVICE_ACCOUNT) na Vercel");
@@ -121,6 +148,10 @@ export async function listCentralClients(): Promise<FoundClient[]> {
     page = r?.nextPageToken;
     if (!page) break;
   }
+  // Fichas pagas da Guía sem cadastro de cobrança (Registro rápido)
+  const site = await fsGet(sa, token, "platform/sitio?mask.fieldPaths=gdir");
+  const dir = ((site?.fields ? fromFields(site.fields).gdir : null) as GdirEntry[] | null) ?? [];
+  out.push(...mapGdirPaid(dir, plans, out.filter((c) => c.connector === "guia").map((c) => c.name)));
   return out;
 }
 
@@ -187,6 +218,14 @@ export async function setCentralBlocked(externalId: string, blocked: boolean, li
   let ref = linkRef;
   if (sys === "guia") ref = await setGuiaListing(sa, token, String(d.name ?? ""), blocked, linkRef, now);
   return { linkRef: ref };
+}
+
+/** Ficha paga da Guía sem cadastro de cobrança: bloquear = a ficha some da Guía; liberar = volta. */
+export async function setGuiaOnlyBlocked(linkRef: string | null, name: string, blocked: boolean): Promise<{ linkRef: string | null }> {
+  const sa = serviceAccount();
+  if (!sa) throw new Error("Falta a chave do Firebase na Vercel");
+  const token = await accessToken(sa);
+  return { linkRef: await setGuiaListing(sa, token, name, blocked, linkRef, new Date().toISOString()) };
 }
 
 /** Tira (ou devolve) a ficha do negócio da Guía. Acha a ficha pelo id guardado ou pelo nome. */

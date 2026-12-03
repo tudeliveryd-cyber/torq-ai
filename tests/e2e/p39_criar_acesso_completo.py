@@ -238,6 +238,22 @@ with sync_playwright() as p:
     w = sql("select array_to_string(specialties,',')||'|'||coalesce(legal_id,'')||'|'||coalesce(address,'') from workshops where name='Taller Duo'")
     record("TORQ: oficina com carros e motos, RUC e endereço", w == "carros,motos|80012345-6|Ruta 6 km 2", [w, pg.locator("[data-alert]").all_inner_texts()])
 
+    # ---- Fichas pagas da Guía feitas pelo Registro rápido entram no Painel; abas por sistema ----
+    cur = doc("platform/sitio")["gdir"]
+    cur.append({"id": "cms01", "n": "Confiança MS", "pr": True, "rc": True, "wa": "595981000111"})
+    DB["platform/sitio"]["gdir"] = fs(cur)
+    pg.goto(BASE + "/comercial/clientes"); pg.click("[data-testid=client-sync-now]"); pg.wait_for_timeout(2500)
+    cm = sql("select external_id||'|'||coalesce(link_ref,'')||'|'||amount||'|'||plan||'|'||needs_review from sales_clients where business_name='Confiança MS'")
+    record("Guía: ficha paga do Registro rápido entra no Painel para confirmar", cm == "gdir-cms01|cms01|400000|Recomendado|true", cm)
+    dup = sql("select count(*) from sales_clients where business_name in ('Pizzaria Bella Centro','Hotel Sol')")
+    record("Guía: fichas que já têm cadastro de cobrança não duplicam", dup == "2", dup)
+    pg.goto(BASE + "/comercial/clientes")
+    tabs = pg.inner_text("[data-testid=client-sys-tabs]")
+    record("Abas por sistema: Todos, Guía, Vitrix, TORQ", all(t in tabs for t in ["Todos", "Guía", "Vitrix", "TORQ"]), tabs)
+    pg.locator("[data-testid=client-sys-tabs] a", has_text="Guía").first.click(); pg.wait_for_load_state("networkidle")
+    names = pg.inner_text("[data-testid=client-list]")
+    record("Aba Guía: só clientes da Guía", "Pizzaria Bella Centro" in names and "Salão Teste" not in names and "Oficina" not in names, names[:300])
+
     # ---- Comissão: parte da empresa ----
     rep = sql("insert into sales_reps(name, active) values ('Sócio', true) returning id").splitlines()[0]
     cid = sql(f"insert into sales_clients(business_name, amount, start_date, due_day, first_due, status, rep_id) values ('Cli Socio', 1000000, '2026-11-01', 5, '2026-11-05', 'active', '{rep}') returning id").splitlines()[0]

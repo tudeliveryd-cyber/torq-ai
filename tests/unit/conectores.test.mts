@@ -1,7 +1,7 @@
 // Conectores do Comercial: primeiro vencimento, cliente vindo da Central e cliente novo no Comercial.
 // Uso: npx tsx --conditions=react-server --tsconfig tsconfig.json tests/unit/conectores.test.mts
 const { billingStatus, chargeStage } = await import("../../lib/sales");
-const { mapCentral } = await import("../../lib/connectors/central");
+const { mapCentral, mapGdirPaid } = await import("../../lib/connectors/central");
 const { newClientRow, nextDueFromDay } = await import("../../lib/connectors/sync");
 
 let ok = 0;
@@ -50,6 +50,19 @@ check("Central: cliente em teste vem marcado", [tr?.trial, mapCentral({ id: "x",
 const trRow = newClientRow(tr!, null, "2026-12-02") as Record<string, unknown>;
 check("Cliente em teste da Central entra como teste, sem pedir para confirmar o valor", [trRow.trial_until, trRow.needs_review], ["2026-12-09", false]);
 check("Cliente normal da Central não vem em teste", (newClientRow(g!, null, "2026-12-01") as Record<string, unknown>).trial_until, undefined);
+
+// Fichas pagas da Guía feitas pelo Registro rápido (sem cadastro de cobrança na Central)
+const gplans = [{ id: "gp", n: "Presencia", price: 200000, sys: "guia" }, { id: "gr", n: "Recomendado", price: 400000, sys: "guia" }, { id: "gpo", n: "Portada", price: 750000, sys: "guia" }];
+const gdir = [
+  { id: "abc123", n: "Confiança MS", pr: true, rc: true, wa: "595981000111", cmAt: "2026-11-20T10:00:00Z" },
+  { id: "d2", n: "Bom Corte", pr: true }, { id: "d3", n: "Grátis", qk: true }, { id: "d4", n: "Aliado", td: true }, { id: "d5", n: "Capa Loja", pr: true, rc: true, po: true },
+];
+const gq = mapGdirPaid(gdir, gplans, ["Bom  Corte"]);
+check("Guía: só as fichas pagas sem cadastro de cobrança", gq.map((x) => x.name), ["Confiança MS", "Capa Loja"]);
+check("Guía: plano e valor pela ficha", [gq[0].plan, gq[0].amount, gq[1].plan, gq[1].amount], ["Recomendado", 400000, "Capa", 750000]);
+check("Guía: id e ficha ligados", [gq[0].externalId, gq[0].linkRef, gq[0].phone, gq[0].registeredAt], ["gdir-abc123", "abc123", "595981000111", "2026-11-20T10:00:00.000Z"]);
+const gqRow = newClientRow(gq[0], null, "2026-12-03") as Record<string, unknown>;
+check("Guía: entra pedindo para confirmar o valor e o vencimento", [gqRow.needs_review, gqRow.link_ref, gqRow.source, gqRow.amount], [true, "abc123", "guia", 400000]);
 
 console.log(`\n${ok}/${total} verificações passaram`);
 if (ok !== total) process.exit(1);
