@@ -115,6 +115,11 @@ http
         };
         const text = JSON.stringify({ es: src, pt: tr });
         res.writeHead(200, { "Content-Type": "application/json" });
+        if (json.background) {
+          const id = `resp_bg_${++bgSeq}`;
+          bgJobs.set(id, { text, polls: 0 });
+          return res.end(JSON.stringify({ id, object: "response", status: "queued", model: json.model, background: true, output: [] }));
+        }
         return res.end(JSON.stringify({ id: "resp_tr", object: "response", status: "completed", model: json.model, output: [{ type: "message", id: "msg_tr", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] }] }));
       }
 

@@ -65,3 +65,47 @@ export async function logoForPdf(db: SupabaseClient | null, path?: string | null
   if (!data) return null;
   return { data: Buffer.from(await data.arrayBuffer()), format: path.endsWith(".png") ? "png" : "jpg" };
 }
+
+/* Tradução ES/PT de uma versão enviada. Fica no armazenamento (a versão em si é congelada):
+   "<pedido>/i18n-v<N>-job.json" = trabalho na OpenAI; "<pedido>/i18n-v<N>.json" = tradução pronta. */
+type I18n = NonNullable<ProposalSnapshot["i18n"]>;
+const i18nPath = (rid: string, n: number, job = false) => `${rid}/i18n-v${n}${job ? "-job" : ""}.json`;
+async function readJson<T>(db: SupabaseClient, path: string): Promise<T | null> {
+  const { data } = await db.storage.from("sales-custom").download(path);
+  if (!data) return null;
+  try { return JSON.parse(await data.text()) as T; } catch { return null; }
+}
+async function writeJson(db: SupabaseClient, path: string, value: unknown) {
+  await db.storage.from("sales-custom").upload(path, Buffer.from(JSON.stringify(value)), { contentType: "application/json", upsert: false });
+}
+
+/** Começa a tradução da versão e espera um pouco por ela (roda depois da resposta ao vendedor). */
+export async function translateVersion(db: SupabaseClient, rid: string, n: number, snap: ProposalSnapshot, userId: string, waitMs = 100_000) {
+  const { proposalText } = await import("@/lib/proposal");
+  const { startTranslation, fetchTranslation } = await import("@/lib/ai/proposal-translate");
+  const job = await startTranslation(proposalText(snap), userId);
+  if (!job) return;
+  await writeJson(db, i18nPath(rid, n, true), { job });
+  const end = Date.now() + waitMs;
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 4000));
+    const out = await fetchTranslation(job);
+    if (out === "failed") return;
+    if (out) return writeJson(db, i18nPath(rid, n), out);
+  }
+}
+
+/** Tradução da versão: pronta no armazenamento, ou confere o trabalho (se terminou, guarda). */
+export async function versionI18n(db: SupabaseClient | null, rid: string, n: number, snap: ProposalSnapshot): Promise<I18n | null> {
+  if (snap.i18n) return snap.i18n;
+  if (!db) return null;
+  const done = await readJson<I18n>(db, i18nPath(rid, n));
+  if (done?.pt) return done;
+  const j = await readJson<{ job: string }>(db, i18nPath(rid, n, true));
+  if (!j?.job) return null;
+  const { fetchTranslation } = await import("@/lib/ai/proposal-translate");
+  const out = await fetchTranslation(j.job);
+  if (!out || out === "failed") return null;
+  await writeJson(db, i18nPath(rid, n), out);
+  return out;
+}

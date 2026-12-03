@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSales } from "@/lib/sales-auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, proposalText, roundMoney, saleHourRate, type Currency, type ExtraItem, type ModuleInfo, type QuoteItem } from "@/lib/proposal";
+import { CURRENCIES, MANUAL_STATUS, buildSnapshot, computeTotals, fmtMoney, proposalCode, roundMoney, saleHourRate, type Currency, type ExtraItem, type ModuleInfo, type QuoteItem } from "@/lib/proposal";
 
 /* Propostas Inteligentes (evolução dos pedidos de sistema personalizado, migrações 35, 37 e 38).
    Equipe do Painel: login (RLS da equipe). Vendedor: link /v (o servidor confere o link e grava com a chave do servidor).
@@ -430,7 +430,7 @@ export async function deleteCustomRequest(fd: FormData) {
 
 /* ---------- Envio ao cliente: versões congeladas e link ---------- */
 
-export type ShareResult = CustomState & { link?: string; waText?: string; waTextPt?: string; translated?: boolean; phone?: string | null; version?: number };
+export type ShareResult = CustomState & { link?: string; waText?: string; waTextPt?: string; phone?: string | null; version?: number };
 
 /** “Gerar link da proposta”: congela o rascunho como nova versão e gera o link exclusivo dela. */
 export async function createCustomShareLink(_: ShareResult, fd: FormData): Promise<ShareResult> {
@@ -449,10 +449,6 @@ export async function createCustomShareLink(_: ShareResult, fd: FormData): Promi
   const snapshot = buildSnapshot(r, version, ((photoRows ?? []) as { storage_path: string }[]).map((p) => p.storage_path), expires);
   const { currentLogo } = await import("@/lib/proposal-server");
   snapshot.client_logo = await currentLogo(supabase, id);
-  // O cliente pode ler em espanhol ou português (botão ES/PT no link e no PDF). Se a tradução falhar, segue no original.
-  const { translateProposal } = await import("@/lib/ai/proposal-translate");
-  const i18n = await translateProposal(proposalText(snapshot), user.id);
-  if (i18n) snapshot.i18n = i18n;
   const { randomBytes } = await import("node:crypto");
   const { hashShare } = await import("@/lib/proposal-server");
   const raw = randomBytes(24).toString("base64url");
@@ -468,6 +464,12 @@ export async function createCustomShareLink(_: ShareResult, fd: FormData): Promi
     await supabase.from("sales_deals").update({ proposal_at: now, updated_at: now }).eq("id", r.deal_id);
     await supabase.from("sales_deal_log").insert({ deal_id: r.deal_id, actor: "admin", actor_name: name, detail: `Proposta ${proposalCode(r.proposal_no, r.created_at)} v${version} enviada · ${fmtMoney(snapshot.total, snapshot.currency)}` });
   }
+  // Tradução ES/PT depois da resposta (o vendedor não espera). O link mostra o português quando ficar pronta.
+  const { after } = await import("next/server");
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const { translateVersion } = await import("@/lib/proposal-server");
+  const adm = adminClient();
+  if (adm) after(() => translateVersion(adm, id, version, snapshot, user.id).catch((e) => console.error("[proposal-translate]", e)));
   await log(supabase, id, "sent", name, `Versão ${version} · ${fmtMoney(snapshot.total, snapshot.currency)} · vale até ${expires.slice(0, 10)}`, version);
   const { publicOrigin } = await import("@/lib/origin");
   const link = `${await publicOrigin()}/propuesta/${raw}`;
@@ -476,13 +478,13 @@ export async function createCustomShareLink(_: ShareResult, fd: FormData): Promi
   const waText = version > 1
     ? `Hola${first}, le enviamos la versión ${version} de la propuesta de ${what}, con los ajustes conversados.\n\nPuede verla y aprobarla aquí:\n${link}\n\nAraújo Tech Sistemas.`
     : `Hola${first}, le enviamos la propuesta de ${what}.\n\nPuede verla, descargar el PDF y aprobarla aquí:\n${link}\n\nCualquier duda, estamos a disposición. Araújo Tech Sistemas.`;
-  const ptName = snapshot.i18n?.pt?.project_name || r.project_name;
+  const ptName = r.project_name;
   const whatPt = ptName ? `«${ptName}»` : `o sistema para ${r.business_name}`;
   const waTextPt = version > 1
     ? `Olá${first}, enviamos a versão ${version} da proposta de ${whatPt}, com os ajustes conversados.\n\nVocê pode ver e aprovar aqui:\n${link}?lang=pt\n\nAraújo Tech Sistemas.`
     : `Olá${first}, enviamos a proposta de ${whatPt}.\n\nVocê pode ver, baixar o PDF e aprovar aqui:\n${link}?lang=pt\n\nQualquer dúvida, estamos à disposição. Araújo Tech Sistemas.`;
   refresh();
-  return { ok: true, link, waText, waTextPt, translated: !!snapshot.i18n, phone: r.contact_phone, version, message: `Versão ${version} enviada. O link vale ${validDays} dias.` };
+  return { ok: true, link, waText, waTextPt, phone: r.contact_phone, version, message: `Versão ${version} enviada. O link vale ${validDays} dias.` };
 }
 
 /** Gera um novo link para a versão atual (o anterior para de funcionar). Não muda o conteúdo. */

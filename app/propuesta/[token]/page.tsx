@@ -84,15 +84,17 @@ export default async function Proposal({ params, searchParams }: { params: Promi
     );
   }
   await recordView(v);
-  const p = localize(v.snapshot, lang);
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const admin = adminClient();
+  const { versionI18n } = await import("@/lib/proposal-server");
+  const i18n = lang === "pt" ? await versionI18n(admin, v.request_id, v.version, v.snapshot).catch(() => null) : null;
+  const p = localize(i18n ? { ...v.snapshot, i18n } : v.snapshot, lang);
   const cur = p.currency ?? "PYG";
   const m = (n: number) => fmtMoney(n, cur);
   const code = proposalCode(p.no, p.created_at);
   const replaced = v.version !== v.latest;
   const monthly = (p.extras ?? []).filter((e) => e.monthly);
   const once = (p.extras ?? []).filter((e) => !e.monthly);
-  const { adminClient } = await import("@/lib/supabase/admin");
-  const admin = adminClient();
   const { data: signed } = admin && p.photos?.length ? await admin.storage.from("sales-custom").createSignedUrls(p.photos, 3600) : { data: [] };
   const { data: logoSigned } = admin && p.client_logo ? await admin.storage.from("sales-custom").createSignedUrl(p.client_logo, 3600) : { data: null };
   const logoUrl = logoSigned?.signedUrl ?? null;
