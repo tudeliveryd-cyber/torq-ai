@@ -39,7 +39,7 @@ export function newClientRow(f: FoundClient, productId: string | null, today: st
     business_name: f.name, product_id: productId, plan: f.plan, amount: f.amount ?? 0,
     start_date: reg <= firstDue ? reg : firstDue, due_day: dueDay, first_due: firstDue, status: "active",
     contact_name: f.contactName, contact_phone: f.phone, city: f.city,
-    source: f.connector, external_id: f.externalId, registered_at: f.registeredAt, needs_review: !f.trial,
+    source: f.connector, external_id: f.externalId, registered_at: f.registeredAt, needs_review: !f.trial, ...(f.linkRef ? { link_ref: f.linkRef } : {}),
     // em teste no sistema: entra como teste (fora da cobrança) até alguém terminar o teste
     ...(f.trial ? { trial_until: f.nextDue ?? today } : {}),
     ...(f.suspended ? { blocked_at: new Date().toISOString(), blocked_by: CONNECTOR_LABEL[f.connector], block_reason: "Já estava suspenso no sistema" } : {}),
@@ -105,6 +105,15 @@ export async function syncClients(db: Db, sources: Source[], opts: { force?: boo
   for (const f of found) {
     if (known.has(`${f.connector}|${f.externalId}`)) continue;
     const pid = productOf.get(f.connector) ?? null;
+    // Ficha da Guía que já veio do Registro rápido e agora tem cadastro de cobrança na Central: passa a usar o cadastro
+    if (f.connector === "guia" && !f.externalId.startsWith("gdir-")) {
+      const quick = existing.find((c) => c.source === "guia" && String(c.external_id ?? "").startsWith("gdir-") && norm(c.business_name) === norm(f.name));
+      if (quick) {
+        const { error } = await db.from("sales_clients").update({ external_id: f.externalId }).eq("id", quick.id);
+        if (!error) { quick.external_id = f.externalId; res.linked++; known.add(`${f.connector}|${f.externalId}`); }
+        continue;
+      }
+    }
     // Já cadastrado à mão no Comercial (mesmo sistema e mesmo nome): só liga ao sistema
     const manual = existing.find((c) => !c.source && norm(c.business_name) === norm(f.name) && (!c.product_id || c.product_id === pid));
     if (manual) {

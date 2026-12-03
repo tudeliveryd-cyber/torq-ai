@@ -23,4 +23,5 @@ export interface FoundClient {
   city: string | null;
   suspended: boolean;
   trial?: boolean; // em teste no sistema (Central: campo trial)
+  linkRef?: string; // Guía: id da ficha
 }

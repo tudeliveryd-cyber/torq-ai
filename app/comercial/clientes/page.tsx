@@ -123,6 +123,11 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   for (const p of (pays ?? []) as { client_id: string; period: string }[]) paid.set(p.client_id, [...(paid.get(p.client_id) ?? []), p.period]);
   const logOf = new Map<string, SalesClientLog[]>();
   for (const l of (logs ?? []) as SalesClientLog[]) logOf.set(l.client_id, [...(logOf.get(l.client_id) ?? []), l]);
+  // Abas por sistema: Todos e cada sistema com clientes ativos (Guía, Vitrix, TORQ...)
+  const allClients = (cs ?? []) as SalesClient[];
+  const sysCount = new Map<string, number>();
+  for (const x of allClients) if (x.product_id && x.status === "active") sysCount.set(x.product_id, (sysCount.get(x.product_id) ?? 0) + 1);
+  const sysTabs = products.filter((p) => sysCount.has(p.id) || p.id === sp.sys).sort((a, b) => (sysCount.get(b.id) ?? 0) - (sysCount.get(a.id) ?? 0));
   const all = ((cs ?? []) as SalesClient[]).filter((c) => !sp.sys || c.product_id === sp.sys).map((c) => {
     const list = paid.get(c.id) ?? [];
     const st = billingStatus(c, new Set(list), today);
@@ -144,6 +149,18 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
 
   return (
     <AdminPage title="Clientes e vencimentos" subtitle="Clientes que contrataram, de todos os sistemas. Mostra o próximo vencimento, a tolerância e quem já pode ser bloqueado.">
+      <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" aria-label="Sistemas" data-testid="client-sys-tabs">
+        {[["", "Todos"] as const, ...sysTabs.map((t) => [t.id, t.name] as const)].map(([id, name]) => {
+          const n = id ? sysCount.get(id) ?? 0 : allClients.filter((c) => c.status === "active").length;
+          return (
+            <Link key={id || "todos"} href={`/comercial/clientes?f=${f}${id ? `&sys=${id}` : ""}`} aria-current={(sp.sys ?? "") === id ? "page" : undefined}
+              className={clsx("h-10 shrink-0 rounded-lg border px-3 text-sm font-semibold leading-10", (sp.sys ?? "") === id ? "border-brand bg-brand text-white" : "border-mist-200 bg-white text-graphite-700")} data-testid={`client-sys-${id || "todos"}`}>
+              {name} <span className="font-normal opacity-80">{n}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[["Ativos", String(active.length), false], ["Receita mensal", fmtGs(monthly), false], ["Para bloquear", String(toBlock), toBlock > 0], ["Bloqueados", String(blocked), false]].map(([l, v, alert]) => (
           <div key={String(l)} className={clsx("rounded-xl border bg-white p-3.5", alert ? "border-red-300" : "border-mist-200")} data-testid={`client-kpi-${l}`}>
@@ -162,14 +179,6 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
             </Link>
           );
         })}
-        <form className="ml-auto flex gap-2">
-          <input type="hidden" name="f" value={f} />
-          <select name="sys" defaultValue={sp.sys ?? ""} className="h-9 rounded-lg border border-mist-200 bg-white px-2 text-[13px]">
-            <option value="">Todos os sistemas</option>
-            {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <button className="h-9 rounded-lg bg-graphite px-3 text-[13px] font-semibold text-white">Filtrar</button>
-        </form>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-mist-200 bg-white p-3 text-sm" data-testid="client-sync">
