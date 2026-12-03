@@ -12,17 +12,20 @@ import { recordView, versionByToken } from "@/lib/proposal-server";
 /* Página pública da proposta (espanhol ou português, botão ES/PT): o cliente vê a versão enviada (congelada), baixa o PDF e responde.
    Nunca mostra custos internos, margem ou horas. */
 
-export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ lang?: string }> }): Promise<Metadata> {
+  const { token } = await params;
   const pt = (await searchParams).lang === "pt";
-  const title = pt ? "Proposta · Araújo Tech Sistemas" : "Propuesta · Araújo Tech Sistemas";
+  const title = pt ? "Orçamento · Araújo Tech Sistemas" : "Presupuesto · Araújo Tech Sistemas";
   const description = pt ? "Proposta comercial da Araújo Tech Sistemas. Veja, baixe o PDF e aprove online." : "Propuesta comercial de Araújo Tech Sistemas. Véala, descargue el PDF y apruébela en línea.";
+  const safe = /^[A-Za-z0-9_-]{20,100}$/.test(token) ? token : "x";
+  const images = [{ url: `/propuesta/${safe}/og?lang=${pt ? "pt" : "es"}`, width: 1200, height: 630, alt: title }];
   return {
     title: { absolute: title },
     description,
     applicationName: "Araújo Tech Sistemas",
     appleWebApp: { title: "Araújo Tech Sistemas" },
-    openGraph: { title, description, siteName: "Araújo Tech Sistemas", locale: pt ? "pt_BR" : "es_PY", type: "website" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, siteName: "Araújo Tech Sistemas", locale: pt ? "pt_BR" : "es_PY", type: "website", images },
+    twitter: { card: "summary_large_image", title, description, images },
     robots: { index: false, follow: false },
     referrer: "no-referrer",
   };

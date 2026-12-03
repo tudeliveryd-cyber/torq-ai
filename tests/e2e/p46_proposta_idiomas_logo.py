@@ -67,7 +67,7 @@ with sync_playwright() as p:
     record("Logo do cliente aparece no link", c.locator("[data-testid=proposal-client-logo] img").count()==1)
     html=c.content()
     og=dict(re.findall(r'<meta property="(og:[a-z_:]+)" content="([^"]*)"',html))
-    record("Prévia do WhatsApp com Araújo Tech, não TORQ", "Araújo Tech" in og.get("og:title","") and og.get("og:site_name")=="Araújo Tech Sistemas" and "/propuesta/" in og.get("og:image","") and "TORQ" not in json.dumps(og), og)
+    record("Prévia do WhatsApp com Araújo Tech, não TORQ", "Araújo Tech" in og.get("og:title","") and og.get("og:site_name")=="Araújo Tech Sistemas" and "/propuesta/" in og.get("og:image","") and "/og?lang=es" in og.get("og:image","") and og.get("og:title","").startswith("Presupuesto") and "TORQ" not in json.dumps(og), og)
     img=c.request.get(og.get("og:image","").replace("https://torqaiassist.com",BASE).replace("http://localhost:3100",BASE))
     record("Imagem da prévia carrega", img.status==200 and img.headers.get("content-type","").startswith("image/"), [img.status, og.get("og:image")])
     c.locator("[data-testid=proposal-lang-pt]").click(); c.wait_for_timeout(2500); body=c.locator("body").text_content()
@@ -85,7 +85,7 @@ with sync_playwright() as p:
     # ?lang=pt no link
     d=b.new_context(viewport={"width":390,"height":844}).new_page(); d.goto(link+"?lang=pt",wait_until="networkidle"); body=d.locator("body").text_content()
     og=dict(re.findall(r'<meta property="(og:[a-z_:]+)" content="([^"]*)"',d.content()))
-    record("Link com ?lang=pt abre em português (e a prévia também)", "Investimento total" in body and og.get("og:title","").startswith("Proposta"), [body[:200], og.get("og:title")])
+    record("Link com ?lang=pt abre em português (e a prévia também)", "Investimento total" in body and og.get("og:title","").startswith("Orçamento") and "lang=pt" in og.get("og:image",""), [body[:200], og.get("og:title")])
     # Aprovação em português
     d.locator("[data-testid=proposal-approve-open]").click(); body=d.locator("body").text_content()
     record("Formulário de aprovação em português", "Nome completo" in body and "Confirmar aprovação" in body and "Li a proposta" in body, body[-600:])
