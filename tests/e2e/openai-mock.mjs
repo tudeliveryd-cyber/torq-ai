@@ -35,6 +35,9 @@ function testDiagnosis(input) {
   };
 }
 
+const bgJobs = new Map();
+let bgSeq = 0;
+
 http
   .createServer((req, res) => {
     let body = "";
@@ -75,6 +78,16 @@ http
         fs.appendFileSync(LOG, JSON.stringify({ endpoint: "chat.completions", model: j.model, modalities: j.modalities, audioFormat: audio?.input_audio?.format, audioBytes: audio ? Buffer.from(audio.input_audio.data, "base64").length : 0, context: parts.find((c) => c.type === "text" && c.text !== j.messages[0].content)?.text }) + "\n");
         res.writeHead(200, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ id: "chatcmpl_test", object: "chat.completion", model: j.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "- Tipo de som: [TESTE] batida metálica ritmada\n- Ritmo: acompanha a rotação" } }], usage: { prompt_tokens: 10, completion_tokens: 10 } }));
+      }
+      // Análise em segundo plano: a 1ª consulta ainda está rodando, a 2ª já vem pronta
+      if (req.method === "GET" && req.url.startsWith("/v1/responses/")) {
+        const id = decodeURIComponent(req.url.split("/").pop().split("?")[0]);
+        const job = bgJobs.get(id);
+        res.writeHead(job ? 200 : 404, { "Content-Type": "application/json" });
+        if (!job) return res.end(JSON.stringify({ error: { message: "not found" } }));
+        job.polls++;
+        if (job.polls < 2) return res.end(JSON.stringify({ id, object: "response", status: "in_progress", output: [] }));
+        return res.end(JSON.stringify({ id, object: "response", status: "completed", model: "test", output: [{ type: "message", id: "msg_bg", role: "assistant", status: "completed", content: [{ type: "output_text", text: job.text, annotations: [] }] }] }));
       }
       if (req.url !== "/v1/responses") return res.writeHead(404).end();
       const json = JSON.parse(body);
@@ -133,6 +146,11 @@ http
           sources: ["[TESTE] PDF página 1"],
         });
         res.writeHead(200, { "Content-Type": "application/json" });
+        if (json.background) {
+          const id = `resp_bg_${++bgSeq}`;
+          bgJobs.set(id, { text, polls: 0 });
+          return res.end(JSON.stringify({ id, object: "response", status: "queued", model: json.model, background: true, output: [] }));
+        }
         return res.end(JSON.stringify({ id: "resp_test", object: "response", status: "completed", model: json.model, output: [{ type: "message", id: "msg_test", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] }] }));
       }
 

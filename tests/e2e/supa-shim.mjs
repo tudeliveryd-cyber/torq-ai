@@ -294,6 +294,8 @@ const ident = (s) => {
   if (!/^[a-z_]+$/.test(s)) throw Object.assign(new Error(`identificador inválido: ${s}`), { code: "SHIM" });
   return `"${s}"`;
 };
+// Coluna ou caminho JSON simples (col->>chave), como o PostgREST aceita nos filtros
+const colRef = (s) => { const m = /^([a-z_]+)->>([a-z_]+)$/.exec(s); return m ? `"${m[1]}"->>'${m[2]}'` : ident(s); };
 const OPS = { eq: "=", gte: ">=", lte: "<=", gt: ">", lt: "<", neq: "<>" };
 
 /** Divide por vírgulas fora de parênteses. */
@@ -313,19 +315,19 @@ function splitTop(str) {
 function cond(col, op, val, params) {
   if (op === "in") {
     params.push(val.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, "")));
-    return `${ident(col)}::text = any($${params.length})`;
+    return `${colRef(col)}::text = any($${params.length})`;
   }
   if (op === "is") {
     if (!["null", "true", "false"].includes(val)) throw Object.assign(new Error(`is.${val}`), { code: "SHIM" });
-    return `${ident(col)} is ${val}`;
+    return `${colRef(col)} is ${val}`;
   }
   if (op === "ilike" || op === "like") {
     params.push(val.replace(/\*/g, "%"));
-    return `${ident(col)}::text ${op} $${params.length}`;
+    return `${colRef(col)}::text ${op} $${params.length}`;
   }
   if (!OPS[op]) throw Object.assign(new Error(`operador não suportado: ${op}`), { code: "SHIM" });
   params.push(val);
-  return `${ident(col)} ${OPS[op]} $${params.length}`;
+  return `${colRef(col)} ${OPS[op]} $${params.length}`;
 }
 
 /** Relação entre duas tabelas pelo catálogo de chaves estrangeiras (como o PostgREST faz). */

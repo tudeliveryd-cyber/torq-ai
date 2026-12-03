@@ -43,7 +43,9 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const { data: signed } = paths.length ? await supabase.storage.from("sales-custom").createSignedUrls(paths, 3600) : { data: [] };
   const url = new Map((signed ?? []).filter((s) => s.signedUrl && s.path).map((s) => [s.path!, s.signedUrl]));
   const cur = (r.currency as Currency) ?? "PYG";
-  const rep = r.ai_report as CustomReport | null;
+  const raw = (r.ai_report ?? null) as CustomReport | null;
+  const rep = raw?.summary ? raw : null;
+  const aiPending = !!raw?._job;
   const rate = saleHourRate(Number(r.cost_hour) || 0, Number(r.margin_pct ?? 40), cur);
   const latest = vs[0];
   const dirty = !!(r.sent_at && new Date(r.updated_at).getTime() - new Date(r.sent_at).getTime() > 5000 && ["negotiating", "changes", "review", "draft"].includes(r.status));
@@ -141,7 +143,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
           <CustomFileUpload id={id} />
           <CustomAddPhotos id={id} />
         </div>
-        <CustomReportButton id={id} has={!!rep} />
+        <CustomReportButton id={id} has={!!rep} pending={aiPending} />
         {rep && <Analysis rep={rep} rate={rate} cur={cur} at={r.ai_report_at} />}
       </section>
 
@@ -228,6 +230,12 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
 function Analysis({ rep, rate, cur, at }: { rep: CustomReport; rate: number; cur: Currency; at: string | null }) {
   const comp = (rep.composition ?? []).filter((c) => c.hours_rec || c.hours_max);
   const v = (h: number) => fmtMoney(roundMoney(h * rate, cur), cur);
+  // Valor curto para caber 3 colunas no celular (ex.: Gs. 2,4 mi)
+  const vs = (h: number) => {
+    const n = roundMoney(h * rate, cur);
+    if (cur === "PYG" && n >= 1e6) return `${(n / 1e6).toLocaleString("es-PY", { maximumFractionDigits: 1 })} mi`;
+    return fmtMoney(n, cur).replace(/^(Gs\.|US\$|R\$)\s/, "");
+  };
   return (
     <details className="rounded-xl border border-brand/20 bg-brand/[0.03]" open data-testid="custom-report">
       <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-3.5 text-sm font-semibold text-brand [&::-webkit-details-marker]:hidden">
@@ -261,22 +269,22 @@ function Analysis({ rep, rate, cur, at }: { rep: CustomReport; rate: number; cur
           </S>
         )}
         {comp.length > 0 && (
-          <S t={`Composição dos custos (valor da hora ${fmtMoney(rate, cur)})`}>
+          <S t={`Composição dos custos (valor da hora ${fmtMoney(rate, cur)}${cur === "PYG" ? "; mi = milhões de Gs." : ""})`}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[400px] text-[13px]" data-testid="custom-composition">
+              <table className="w-full text-[13px]" data-testid="custom-composition">
                 <thead><tr className="text-left text-[11px] uppercase tracking-[0.05em] text-graphite-500"><th className="py-1 font-semibold">Área</th><th className="text-right font-semibold">Mín.</th><th className="text-right font-semibold">Rec.</th><th className="text-right font-semibold">Máx.</th></tr></thead>
                 <tbody>
                   {comp.map((c) => (
                     <tr key={c.area} className="border-t border-mist-200 align-top">
                       <td className="py-1.5 pr-2"><b>{AREA_LABEL[c.area] ?? c.area}</b>{c.note ? <span className="block text-xs text-graphite-500">{c.note}</span> : null}</td>
-                      <td className="text-right tabular-nums">{c.hours_min} h<span className="block text-xs text-graphite-500">{v(c.hours_min)}</span></td>
-                      <td className="text-right font-semibold tabular-nums">{c.hours_rec} h<span className="block text-xs font-normal text-graphite-500">{v(c.hours_rec)}</span></td>
-                      <td className="text-right tabular-nums">{c.hours_max} h<span className="block text-xs text-graphite-500">{v(c.hours_max)}</span></td>
+                      <td className="whitespace-nowrap pl-2 text-right tabular-nums">{c.hours_min} h<span className="block text-xs text-graphite-500">{vs(c.hours_min)}</span></td>
+                      <td className="whitespace-nowrap pl-2 text-right font-semibold tabular-nums">{c.hours_rec} h<span className="block text-xs font-normal text-graphite-500">{vs(c.hours_rec)}</span></td>
+                      <td className="whitespace-nowrap pl-2 text-right tabular-nums">{c.hours_max} h<span className="block text-xs text-graphite-500">{vs(c.hours_max)}</span></td>
                     </tr>
                   ))}
                   <tr className="border-t-2 border-graphite/20 font-semibold">
                     <td className="py-1.5">Total</td>
-                    {(["min", "rec", "max"] as const).map((k) => <td key={k} className="text-right tabular-nums" data-testid={`custom-total-${k}`}>{scenarioHours(rep, k)} h<span className="block">{v(scenarioHours(rep, k))}</span></td>)}
+                    {(["min", "rec", "max"] as const).map((k) => <td key={k} className="whitespace-nowrap pl-2 text-right tabular-nums" data-testid={`custom-total-${k}`}>{scenarioHours(rep, k)} h<span className="block">{vs(scenarioHours(rep, k))}</span></td>)}
                   </tr>
                   {rep.days_rec ? <tr className="text-xs text-graphite-600"><td className="py-1">Prazo estimado</td><td className="text-right">{rep.days_min} dias</td><td className="text-right">{rep.days_rec} dias</td><td className="text-right">{rep.days_max} dias</td></tr> : null}
                 </tbody>
