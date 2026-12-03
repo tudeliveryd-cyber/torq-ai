@@ -378,6 +378,12 @@ export async function blockClient(clientId: string): Promise<AdminState> {
   if (err) return fail(`Bloqueado aqui, mas não no sistema: ${err}`);
   return { ok: true, message: (c as SalesClient).source ? "Cliente bloqueado no sistema." : "Cliente marcado como bloqueado." };
 }
+/** Bloquear agora (só o dono): bloqueia antes do vencimento, a pedido ou para teste. Também vale para cliente em teste. */
+export async function blockClientNow(clientId: string): Promise<AdminState> {
+  const { isAdmin } = await requireSales();
+  if (!isAdmin) return fail("Só o dono pode bloquear antes do vencimento.");
+  return blockClient(clientId);
+}
 export async function unblockClient(clientId: string): Promise<AdminState> {
   const { supabase, name: who } = await requireSales();
   if (!uuid.safeParse(clientId).success) return fail("Dados inválidos.");
